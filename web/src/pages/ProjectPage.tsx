@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, notifyProjectsChanged, type FixRow, type Project } from "../api";
+import { api, ApiError, notifyProjectsChanged, type FixRow, type GroupDetail, type Project } from "../api";
 import { ErrorBox } from "../components/ErrorBox";
 import { ProgressView } from "../components/ProgressView";
 import { StreamPicker } from "../components/StreamPicker";
+import { TrackSwitcher, useSharedPlayhead } from "../components/group/TrackSwitcher";
 import { ExportDialog } from "../components/project/ExportDialog";
 import { FixList } from "../components/project/FixList";
 import { peaksOver } from "../components/project/OutputChoice";
@@ -98,6 +99,14 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
   const startRef = useRef<HTMLButtonElement>(null);
   const exportRef = useRef<HTMLButtonElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [group, setGroup] = useState<GroupDetail | null>(null);
+  const gid = p.group_id ?? null;
+  useEffect(() => {
+    if (!gid) return;
+    let live = true;
+    api.group(gid).then((g) => { if (live) setGroup(g); }, () => { if (live) setGroup(null); });
+    return () => { live = false; };
+  }, [gid, p.state]);
 
   /** Run one action: errors go to a toast; success refreshes the sidebar and this page. */
   async function act(fn: () => Promise<Project | unknown>, after?: () => void) {
@@ -202,10 +211,12 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
   return (
     <>
       <Topbar
-        crumbs={[back, <RenameInline key="name" name={p.name} onSave={rename} editing={renaming} onEditingChange={setRenaming} />]}
+        crumbs={[back, ...(gid && group ? [<a key="group" href={href({ name: "group", id: gid })}>{group.name}</a>] : []),
+                 <RenameInline key="name" name={p.name} onSave={rename} editing={renaming} onEditingChange={setRenaming} />]}
         badge={<Badge state={p.state} />}
         actions={actions}
       />
+      {group && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
       <div className={done ? "project-grid with-list" : "project-grid"}>
         <Inspector project={p} choice={choice} editable={choosing} float={float} onFloat={setFloat} />
         {done ? <DoneArea project={p} err={err} /> : (
@@ -232,6 +243,7 @@ function DoneArea({ project, err }: { project: Project; err: ApiError | null }) 
   useEffect(() => { setView({ t0: 0, t1: duration }); }, [duration]);
   const [tab, setTab] = useState<"wave" | "fixes">("wave");
   const { tp, points } = rt;
+  useSharedPlayhead(project.group_id, tp);
   const onPick = useCallback((seconds: number, row: FixRow) => {
     tp.seekToFix(seconds);
     const i = points.indexOf(row);

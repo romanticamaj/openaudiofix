@@ -1,4 +1,4 @@
-import { gpuSummary, projectFixCount, stateGroup, TONE } from "./status";
+import { chainKey, gpuSummary, groupState, projectFixCount, stateGroup, TONE } from "./status";
 import type { ModuleInfo, Project } from "./api";
 
 const mod = (state: string, detail: Record<string, any> = {}): ModuleInfo =>
@@ -33,4 +33,22 @@ test("projectFixCount", () => {
   const p = (result: any) => ({ result }) as Project;
   expect(projectFixCount(p({ counts: { glitch: 3, declip: 2 } }))).toBe(5);
   expect(projectFixCount(p(null))).toBe(0);
+});
+
+test("groupState: what needs the person first, done only when every track is done", () => {
+  const g = (...s: string[]) => groupState(s.map((state) => ({ state })));
+  expect(g("done", "done")).toBe("done");
+  expect(g("done", "ready")).toBe("ready");
+  expect(g("ready", "scanning")).toBe("scanning");
+  expect(g("scanning", "processing")).toBe("processing");
+  expect(g("processing", "cancelled")).toBe("cancelled");
+  expect(g("cancelled", "failed")).toBe("failed");
+  expect(g("failed", "needs_stream", "done")).toBe("needs_stream");
+  expect(g()).toBe("ready");
+});
+
+test("chainKey compares modules and settings", () => {
+  expect(chainKey({ modules: ["glitch"], params: {} })).toBe(chainKey({ modules: ["glitch"], params: {} }));
+  expect(chainKey({ modules: ["glitch"], params: {} })).not.toBe(chainKey({ modules: ["glitch", "declip"], params: {} }));
+  expect(chainKey({ modules: null, params: null })).toBe(chainKey({ modules: [], params: {} }));
 });

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, notifyProjectsChanged, upload, type ModuleInfo, type Project } from "../api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, notifyProjectsChanged, type Group, type ModuleInfo, type Project } from "../api";
 import { DropOverlay } from "../components/projects/DropOverlay";
-import { ProjectTable, type Uploading } from "../components/projects/ProjectTable";
+import { ProjectTable } from "../components/projects/ProjectTable";
 import { RenameDialog } from "../components/projects/RenameDialog";
 import { StatCards } from "../components/projects/StatCards";
 import { Topbar } from "../components/shell/Topbar";
 import { useToast } from "../components/ui/Toast";
 import { fmtBytes } from "../format";
+import { handOffFiles } from "../multiUpload";
 import { useT } from "../i18n";
 import { go } from "../router";
 import { filterProjects, groupCounts, sortProjects, type GroupFilter, type Sort } from "../projectFilter";
@@ -27,6 +28,7 @@ export function ProjectsPage() {
   const { t } = useT();
   const toast = useToast();
   const [list, setList] = useState<Project[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [usage, setUsage] = useState({ total: 0, free: 0 });
   const [gpu, setGpu] = useState<ModuleInfo | undefined>();
@@ -37,16 +39,15 @@ export function ProjectsPage() {
     setSortState(s);
     try { localStorage.setItem(SORT_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   };
-  const [up, setUp] = useState<Uploading | null>(null);
   const [renaming, setRenaming] = useState<Project | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const uploadingRef = useRef(false);
+  const [renamingGroup, setRenamingGroup] = useState<Group | null>(null);
 
   // silent: background polling never toasts, so a down server cannot stack errors every 3 s.
   const load = useCallback(async (silent = false) => {
     try {
       const r = await api.projects();
       setList(r.projects);
+      setGroups(r.groups ?? []);
       setUsage({ total: r.total_bytes, free: r.free_bytes });
       setLoaded(true);
     } catch (e) { if (!silent) toast.error(e); }
@@ -61,20 +62,8 @@ export function ProjectsPage() {
     return () => clearInterval(id);
   }, [list, load]);
 
-  const send = useCallback(async (file: File | undefined) => {
-    if (!file) return;
-    if (uploadingRef.current) { toast.info(t("projects.uploadBusy")); return; }
-    uploadingRef.current = true;
-    setUp({ name: file.name, pct: 0 });
-    try {
-      const p = await upload(file, (pct) => setUp({ name: file.name, pct }));
-      notifyProjectsChanged();
-      go({ name: "project", id: p.id });
-    } catch (e) {
-      toast.error(e);
-      load(); // refresh usage/free space so old projects can be judged for deletion (e.g. after disk_full)
-    } finally { uploadingRef.current = false; setUp(null); }
-  }, [toast, load, t]);
+  // every upload goes through the New project page; files dropped here are handed over to it
+  const startNew = useCallback((files: File[] = []) => { handOffFiles(files); go({ name: "new" }); }, []);
 
   async function rename(p: Project, name: string) {
     try {
@@ -83,6 +72,19 @@ export function ProjectsPage() {
       await load();
       notifyProjectsChanged();
     } catch (e) { toast.error(e); }
+  }
+
+  async function renameGroup(g: Group, name: string) {
+    try {
+      await api.renameGroup(g.id, name);
+      setRenamingGroup(null);
+      await load();
+      notifyProjectsChanged();
+    } catch (e) { toast.error(e); }
+  }
+
+  async function removeGroup(g: Group) {
+    try { await api.removeGroup(g.id); await load(); notifyProjectsChanged(); } catch (e) { toast.error(e); }
   }
 
   async function remove(p: Project) {
@@ -102,24 +104,16 @@ export function ProjectsPage() {
       <Topbar
         crumbs={[t("nav.projects")]}
         actions={
-          <button type="button" className="primary" onClick={() => fileInput.current?.click()} disabled={up !== null}>
-            {t("projects.upload")}
+          <button type="button" className="primary" onClick={() => startNew()}>
+            {t("projects.new")}
           </button>
         }
       />
-      <input
-        ref={fileInput}
-        type="file"
-        hidden
-        data-testid="file-input"
-        accept="audio/*,video/*,.wav,.flac,.mp3,.m4a,.mp4,.mkv,.mov"
-        onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }}
-        disabled={up !== null}
-      />
-      <DropOverlay onFile={send} />
+      <DropOverlay onFiles={startNew} label={t("projects.dropNew")} />
       <StatCards
         stats={[
-          { key: "projects", label: t("projects.stat.projects"), value: counts.all },
+          // a multitrack project counts once, as in the sidebar
+          { key: "projects", label: t("projects.stat.projects"), value: list.filter((p) => !p.group_id).length + groups.length },
           { key: "fixes", label: t("projects.stat.fixes"), value: fixes },
           { key: "busy", label: t("projects.stat.busy"), value: counts.busy },
           { key: "gpu", label: t("projects.stat.gpu"), value: t(g.key, g.vars), text: true },
@@ -142,13 +136,21 @@ export function ProjectsPage() {
           ))}
         </div>
       </div>
-      {loaded && list.length === 0 && !up ? (
-        <div className="empty-drop"><p>{t("projects.empty")}</p></div>
+      {loaded && list.length === 0 ? (
+        <div className="empty-drop">
+          <p className="empty-title">{t("projects.emptyTitle")}</p>
+          <p>{t("projects.emptyHint")}</p>
+          <button type="button" className="primary" onClick={() => startNew()}>{t("projects.new")}</button>
+        </div>
       ) : (
-        <ProjectTable projects={shown} uploading={up} noMatch={list.length > 0 && shown.length === 0} onRename={setRenaming} onDelete={remove}
+        <ProjectTable projects={shown} groups={groups} noMatch={list.length > 0 && shown.length === 0} onRename={setRenaming} onDelete={remove}
+                      onRenameGroup={setRenamingGroup} onDeleteGroup={removeGroup}
                       sort={sort} onSort={setSort} />
       )}
       <p className="muted footer-line">{t("projects.usage", { used: fmtBytes(usage.total), free: fmtBytes(usage.free) })}</p>
+      {renamingGroup && (
+        <RenameDialog initial={renamingGroup.name} onSave={(name) => renameGroup(renamingGroup, name)} onCancel={() => setRenamingGroup(null)} />
+      )}
       {renaming && (
         <RenameDialog initial={renaming.name} onSave={(name) => rename(renaming, name)} onCancel={() => setRenaming(null)} />
       )}

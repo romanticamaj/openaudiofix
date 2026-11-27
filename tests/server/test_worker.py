@@ -358,3 +358,66 @@ def test_gpu_self_test_crash_is_recorded_not_raised(tmp_path):
     w.report_gpu_selftest(selftest=boom)
     s = db.get_module_state(w.conn, "denoise")
     assert s["state"] == "failed" and s["detail"]["code"] == "selftest_failed" and "exploded" in s["detail"]["error"]
+
+
+class _FakeProc:
+    def __init__(self, pid, cpu, created=1.0, gone=False):
+        self.pid, self.cpu, self.created, self.gone = pid, cpu, created, gone
+
+    def create_time(self):
+        if self.gone:
+            raise _FakePsutil.Error()
+        return self.created
+
+    def cpu_times(self):
+        if self.gone:
+            raise _FakePsutil.Error()
+        return type("T", (), {"user": self.cpu, "system": 0.0})()
+
+
+class _FakePsutil:
+    class Error(Exception):
+        pass
+
+
+def _sampler(root, kids):
+    from server.worker import CpuSampler
+    s = CpuSampler.__new__(CpuSampler)
+    s.ps, s.root, s.seen, s.total, s._first = _FakePsutil, root, {}, 0.0, True
+    root.children = lambda recursive=True: list(kids)
+    return s
+
+
+def test_cpu_sampler_counts_children_and_never_goes_down():
+    """OAF-10: CPU of the worker and its children (ffmpeg), per process, only upwards."""
+    root, kids = _FakeProc(1, 50.0), []
+    s = _sampler(root, kids)
+    assert s.sample() == 0.0  # what the worker used before the job does not count
+    root.cpu = 51.0
+    ff = _FakeProc(2, 4.0)
+    kids.append(ff)
+    assert s.sample() == 5.0  # a new child counts from zero
+    ff.cpu = 9.0
+    assert s.sample() == 10.0
+    ff.gone = True  # the child exits: what it used stays counted
+    assert s.sample() == 10.0
+    kids.clear()
+    kids.append(_FakeProc(2, 1.0, created=2.0))  # a new process reusing the pid is a new process
+    assert s.sample() == 11.0
+
+
+def test_keepalive_marks_activity_only_when_cpu_was_used(env, tmp_path, monkeypatch):
+    import server.worker as W
+    readings = iter([0.0, 0.1, 0.2, 3.0, 3.1])
+    seen = []
+
+    class Fake:
+        def sample(self):
+            return next(readings)
+
+    monkeypatch.setattr(W, "KEEPALIVE_EVERY", 0.0)
+    monkeypatch.setattr(W.db, "touch", lambda conn, job_id, worker_id=None, cpu_s=None, moved=False:
+                        seen.append((cpu_s, moved)) or len(seen) < 4)
+    w = Worker(tmp_path / "kd", "cpu", "w-k", poll=0, cpu_sampler=Fake)
+    w._keepalive(1, threading.Event())
+    assert seen == [(0.1, False), (0.2, False), (3.0, True), (3.1, False)]

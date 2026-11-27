@@ -1,4 +1,4 @@
-import { act, render, screen, within, cleanup } from "@testing-library/react";
+import { act, render, screen, within, cleanup, waitFor } from "@testing-library/react";
 import { ModulesPage } from "./ModulesPage";
 import { MODULES_CHANGED } from "../api";
 
@@ -50,6 +50,8 @@ test("a GPU state from the panel is broadcast to the sidebar", async () => {
   addEventListener(MODULES_CHANGED, on);
   render(<ModulesPage />);
   await screen.findByText("Glitch repair");
+  // the panel opens its stream in an effect, which may run after the list shows: wait for it (was flaky)
+  await waitFor(() => expect(FakeES.all[0]?.onmessage).toBeTruthy());
   act(() => FakeES.all[0].onmessage?.({ data: JSON.stringify({ id: "denoise", state: "installing", step: "pull", detail: {}, updated: 5 }) }));
   removeEventListener(MODULES_CHANGED, on);
   expect(seen.at(-1)).toMatchObject({ id: "denoise", state: "installing" });

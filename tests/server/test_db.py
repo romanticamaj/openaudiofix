@@ -227,3 +227,40 @@ def test_run_seconds_adds_up_a_projects_finished_steps_but_not_the_scan(conn):
         conn.execute("UPDATE jobs SET state='done', started=0, finished=? WHERE id=?", (secs, j))
     db.enqueue(conn, "p1", "repair", "cpu")  # queued: not counted
     assert db.run_seconds(conn) == {"p1": 32}
+
+
+def test_last_activity_moves_with_work_not_with_the_heartbeat(conn, monkeypatch):
+    """OAF-10: a fresh heartbeat proved only that a thread was alive while the job hung; `moved` needs work."""
+    clock = [1000.0]
+    monkeypatch.setattr(db.time, "time", lambda: clock[0])
+    j = db.enqueue(conn, "p", "repair", "gpu", "denoise")
+    db.claim(conn, "gpu", "w")
+    assert db.get_job(conn, j)["moved"] == 1000.0  # starting counts as activity
+    clock[0] = 1010.0
+    assert db.touch(conn, j, worker_id="w", cpu_s=0.1, moved=False)
+    job = db.get_job(conn, j)
+    assert job["heartbeat"] == 1010.0 and job["moved"] == 1000.0 and job["cpu_s"] == 0.1
+    clock[0] = 1020.0
+    db.touch(conn, j, worker_id="w", cpu_s=3.0, moved=True)
+    assert db.get_job(conn, j)["moved"] == 1020.0
+    clock[0] = 1030.0
+    db.report_progress(conn, j, None, "still here", worker_id="w")  # a message alone is not work
+    assert db.get_job(conn, j)["moved"] == 1020.0
+    clock[0] = 1040.0
+    db.report_progress(conn, j, 40.0, "part 2 of 5", worker_id="w")  # a new percentage is
+    assert db.get_job(conn, j)["moved"] == 1040.0
+    db.touch(conn, j, worker_id="w")  # no sample (no psutil): cpu_s kept
+    assert db.get_job(conn, j)["cpu_s"] == 3.0
+
+
+def test_old_stores_get_the_job_activity_columns(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, kind TEXT NOT NULL, "
+              "module TEXT, seq INTEGER NOT NULL DEFAULT 0, device TEXT NOT NULL, state TEXT NOT NULL, "
+              "attempts INTEGER NOT NULL DEFAULT 0, worker TEXT, heartbeat REAL, pct REAL, message TEXT, error TEXT, "
+              "result TEXT, cancel INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL, started REAL, finished REAL)")
+    c.commit(); c.close()
+    cols = {r[1] for r in db.connect(path).execute("PRAGMA table_info(jobs)")}
+    assert {"cpu_s", "moved"} <= cols

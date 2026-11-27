@@ -24,14 +24,16 @@ You recorded the perfect take, then found the clipping. Or the ticks from an int
 tools answer by regenerating the whole file. OpenAudioFix fixes the broken samples and leaves the rest alone.
 
 - **Only what is broken changes.** In the demo clip, 94.5% of the samples are exactly as recorded.
-- **You can check every fix.** Each repair is listed and marked on the waveform. Switch between the original, each
-  step and the difference on the same word.
+- **You can check every fix.** Each repair is listed and marked on the waveform. Switch between the original, the
+  result after each step, and just the sound that was removed, on the same word.
+- **Made for podcasts.** Recorded one mic per person? Drop all the tracks at once: one set of repairs for all of
+  them, one export with every track at its own level and the same length.
 - **Your audio stays with you.** No account, no upload. It runs on your own machine.
 
 <img src="docs/assets/peaks.svg" alt="18 milliseconds of a real recording. Before: peaks cut flat at full scale. After: the peaks rebuilt.">
 
 **[Listen to it →](https://romanticamaj.github.io/openaudiofix/)** Ten seconds of a real recording with 228 clipped
-peaks and 3 dropouts. Switch between before, after and difference while it plays.
+peaks and 3 dropouts. Switch between before, after and what was removed while it plays.
 
 ## What it repairs
 
@@ -47,7 +49,7 @@ peaks and 3 dropouts. Switch between before, after and difference while it plays
 Start it with Docker, then open <http://127.0.0.1:8765/>:
 
 ```bash
-docker run -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix:0.1.1
+docker run -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix:0.2.0
 ```
 
 Drop in a file, choose the repairs, listen, export. Any format ffmpeg reads is accepted, and export gives you a WAV.
@@ -59,7 +61,7 @@ You need the NVIDIA driver and the NVIDIA Container Toolkit. The image is about 
 the model.
 
 ```bash
-docker run --gpus all -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix-gpu:0.1.1
+docker run --gpus all -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix-gpu:0.2.0
 ```
 
 Both images use the same data volume, so switching keeps your projects.

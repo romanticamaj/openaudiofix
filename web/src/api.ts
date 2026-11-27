@@ -12,6 +12,8 @@ export type Job = {
   id: number; kind: "scan" | "repair" | "finalize"; module: string | null; seq: number; state: string;
   pct: number | null; message: string | null; error: ApiErr | null; attempts: number;
   started?: number | null; finished?: number | null;
+  /** CPU seconds the worker (and its children) used on this job, and the last time work was seen (OAF-10). */
+  cpu_s?: number | null; moved?: number | null; heartbeat?: number | null;
 };
 export type Stream = { index: number; codec: string; sr: number; channels: number };
 export type SourceRef = { id: string; module?: string | null; gain_db?: number | null };
@@ -32,10 +34,17 @@ export type Project = {
   subtype?: string | null;
   /** The project's own export folder (null: the default from Settings). */
   export_dir?: string | null;
+  /** Multitrack: the group this track belongs to (null: a single project) and its place in it, from 0. */
+  group_id?: string | null;
+  track?: number | null;
+  /** Decoded length in samples, once scanned. */
+  samples?: number | null;
   /** The server clock (epoch seconds) when this was read. */
   now?: number;
   /** While busy: seconds per audio second each step took before, keyed "kind:module" ("finalize:"). */
   rates?: Record<string, number>;
+  /** While busy with background repair: the GPU self-test speed (× real time) and model load seconds. */
+  gpu_speed?: { speed_x: number; load_s: number } | null;
 };
 export type ModuleInfo = {
   id: string; name: string; device: "cpu" | "gpu"; state: string; step: string | null; detail: Record<string, any>; updated?: number | null;
@@ -54,6 +63,20 @@ export type ExportResult = { files: { kind: string; name: string; url: string }[
   zip_url: string; can_open_folder: boolean; folder: string | null;
   /** Where the files were also saved: the project's own folder or the default (null: downloads only). */
   target: string | null; target_from: "project" | "default" | null; saved: string[]; save_error: string | null };
+
+export type Group = { id: string; name: string; created: number };
+export type GroupDetail = Group & {
+  tracks: Project[];
+  /** length_spread_s: longest minus shortest decoded track; sample_rates: the distinct rates. */
+  checks: { length_spread_s: number; sample_rates: number[] };
+};
+export type GroupExportResult = {
+  tracks: { id: string; track: number | null; name: string; files: ExportResult["files"]; gain_db: number; subtype: string; byte_exact: boolean }[];
+  float: boolean; zip_url: string; can_open_folder: boolean; folder: string | null;
+  target: string | null; saved: string[]; save_error: string | null;
+};
+/** Where an upload goes: a new group (its name) or an existing one (its id); nothing for a single project. */
+export type UploadInto = { groupName?: string; group?: string };
 
 export type FolderListing = { path: string | null; parent: string | null; dirs: { name: string; path: string }[];
   roots: string[]; writable: boolean };
@@ -88,7 +111,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-export function upload(file: File, onProgress: (pct: number) => void): Promise<Project> {
+export function upload(file: File, onProgress: (pct: number) => void, into: UploadInto = {}): Promise<Project> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("POST", "/api/projects");
@@ -101,16 +124,29 @@ export function upload(file: File, onProgress: (pct: number) => void): Promise<P
     };
     x.onerror = () => reject(new ApiError(0, "network", "network error"));
     const fd = new FormData();
+    if (into.groupName) fd.append("group_name", into.groupName);
+    if (into.group) fd.append("group", into.group);
     fd.append("file", file);
     x.send(fd);
   });
 }
 
 const P = (id: string) => `/api/projects/${id}`;
+const G = (id: string) => `/api/groups/${id}`;
 
 export const api = {
   health: () => req<Health>("GET", "/api/health"),
-  projects: () => req<{ projects: Project[]; total_bytes: number; free_bytes: number }>("GET", "/api/projects"),
+  projects: () => req<{ projects: Project[]; groups?: Group[]; total_bytes: number; free_bytes: number }>("GET", "/api/projects"),
+  group: (id: string) => req<GroupDetail>("GET", G(id)),
+  renameGroup: (id: string, name: string) => req<GroupDetail>("PATCH", G(id), { name }),
+  /** New uploads (never run) made into one multitrack project, tracks in the order given. */
+  createGroup: (name: string, projects: string[]) => req<GroupDetail>("POST", "/api/groups", { name, projects }),
+  runGroup: (id: string, modules: string[], params: ModuleParams = {}) => req<GroupDetail>("POST", `${G(id)}/run`, { modules, params }),
+  cancelGroup: (id: string) => req<GroupDetail>("POST", `${G(id)}/cancel`),
+  retryGroup: (id: string) => req<GroupDetail>("POST", `${G(id)}/retry`),
+  exportGroup: (id: string, float: boolean, extras: boolean) => req<GroupExportResult>("POST", `${G(id)}/export`, { float, extras }),
+  openGroupExports: (id: string) => req<{ folder: string }>("POST", `${G(id)}/open-exports`),
+  removeGroup: (id: string) => req<{ ok: boolean }>("DELETE", G(id)),
   project: (id: string) => req<Project>("GET", P(id)),
   rename: (id: string, name: string) => req<Project>("PATCH", P(id), { name }),
   chooseStream: (id: string, index: number) => req<Project>("POST", `${P(id)}/stream`, { index }),

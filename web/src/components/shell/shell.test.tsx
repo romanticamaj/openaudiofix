@@ -25,6 +25,24 @@ describe("Sidebar", () => {
     expect(links[0].getAttribute("href")).toBe("#/p/p6");
     expect(screen.getByRole("link", { name: /Projects/ }).textContent).toContain("7");
   });
+  it("a multitrack project is one recent entry (with its track count) and counts once", async () => {
+    const tracks = [0, 1, 2].map((i) => ({ id: `t${i}`, name: `Ep9_${i}.wav`, created: 2000 + i, state: "done", group_id: "g1", track: i }));
+    vi.mocked(api.projects).mockResolvedValue({ projects: [...projects, ...tracks] as unknown as Project[], groups: [{ id: "g1", name: "Ep9", created: 2000 }],
+                                                total_bytes: 0, free_bytes: 0 } as any);
+    render(<Sidebar route={{ name: "home" }} open={false} onClose={() => {}} />);
+    const ep = await screen.findByRole("link", { name: /^Ep9/ });
+    expect(ep.getAttribute("href")).toBe("#/g/g1");
+    expect(ep.textContent).toContain("3 tracks");
+    expect(screen.queryByRole("link", { name: /Ep9_\d/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Projects/ }).textContent).toContain("8"); // 7 single + 1 multitrack
+  });
+  it("the brand shows the bar mark, not text", async () => {
+    const { container } = render(<Sidebar route={{ name: "home" }} open={false} onClose={() => {}} />);
+    const mark = container.querySelector(".brand img.brand-mark") as HTMLImageElement;
+    expect(mark.getAttribute("src")).toBe("/favicon.svg");
+    expect(mark.getAttribute("alt")).toBe(""); // the name next to it is the label
+    await waitFor(() => screen.getAllByRole("link", { name: /Proj \d/ }));
+  });
   it("marks Projects current on a project route", async () => {
     render(<Sidebar route={{ name: "project", id: "p1" }} open={false} onClose={() => {}} />);
     await waitFor(() => screen.getAllByRole("link", { name: /Proj \d/ }));
@@ -79,5 +97,13 @@ describe("Topbar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     expect(openNav).toHaveBeenCalled();
     expect(screen.getByText("Now").closest("a")).toBeNull();
+  });
+  it("while background repair installs, the hamburger carries a dot and says why", () => {
+    const gpu = { id: "denoise", name: "D", device: "gpu", state: "downloading", step: "download", detail: { pct: 10 } } as ModuleInfo;
+    const { rerender } = render(<ShellContext.Provider value={{ openNav: () => {}, gpu }}><Topbar crumbs={["Now"]} /></ShellContext.Provider>);
+    expect(screen.getByTestId("nav-installing")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open navigation (installing background repair)" })).toBeTruthy();
+    rerender(<ShellContext.Provider value={{ openNav: () => {}, gpu: { ...gpu, state: "installed" } }}><Topbar crumbs={["Now"]} /></ShellContext.Provider>);
+    expect(screen.queryByTestId("nav-installing")).toBeNull();
   });
 });

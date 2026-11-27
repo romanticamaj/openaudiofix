@@ -105,7 +105,7 @@ def peak_gain_db(*arrays):
     return float(-20 * np.log10(peak)) if peak > 1.0 else 0.0
 
 
-def export(final, sr, dst, source, float_out=False, reduce_gain=True):
+def export(final, sr, dst, source, float_out=False, reduce_gain=True, gain_db=None):
     """Write the repaired audio. Gain is applied once, here, never earlier.
 
     reduce_gain=True (declip-style, v5 `_run_declip` arithmetic): gain_db = -20*log10(peak) when peak > 1,
@@ -118,13 +118,18 @@ def export(final, sr, dst, source, float_out=False, reduce_gain=True):
     and byte_exact=False.
 
     float_out=True writes 32-bit float at the repaired level (gain 0 dB, byte_exact=False).
+
+    gain_db (not None) overrides the policy above: the gain several tracks share so their levels keep their ratio.
+    It is applied to any chain (a 0 dB glitch-only track scaled by it is no longer byte-exact).
     Returns dict(gain_db, subtype, byte_exact).
     """
     final = np.asarray(final, dtype=np.float64)
     if float_out:
         sf.write(str(dst), final[:, 0] if final.shape[1] == 1 else final, sr, subtype="FLOAT")
         return dict(gain_db=0.0, subtype="FLOAT", byte_exact=False)
-    gain_db = peak_gain_db(final) if reduce_gain else 0.0
+    if gain_db is None:
+        gain_db = peak_gain_db(final) if reduce_gain else 0.0
+    gain_db = float(gain_db)
     subtype = source.subtype or "PCM_24"
     if gain_db == 0.0 and source.wav_path and subtype in PATCHABLE_SUBTYPES:
         fmt = wavio.read_fmt(source.wav_path)
@@ -133,7 +138,7 @@ def export(final, sr, dst, source, float_out=False, reduce_gain=True):
             chans_old = [source.audio[:, c] for c in range(source.audio.shape[1])]
             st = wavio.write_repaired_wav(source.wav_path, str(dst), chans_old, chans_new)
             return dict(gain_db=0.0, subtype=subtype, byte_exact=bool(st["byte_exact"]))
-    if reduce_gain:
+    if reduce_gain or gain_db != 0.0:
         out = final * 10 ** (gain_db / 20)
     else:
         out = np.clip(final, -1, 1 - 2 ** -23)

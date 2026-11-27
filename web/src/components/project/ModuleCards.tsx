@@ -11,10 +11,12 @@ const ICON: Record<string, string> = {
   speech: "M1 8h2M4 5v6M6 3v10M8 6v4M10 8h5",
 };
 
-export function ModuleIcon({ id }: { id: string }) {
+export function ModuleIcon({ id, small }: { id: string; small?: boolean }) {
+  const px = small ? 11 : 14;
   return (
-    <span className="mod-ic" style={{ color: `var(--fix-${id})` }} aria-hidden="true">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <span className={small ? "mod-ic sm" : "mod-ic"} style={{ color: `var(--fix-${id})` }} aria-hidden="true">
+      <svg width={px} height={px} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={small ? 1.9 : 1.6}
+           strokeLinecap="round" strokeLinejoin="round">
         <path d={ICON[id] ?? "M3 8h10"} />
       </svg>
     </span>
@@ -23,6 +25,8 @@ export function ModuleIcon({ id }: { id: string }) {
 
 export function ModuleCards({ project, choice, editable }: { project: Project; choice: ModuleChoice; editable: boolean }) {
   const { t } = useT();
+  // settings stay folded until asked for: the card stays one glance, with a summary of the current values
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   return (
     <div className="mod-cards">
       {choice.mods.map((m) => {
@@ -55,7 +59,17 @@ export function ModuleCards({ project, choice, editable }: { project: Project; c
             />
           </div>
           {showSettings ? (
-            <ModuleSettings module={m} values={values} editable={editable}
+            <button type="button" className="mod-settings-toggle" aria-expanded={!!open[m.id]}
+                    aria-controls={`mod-settings-${m.id}`} onClick={() => setOpen((o) => ({ ...o, [m.id]: !o[m.id] }))}>
+              <span>{t("module.settingsToggle")}</span>
+              {!open[m.id] ? <span className="muted mod-settings-sum">{settingsSummary(t, m, values!)}</span> : null}
+              <svg className="mod-settings-caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : null}
+          {showSettings && open[m.id] ? (
+            <ModuleSettings id={`mod-settings-${m.id}`} module={m} values={values!} editable={editable}
               onChange={(k, v) => choice.setSetting(m.id, k, v)} />
           ) : null}
           </div>
@@ -65,15 +79,30 @@ export function ModuleCards({ project, choice, editable }: { project: Project; c
   );
 }
 
+/** The current values in one short line, for the folded settings: "Medium · 50 / 100 / 300 ms". */
+function settingsSummary(t: (k: string) => string, m: ModuleInfo, values: Record<string, ParamValue>): string {
+  const props = m.params?.properties ?? {};
+  const words: string[] = [];
+  const ms: string[] = [];
+  for (const [k, spec] of Object.entries(props)) {
+    const v = values[k] ?? spec.default;
+    if (spec.enum) words.push(t(`module.${m.id}.param.${k}.${v}`).replace(/\s*[（(].*$/, ""));
+    else if (k.endsWith("_ms")) ms.push(String(v));
+    else if (spec.type !== "boolean") words.push(String(v));
+  }
+  if (ms.length) words.push(`${ms.join(" / ")} ms`);
+  return words.join(" · ");
+}
+
 /** A module's settings, drawn from its params schema; labels come from module.<id>.param.<key>. */
-function ModuleSettings({ module: m, values, editable, onChange }: {
-  module: ModuleInfo; values: Record<string, ParamValue>; editable: boolean; onChange: (key: string, v: ParamValue) => void;
+function ModuleSettings({ id, module: m, values, editable, onChange }: {
+  id?: string; module: ModuleInfo; values: Record<string, ParamValue>; editable: boolean; onChange: (key: string, v: ParamValue) => void;
 }) {
   const { t } = useT();
   const props = m.params?.properties ?? {};
   const hint = `module.${m.id}.settingsHint`;
   return (
-    <div className="mod-settings" role="group" aria-label={t("module.settings", { name: t(`module.${m.id}`) })}>
+    <div id={id} className="mod-settings" role="group" aria-label={t("module.settings", { name: t(`module.${m.id}`) })}>
       {Object.entries(props).map(([k, spec]) => {
         const label = t(`module.${m.id}.param.${k}`);
         const v = values[k] ?? spec.default;

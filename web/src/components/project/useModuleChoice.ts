@@ -12,7 +12,7 @@ export const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : OR
 export function foundText(t: T, project: Project, id: string): string {
   const s = project.scan?.[id];
   if (!s) return "";
-  if (id === "speech") return t("module.speech.hint");
+  if (id === "speech") return ""; // its effect line already says it: level unchanged, the rest goes silent
   if (id === "denoise") return t("module.denoise.found", { db: String(s.summary.noise_floor_dbfs ?? "?") });
   return s.detected ? t(`module.${id}.found`, { count: s.count }) : t("module.clean");
 }

@@ -84,6 +84,13 @@ test("speech settings: shown when speech is on, sent with the run, remembered, o
   await waitFor(() => expect(sw(/speech only/i).disabled).toBe(false));
   expect(screen.queryByRole("group", { name: /settings/ })).toBeNull();
   fireEvent.click(sw(/speech only/i));
+  // folded by default, with the current values in one line; a click opens them
+  const toggle = screen.getByRole("button", { name: /^Settings/ });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle.textContent).toContain("Medium · 50 / 100 / 300 ms");
+  expect(screen.queryByRole("group", { name: /settings/ })).toBeNull();
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
   const group = within(screen.getByRole("group", { name: /settings/ }));
   const before = group.getByRole("spinbutton", { name: /Keep before speech/ }) as HTMLInputElement;
   expect(before.value).toBe("50");
@@ -330,13 +337,13 @@ test("(Review Focus 1) typing 1 2 into the rename field neither switches sources
   current = mk({ state: "done", modules: ["glitch"], result: doneResult });
   renderPage();
   await screen.findByTestId("fix-counter");
-  expect(screen.getByRole("button", { name: "Repaired" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Processed" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(bar().getByRole("button", { name: "a.wav" }));
   const input = bar().getByRole("textbox", { name: "Project name" }) as HTMLInputElement;
   for (const key of ["1", " ", "2"]) expect(fireEvent.keyDown(input, { key })).toBe(true); // not default-prevented
   fireEvent.change(input, { target: { value: "1 2" } });
   expect(input.value).toContain("1 2");
-  expect(screen.getByRole("button", { name: "Repaired" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Processed" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: "Original" }).getAttribute("aria-pressed")).toBe("false");
   expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
 });
@@ -430,4 +437,18 @@ test("not done: no fix list column and no narrow tabs", async () => {
   await screen.findByText("Choose modules on the left, then Start repair.");
   expect(document.querySelector(".project-grid")!.classList.contains("with-list")).toBe(false);
   expect(screen.queryByRole("tablist")).toBeNull();
+});
+
+test("a track of a multitrack project: the group in the crumbs and a switcher to the other tracks", async () => {
+  current = mk({ group_id: "g1", track: 1, name: "guest.wav" });
+  vi.spyOn(apiMod.api, "group").mockResolvedValue({
+    id: "g1", name: "Ep 12", created: 1760000000, checks: { length_spread_s: 0, sample_rates: [48000] },
+    tracks: [mk({ id: "p0", name: "host.wav", track: 0, group_id: "g1" }), current],
+  });
+  renderPage();
+  const crumb = await screen.findByRole("link", { name: "Ep 12" });
+  expect(crumb.getAttribute("href")).toBe("#/g/g1");
+  const nav = within(screen.getByRole("navigation", { name: "Tracks" }));
+  expect(nav.getByRole("link", { name: /host\.wav/ }).getAttribute("href")).toBe("#/p/p0");
+  expect(nav.getByRole("link", { name: /guest\.wav/ }).getAttribute("aria-current")).toBe("page");
 });

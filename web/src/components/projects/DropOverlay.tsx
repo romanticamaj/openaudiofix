@@ -3,13 +3,13 @@ import { useT } from "../../i18n";
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
-/** Page-wide file drop target. Listens on window; the depth counter stops flicker over child elements. */
-export function DropOverlay({ onFile }: { onFile: (f: File) => void }) {
+/** Page-wide file drop target (one file or several). Listens on window; the depth counter stops flicker over child elements. */
+export function DropOverlay({ onFiles, label }: { onFiles: (f: File[]) => void; label?: string }) {
   const { t } = useT();
   const [show, setShow] = useState(false);
   const depth = useRef(0);
-  const cb = useRef(onFile);
-  cb.current = onFile;
+  const cb = useRef(onFiles);
+  cb.current = onFiles;
 
   useEffect(() => {
     const enter = (e: DragEvent) => {
@@ -29,8 +29,8 @@ export function DropOverlay({ onFile }: { onFile: (f: File) => void }) {
       e.preventDefault();
       depth.current = 0;
       setShow(false);
-      const f = e.dataTransfer?.files?.[0];
-      if (f) cb.current(f);
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length) cb.current(files);
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragover", over);
@@ -45,5 +45,5 @@ export function DropOverlay({ onFile }: { onFile: (f: File) => void }) {
   }, []);
 
   if (!show) return null;
-  return <div className="drop-overlay" aria-hidden="true"><strong>{t("projects.dropHere")}</strong></div>;
+  return <div className="drop-overlay" aria-hidden="true"><strong>{label ?? t("projects.dropHere")}</strong></div>;
 }

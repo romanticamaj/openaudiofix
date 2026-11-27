@@ -11,8 +11,9 @@ test("upload → repair → listen → export → rename → narrow → language
   const settings = await (await page.request.get("/api/settings")).json();
   expect(settings.export_dir, "the test server never writes outside its own folder").toBeNull();
 
-  await page.goto("/");
+  await page.goto("/#/new");
   await page.getByTestId("file-input").setInputFiles(wav);
+  await page.getByRole("button", { name: /Next/ }).click({ timeout: 60_000 }); // enabled once the file is up
   const topbar = page.locator(".topbar");
   const start = topbar.getByRole("button", { name: "Start repair" });
   await expect(start).toBeEnabled({ timeout: 90_000 });
@@ -26,13 +27,14 @@ test("upload → repair → listen → export → rename → narrow → language
   await page.keyboard.press("1");
   await expect(original).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("3");
-  await expect(page.getByRole("button", { name: "Difference", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "What was removed", exact: true })).toHaveAttribute("aria-pressed", "true");
   const counter = page.getByTestId("fix-counter");
   await expect(counter).toHaveText(/Fix \d+ \/ [1-9]/);
   const before = await counter.textContent();
   await page.keyboard.press("ArrowRight");
   await expect(counter).not.toHaveText(before!);
   await expect(page.locator(".timeline canvas")).toBeVisible();
+
 
   const rows = page.locator("button.fx-row");
   await expect(rows.first()).toBeVisible();
@@ -67,11 +69,23 @@ test("upload → repair → listen → export → rename → narrow → language
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/#/settings");
+  // Native select popups take the select's colours: a transparent select gave a white list with light text.
+  const selects = await page.getByLabel("Language").evaluateAll((els) => els.map((el) => {
+    const s = getComputedStyle(el), o = el.querySelector("option");
+    return { bg: s.backgroundColor, optBg: o ? getComputedStyle(o).backgroundColor : null, optFg: o ? getComputedStyle(o).color : null };
+  }));
+  expect(selects.length).toBeGreaterThan(0);
+  for (const x of selects) {
+    expect(x.bg, "select background is opaque").not.toMatch(/rgba\(.*, 0\)|transparent/);
+    expect(x.optBg, "option background is set").not.toMatch(/rgba\(.*, 0\)|transparent/);
+    expect(x.optBg).not.toBe(x.optFg);
+  }
   await page.getByLabel("Language").selectOption("zh-TW");
   await page.goto("/#/");
   await expect(page.locator(".crumbs")).toContainText("專案");
 
-  await page.getByRole("button", { name: "專案操作" }).first().click();
+  // its own row: other test files share this server and their projects may be listed first
+  await page.locator("tr.prow", { hasText: "e2e renamed" }).getByRole("button", { name: "專案操作" }).click();
   await page.getByRole("menuitem", { name: "刪除", exact: true }).click();
   await page.getByRole("menuitem", { name: "確定永久刪除？" }).click();
   await expect(page.getByText("e2e renamed")).toHaveCount(0);
@@ -88,14 +102,15 @@ test("playback continues through every way of switching and seeking", async ({ p
   const wav = info.outputPath("glitch.wav");
   execFileSync(PYTHON, ["-c", `from tests.regression.public_cases import write_case; write_case('glitch', r'''${wav}''')`],
     { cwd: "..", env: { ...process.env, PYTHONUTF8: "1" } });
-  await page.goto("/");
+  await page.goto("/#/new");
   await page.getByTestId("file-input").setInputFiles(wav);
+  await page.getByRole("button", { name: /Next/ }).click({ timeout: 60_000 }); // enabled once the file is up
   const start = page.locator(".topbar").getByRole("button", { name: "Start repair" });
   await expect(start).toBeEnabled({ timeout: 90_000 });
   const declip = page.getByRole("switch", { name: /Declip/ });
   if (await declip.isChecked()) await declip.uncheck();
   await start.click();
-  const diff = page.getByRole("button", { name: "Difference", exact: true });
+  const diff = page.getByRole("button", { name: "What was removed", exact: true });
   await expect(diff).toBeVisible({ timeout: 180_000 });
 
   const now = () => page.evaluate(() => (window as unknown as { __audio: HTMLAudioElement[] }).__audio
@@ -111,7 +126,7 @@ test("playback continues through every way of switching and seeking", async ({ p
   await page.getByRole("button", { name: "Play" }).click();
   await playing(/^s\d+\.webm$/, "play button");
   await diff.click();
-  await playing(/^d_chain\.webm$/, "Difference button while playing");
+  await playing(/^d_chain\.webm$/, "What was removed button while playing");
   await page.keyboard.press("1");
   await playing(/^original\.webm$/, "key 1 while playing");
   await page.keyboard.press("3");
@@ -136,7 +151,7 @@ test("playback continues through every way of switching and seeking", async ({ p
   await page.getByRole("button", { name: "Pause" }).click();
   await expect.poll(async () => (await now()).length).toBe(0);
   await page.getByRole("button", { name: "Play" }).click();
-  await playing(/^d_chain\.webm$/, "play again on Difference");
+  await playing(/^d_chain\.webm$/, "play again on What was removed");
 
   // A click puts the playhead exactly under the cursor: on the waveform, zoomed or not, and inside fix boxes.
   await page.getByRole("button", { name: "Pause" }).click();

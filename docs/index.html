@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenAudioFix: hear the repair</title>
 <meta name="description" content="Open-source audio repair that runs on your own computer. Listen to a real recording before and after.">
-<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <style>
   :root { --bg:#0a0b0f; --card:#12141a; --line:#242833; --text:#f4f5f7; --mute:#9aa1ad; --accent:#8b7cf6; --warn:#f59e0b; }
   * { box-sizing:border-box; }
@@ -42,7 +42,7 @@
 </head>
 <body>
 <main>
-  <header><img src="assets/logo.svg" alt=""><span>OpenAudioFix</span><a href="https://github.com/romanticamaj/openaudiofix">GitHub</a></header>
+  <header><img src="assets/favicon.svg" alt=""><span>OpenAudioFix</span><a href="https://github.com/romanticamaj/openaudiofix">GitHub</a></header>
   <h1>Hear the repair.</h1>
   <p class="lead">Ten seconds of a real recording, damaged by too much input gain and audio-interface dropouts. Press play, then switch while it runs.</p>
 
@@ -53,12 +53,12 @@
       <div class="seg" role="group" aria-label="Which version to hear">
         <button data-k="before" aria-pressed="true">Before<kbd>1</kbd></button>
         <button data-k="after" aria-pressed="false">After<kbd>2</kbd></button>
-        <button data-k="difference" aria-pressed="false">Difference<kbd>3</kbd></button>
+        <button data-k="difference" aria-pressed="false">What was removed<kbd>3</kbd></button>
       </div>
       <span id="time">0:00.0 / 0:10.0</span>
     </div>
-    <p class="note" id="status">All three are the same 256 kbps MP3 export at the same gain, so only the repair differs. Difference is what was changed, and nothing else.</p>
-    <noscript><p class="note"><a href="demo/before.mp3">Before</a> · <a href="demo/after.mp3">After</a> · <a href="demo/difference.mp3">Difference</a></p></noscript>
+    <p class="note" id="status">All three are the same 256 kbps MP3 export at the same gain, so only the repair differs. "What was removed" is exactly what the repair took out, and nothing else.</p>
+    <noscript><p class="note"><a href="demo/before.mp3">Before</a> · <a href="demo/after.mp3">After</a> · <a href="demo/difference.mp3">What was removed</a></p></noscript>
   </section>
 
   <div class="stats">
@@ -75,7 +75,7 @@
 
   <h2>Runs on your computer</h2>
   <p class="lead">No account and no upload. Your recordings stay on your machine.</p>
-  <pre>docker run -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix:0.1.1</pre>
+  <pre>docker run -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix:0.2.0</pre>
   <a class="cta" href="https://github.com/romanticamaj/openaudiofix">Get OpenAudioFix</a>
 </main>
 <script>

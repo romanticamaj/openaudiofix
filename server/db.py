@@ -15,17 +15,23 @@ CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, kind TEXT NOT NULL, module TEXT,
   seq INTEGER NOT NULL DEFAULT 0, device TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
   worker TEXT, heartbeat REAL, pct REAL, message TEXT, error TEXT, result TEXT, cancel INTEGER NOT NULL DEFAULT 0,
-  created REAL NOT NULL, started REAL, finished REAL
+  created REAL NOT NULL, started REAL, finished REAL, cpu_s REAL, moved REAL
 );
 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(state, device, id);
 CREATE TABLE IF NOT EXISTS workers (id TEXT PRIMARY KEY, device TEXT NOT NULL, heartbeat REAL NOT NULL, info TEXT);
 CREATE TABLE IF NOT EXISTS modules_state (id TEXT PRIMARY KEY, state TEXT NOT NULL, step TEXT, detail TEXT, updated REAL);
+CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL);
 """
 JSON_COLS = {"streams", "modules", "params", "scan", "result", "error", "info", "detail"}
 BOOL_COLS = {"lossy", "has_video", "wav_original"}
 PROJECT_COLS = {"id", "name", "created", "state", "sr", "channels", "duration_s", "codec", "lossy", "has_video",
                 "subtype", "wav_original", "original_file", "streams", "stream", "modules", "scan", "result", "error", "params",
-                "export_dir"}
+                "export_dir", "group_id", "track", "samples"}
+# columns added after the first release: stores made before them get them on open
+ADDED_COLS = {"params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
+# jobs: cpu_s = CPU seconds of the worker and its children during the job; moved = last time work was seen
+# (CPU used since the previous sample, or a new percentage). The heartbeat alone only says a thread is alive.
+JOB_ADDED_COLS = {"cpu_s": "REAL", "moved": "REAL"}
 
 
 @contextmanager
@@ -54,9 +60,13 @@ def connect(path):
     conn.execute("PRAGMA busy_timeout=30000")
     conn.executescript(SCHEMA)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
-    for col in ("params", "export_dir"):  # stores made before module settings / export folders existed
+    for col, typ in ADDED_COLS.items():
         if col not in cols:
-            conn.execute(f"ALTER TABLE projects ADD COLUMN {col} TEXT")
+            conn.execute(f"ALTER TABLE projects ADD COLUMN {col} {typ}")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
+    for col, typ in JOB_ADDED_COLS.items():
+        if col not in cols:
+            conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
     return conn
 
 
@@ -107,10 +117,46 @@ def list_projects(conn):
 
 
 def delete_project(conn, pid):
-    """The project row and its jobs go together (a running worker's guarded writes then change nothing)."""
+    """The project row and its jobs go together (a running worker's guarded writes then change nothing).
+    A multitrack group goes with its last track."""
     with immediate(conn):
+        r = conn.execute("SELECT group_id FROM projects WHERE id=?", (pid,)).fetchone()
         conn.execute("DELETE FROM jobs WHERE project_id=?", (pid,))
         conn.execute("DELETE FROM projects WHERE id=?", (pid,))
+        if r is not None and r["group_id"]:
+            conn.execute("DELETE FROM groups WHERE id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE group_id=?)",
+                         (r["group_id"], r["group_id"]))
+
+
+# ---------------------------------------------------------------- multitrack groups
+def create_group(conn, gid, name, created=None):
+    conn.execute("INSERT INTO groups (id, name, created) VALUES (?, ?, ?)", (gid, name, created or time.time()))
+
+
+def get_group(conn, gid):
+    r = conn.execute("SELECT * FROM groups WHERE id=?", (gid,)).fetchone()
+    return dict(r) if r else None
+
+
+def list_groups(conn):
+    return [dict(r) for r in conn.execute("SELECT * FROM groups ORDER BY created DESC")]
+
+
+def rename_group(conn, gid, name):
+    conn.execute("UPDATE groups SET name=? WHERE id=?", (name, gid))
+
+
+def group_members(conn, gid):
+    return [_row(r) for r in conn.execute("SELECT * FROM projects WHERE group_id=? ORDER BY track, created", (gid,))]
+
+
+def next_track(conn, gid):
+    r = conn.execute("SELECT MAX(track) FROM projects WHERE group_id=?", (gid,)).fetchone()
+    return 0 if r[0] is None else int(r[0]) + 1
+
+
+def delete_group_row(conn, gid):
+    conn.execute("DELETE FROM groups WHERE id=?", (gid,))
 
 
 # ---------------------------------------------------------------- jobs
@@ -128,10 +174,10 @@ def claim(conn, device, worker_id):
     """
     now = time.time()
     rows = conn.execute(
-        "UPDATE jobs SET state='running', worker=?, heartbeat=?, started=?, attempts=attempts+1, "
+        "UPDATE jobs SET state='running', worker=?, heartbeat=?, started=?, moved=?, cpu_s=NULL, attempts=attempts+1, "
         "pct=NULL, message=NULL "
         "WHERE state='queued' AND id=(SELECT id FROM jobs WHERE state='queued' AND device=? ORDER BY id LIMIT 1) "
-        "RETURNING *", (worker_id, now, now, device)).fetchall()
+        "RETURNING *", (worker_id, now, now, now, device)).fetchall()
     return _row(rows[0]) if rows else None
 
 
@@ -145,19 +191,24 @@ def report_progress(conn, job_id, pct=None, message=None, worker_id=None):
     or the job is no longer this worker's running job (requeued, cancelled, finished).
     A message without a percentage keeps the last percentage."""
     guard, args = _own(worker_id)
-    n = conn.execute(f"UPDATE jobs SET pct=COALESCE(?, pct), message=?, heartbeat=? WHERE id=? {guard}",
-                     (pct, message, time.time(), job_id, *args)).rowcount
+    now = time.time()
+    n = conn.execute(f"UPDATE jobs SET pct=COALESCE(?, pct), message=?, heartbeat=?, "
+                     f"moved=CASE WHEN ? IS NOT NULL THEN ? ELSE moved END WHERE id=? {guard}",
+                     (pct, message, now, pct, now, job_id, *args)).rowcount
     if n == 0:
         return True
     r = conn.execute("SELECT cancel FROM jobs WHERE id=?", (job_id,)).fetchone()
     return bool(r and r["cancel"])
 
 
-def touch(conn, job_id, worker_id=None):
-    """Heartbeat only. Returns False if the job is no longer this worker's running job."""
+def touch(conn, job_id, worker_id=None, cpu_s=None, moved=False):
+    """Heartbeat, plus the CPU used so far and whether work was seen since the last one.
+    Returns False if the job is no longer this worker's running job."""
     guard, args = _own(worker_id)
-    return conn.execute(f"UPDATE jobs SET heartbeat=? WHERE id=? {guard}",
-                        (time.time(), job_id, *args)).rowcount == 1
+    now = time.time()
+    return conn.execute(f"UPDATE jobs SET heartbeat=?, cpu_s=COALESCE(?, cpu_s), "
+                        f"moved=CASE WHEN ? THEN ? ELSE moved END WHERE id=? {guard}",
+                        (now, cpu_s, 1 if moved else 0, now, job_id, *args)).rowcount == 1
 
 
 def finish(conn, job_id, state, error=None, result=None, worker_id=None):

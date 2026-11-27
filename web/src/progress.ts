@@ -24,10 +24,41 @@ export function jobSeconds(j: Job | undefined, now: number): number | null {
 
 export type Overall = { pct: number; elapsed: number; remaining: number | null };
 
-/** What a step took before, scaled to this file: seconds, or null with no history. */
-function estimate(p: Project, s: Step): number | null {
+/**
+ * How long a step should take on this file, in seconds: what it took before (scaled), else for background
+ * repair the GPU self-test speed (once per channel, plus loading the model, with a margin); null when unknown.
+ */
+export function estimate(p: Project, s: Step): number | null {
   const r = p.rates?.[`${s.kind}:${s.module ?? ""}`];
-  return r != null && p.duration_s ? r * p.duration_s : null;
+  if (r != null && p.duration_s) return r * p.duration_s;
+  if (s.kind === "repair" && s.module === "denoise" && p.gpu_speed?.speed_x && p.duration_s) {
+    return ((p.duration_s * (p.channels ?? 1)) / p.gpu_speed.speed_x + p.gpu_speed.load_s) * 1.5;
+  }
+  return null;
+}
+
+/** No work seen for this long while running: it may be stuck. */
+export const STALL_S = 180;
+export type Health = "ok" | "slow" | "stalled";
+
+/**
+ * Is a running step doing well? `stalled` when no work (CPU or a new percentage) was seen for STALL_S —
+ * the heartbeat alone proves nothing, a thread writes it; `slow` past twice the estimate. Servers that don't
+ * report activity (no `moved`) are never called stalled.
+ */
+export function stepHealth(p: Project, s: Step, now = p.now ?? Date.now() / 1000): Health {
+  const j = s.job;
+  if (j?.state !== "running") return "ok";
+  if (j.moved != null && now - j.moved > STALL_S) return "stalled";
+  const est = estimate(p, s);
+  const ran = jobSeconds(j, now);
+  return est != null && ran != null && ran > 2 * est + 30 ? "slow" : "ok";
+}
+
+/** The worst health of a project's steps (and of a group's tracks, by calling it per track). */
+export function projectHealth(p: Project, now = p.now ?? Date.now() / 1000): Health {
+  const hs = runSteps(p).map((s) => stepHealth(p, s, now));
+  return hs.includes("stalled") ? "stalled" : hs.includes("slow") ? "slow" : "ok";
 }
 
 /**

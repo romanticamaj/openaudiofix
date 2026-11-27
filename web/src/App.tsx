@@ -5,8 +5,12 @@ import { ToastProvider } from "./components/ui/Toast";
 import { HealthBanner } from "./components/shell/HealthBanner";
 import { ShellContext } from "./components/shell/ShellContext";
 import { Sidebar } from "./components/shell/Sidebar";
+import { GpuWatcher } from "./components/shell/GpuWatcher";
+import type { ModuleInfo } from "./api";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { ProjectPage } from "./pages/ProjectPage";
+import { GroupPage } from "./pages/GroupPage";
+import { NewProjectPage } from "./pages/NewProjectPage";
 import { ModulesPage } from "./pages/ModulesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -31,11 +35,14 @@ export default function App() {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [navOpen]);
-  const shell = useMemo(() => ({ openNav: () => setNavOpen(true) }), []);
+  const [gpu, setGpu] = useState<ModuleInfo | null>(null);
+  const shell = useMemo(() => ({ openNav: () => setNavOpen(true), gpu }), [gpu]);
 
   let page;
   switch (route.name) {
     case "project": page = <ProjectPage id={route.id} />; break;
+    case "group": page = <GroupPage id={route.id} />; break;
+    case "new": page = <NewProjectPage />; break;
     case "modules": page = <ModulesPage />; break;
     case "settings": page = <SettingsPage tab={route.tab ?? "general"} />; break;
     default: page = <ProjectsPage />;
@@ -43,6 +50,7 @@ export default function App() {
   return (
     <I18nContext.Provider value={{ lang, setLang, t }}>
       <ToastProvider>
+        <GpuWatcher onChange={setGpu} />
         <ShellContext.Provider value={shell}>
           <div className="shell">
             <Sidebar route={route} open={navOpen} onClose={() => setNavOpen(false)} />

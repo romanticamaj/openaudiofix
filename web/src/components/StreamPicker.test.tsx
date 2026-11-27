@@ -25,3 +25,11 @@ test("the button is disabled while busy", () => {
   render(<StreamPicker project={project} onChoose={() => {}} busy />);
   expect((screen.getByRole("button", { name: "Use this track" }) as HTMLButtonElement).disabled).toBe(true);
 });
+
+test("two pickers on one page (a multitrack group) keep their own choice", () => {
+  render(<><StreamPicker project={project} onChoose={() => {}} /><StreamPicker project={project} onChoose={() => {}} /></>);
+  const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+  fireEvent.click(radios[1]); // the first picker's second stream
+  fireEvent.click(radios[2]); // the second picker's first stream
+  expect(radios.map((r) => r.checked)).toEqual([false, true, true, false]);
+});

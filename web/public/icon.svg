@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="OpenAudioFix">
+<title>OpenAudioFix</title>
+<rect width="1024" height="1024" rx="224" fill="#141418"/>
+<defs><mask id="gap"><rect width="1024" height="1024" fill="white"/>
+<g fill="none" stroke="black" stroke-width="112" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="344" cy="540" rx="58" ry="66"/><ellipse cx="520" cy="540" rx="58" ry="66"/><path d="M578 474V606"/><path d="M704 606V396Q704 348 752 348M664 486H748"/></g></mask></defs>
+<g mask="url(#gap)" fill="none" stroke-linecap="round" stroke-width="40">
+<path d="M208 452V572 M284 342V682 M360 232V792 M436 302V722 M512 362V662 M588 252V772 M664 212V812 M740 352V672 M816 442V582" stroke="#E7E7EA"/><path d="M284 342V682" stroke="#7C6CFF"/></g>
+<g fill="none" stroke="#E7E7EA" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="344" cy="540" rx="58" ry="66"/><ellipse cx="520" cy="540" rx="58" ry="66"/><path d="M578 474V606"/><path d="M704 606V396Q704 348 752 348M664 486H748"/></g>
+</svg>

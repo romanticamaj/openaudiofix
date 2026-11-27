@@ -13,7 +13,7 @@ describe("Badge", () => {
     const { container } = render(<Badge state="processing" />);
     const el = container.querySelector("span.badge")!;
     expect(el.className).toBe("badge run");
-    expect(el.textContent).toContain("Repairing");
+    expect(el.textContent).toContain("Processing");
   });
 });
 
@@ -141,6 +141,26 @@ describe("Toast", () => {
     fireEvent.click(screen.getByText("go"));
     expect(screen.getByRole("alert").textContent).toContain("bad thing");
     expect(screen.getByRole("status").textContent).toContain("fyi");
+  });
+  it("an action link goes where it says and closes the toast; the same text is not shown twice", () => {
+    render(<ToastProvider><Fire fn={(t) => { t.info("done", { action: { href: "#/modules", label: "View" } }); t.info("done"); }} /></ToastProvider>);
+    fireEvent.click(screen.getByText("go"));
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    const link = screen.getByRole("link", { name: "View" });
+    expect(link.getAttribute("href")).toBe("#/modules");
+    fireEvent.click(link);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+  it("an info toast can stay longer than the default", () => {
+    vi.useFakeTimers();
+    try {
+      render(<ToastProvider><Fire fn={(t) => t.info("long", { ms: 8000 })} /></ToastProvider>);
+      fireEvent.click(screen.getByText("go"));
+      act(() => { vi.advanceTimersByTime(6000); });
+      expect(screen.queryByText("long")).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(2500); });
+      expect(screen.queryByText("long")).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 });
 

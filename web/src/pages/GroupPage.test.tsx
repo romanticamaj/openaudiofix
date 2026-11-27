@@ -1,0 +1,159 @@
+import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
+import * as apiMod from "../api";
+import { ApiError, type GroupDetail, type Project } from "../api";
+import { ToastProvider } from "../components/ui/Toast";
+import { GroupPage, mergedProject } from "./GroupPage";
+
+const clean = { module: "glitch", detected: false, count: 0, summary: {} };
+const mk = (o: Partial<Project> = {}): Project => ({
+  id: "t1", name: "host.wav", created: 1760000000, state: "ready", sr: 48000, channels: 1, duration_s: 600,
+  codec: "pcm_s24le", lossy: false, has_video: false, streams: null, modules: null, result: null, error: null,
+  size_bytes: 2048, jobs: [], group_id: "g1", track: 0, samples: 28800000,
+  scan: { glitch: clean, declip: { module: "declip", detected: false, count: 0, summary: {} } }, ...o,
+} as Project);
+const two = () => [
+  mk(),
+  mk({ id: "t2", name: "guest.wav", track: 1,
+       scan: { glitch: { module: "glitch", detected: true, count: 4, summary: {} }, declip: { module: "declip", detected: false, count: 0, summary: {} } } }),
+];
+const grp = (tracks: Project[], checks = { length_spread_s: 0, sample_rates: [48000] }): GroupDetail =>
+  ({ id: "g1", name: "Ep 12", created: 1760000000, tracks, checks });
+const modules = { modules: [
+  { id: "glitch", name: "Glitch", device: "cpu", state: "installed", step: null, detail: {} },
+  { id: "declip", name: "Declip", device: "cpu", state: "installed", step: null, detail: {} },
+] };
+
+let current: GroupDetail;
+const renderPage = () => render(<ToastProvider><GroupPage id="g1" /></ToastProvider>);
+const bar = () => within(screen.getByRole("banner"));
+const sw = (name: RegExp) => screen.getByRole("switch", { name }) as HTMLInputElement;
+const done = (o: Partial<Project> = {}) => ({
+  state: "done", modules: ["glitch"], params: {},
+  result: { preview_gain_db: 0, export_gain_db: 0, counts: { glitch: 2 }, notes: {}, byte_exact_possible: true, sources: [], diffs: [] },
+  ...o,
+}) as Partial<Project>;
+
+beforeEach(() => {
+  location.hash = "#/g/g1";
+  current = grp(two());
+  globalThis.fetch = vi.fn(async () => new Response("{}", { status: 404 })) as any;
+  vi.spyOn(apiMod.api, "group").mockImplementation(async () => structuredClone(current));
+  vi.spyOn(apiMod.api, "modules").mockImplementation(async () => structuredClone(modules) as any);
+  vi.spyOn(apiMod.api, "runGroup").mockImplementation(async () => {
+    current = grp(current.tracks.map((p) => ({ ...p, state: "processing", modules: ["glitch"] })));
+    return current;
+  });
+  vi.spyOn(apiMod.api, "cancelGroup").mockImplementation(async () => current);
+  vi.spyOn(apiMod.api, "retryGroup").mockImplementation(async () => current);
+  vi.spyOn(apiMod.api, "chooseStream").mockImplementation(async () => current.tracks[0]);
+  vi.spyOn(apiMod.api, "settings").mockResolvedValue({ export_dir: "D:/out" } as any);
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+test("ready: one choice for all tracks, on when any track found it, Start all runs the group", async () => {
+  renderPage();
+  expect(await screen.findByText("host.wav")).toBeTruthy();
+  await waitFor(() => expect(sw(/Glitch repair/).checked).toBe(true)); // only the guest track found glitches
+  expect(sw(/Declip/).checked).toBe(false);
+  const cards = screen.getAllByRole("listitem").filter((li) => li.classList.contains("track-card"));
+  expect(cards.map((c) => c.querySelector(".track-name")?.textContent)).toEqual(["host.wav", "guest.wav"]);
+  expect(within(cards[0]).getByText("No problems found")).toBeTruthy();
+  expect(within(cards[1]).getByText(/Glitch repair: 4/)).toBeTruthy();
+  fireEvent.click(bar().getByRole("button", { name: "Start all" }));
+  await waitFor(() => expect(apiMod.api.runGroup).toHaveBeenCalledWith("g1", ["glitch"], {}));
+  expect(await bar().findByRole("button", { name: "Cancel all" })).toBeTruthy();
+});
+
+test("lengths and sample rates that differ are mentioned, calmly", async () => {
+  current = grp(two(), { length_spread_s: 2.4, sample_rates: [44100, 48000] });
+  renderPage();
+  expect(await screen.findByText(/up to 2.4 s apart/)).toBeTruthy();
+  expect(screen.getByText(/different sample rates/)).toBeTruthy();
+});
+
+test("a track waiting for its audio stream is chosen inside its card", async () => {
+  const [a, b] = two();
+  current = grp([{ ...a, state: "needs_stream", sr: null, streams: [{ index: 0, codec: "aac", sr: 48000, channels: 2 }, { index: 1, codec: "aac", sr: 48000, channels: 1 }] }, b]);
+  renderPage();
+  await screen.findByText("host.wav");
+  expect(bar().getByText("Choose a track")).toBeTruthy(); // the group's badge: the person has to act
+  expect(bar().queryByRole("button", { name: "Start all" })).toBeNull();
+  const card = screen.getByText("host.wav").closest("li") as HTMLElement;
+  fireEvent.click(within(card).getAllByRole("radio")[1]);
+  fireEvent.click(within(card).getByRole("button", { name: "Use this track" }));
+  await waitFor(() => expect(apiMod.api.chooseStream).toHaveBeenCalledWith("t1", 1));
+});
+
+test("done: a track with its own settings is marked, and starting again asks first", async () => {
+  const [a, b] = two();
+  current = grp([{ ...a, ...done() }, { ...b, ...done({ modules: ["glitch", "declip"] }) }, { ...b, id: "t3", name: "co.wav", track: 2, ...done() }]);
+  renderPage();
+  const card = (await screen.findByText("guest.wav")).closest("li") as HTMLElement;
+  expect(within(card).getByText("Own settings")).toBeTruthy();
+  expect(within(screen.getByText("host.wav").closest("li") as HTMLElement).queryByText("Own settings")).toBeNull();
+  fireEvent.click(bar().getByRole("button", { name: "Reprocess" }));
+  fireEvent.click(await bar().findByRole("button", { name: "Start all" }));
+  expect(await screen.findByText(/Every track will be processed again/)).toBeTruthy();
+  expect(apiMod.api.runGroup).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  await waitFor(() => expect(apiMod.api.runGroup).toHaveBeenCalled());
+});
+
+test("failed tracks: Retry failed tracks", async () => {
+  const [a, b] = two();
+  current = grp([{ ...a, state: "failed", error: { code: "internal_error", message: "boom" } }, { ...b, ...done() }]);
+  renderPage();
+  expect(await screen.findByText("boom")).toBeTruthy();
+  fireEvent.click(bar().getByRole("button", { name: "Retry failed tracks" }));
+  await waitFor(() => expect(apiMod.api.retryGroup).toHaveBeenCalledWith("g1"));
+});
+
+test("busy: Cancel all", async () => {
+  current = grp(two().map((p) => ({ ...p, state: "processing", modules: ["glitch"] })));
+  renderPage();
+  await screen.findByText("host.wav");
+  fireEvent.click(bar().getByRole("button", { name: "Cancel all" }));
+  await waitFor(() => expect(apiMod.api.cancelGroup).toHaveBeenCalledWith("g1"));
+});
+
+test("export all: one call for the group; files per track, each track's own level change, one zip", async () => {
+  const [a, b] = two();
+  current = grp([{ ...a, ...done() }, { ...b, ...done() }]);
+  vi.spyOn(apiMod.api, "exportGroup").mockResolvedValue({
+    tracks: [
+      { id: "t1", track: 0, name: "host.wav", files: [{ kind: "repaired", name: "host_afix.wav", url: "/u1" }], gain_db: -1.2, subtype: "PCM_24", byte_exact: false },
+      { id: "t2", track: 1, name: "guest.wav", files: [{ kind: "repaired", name: "guest_afix.wav", url: "/u2" }], gain_db: 0, subtype: "PCM_24", byte_exact: false },
+    ],
+    float: false, zip_url: "/zip", can_open_folder: false, folder: "D:/out/Ep 12", target: "D:/out/Ep 12",
+    saved: ["a", "b"], save_error: null,
+  });
+  renderPage();
+  await screen.findByText("host.wav");
+  fireEvent.click(bar().getByRole("button", { name: "Export all" }));
+  const dlg = within(await screen.findByRole("dialog", { name: "Export all tracks" }));
+  expect(await dlg.findByText("D:/out › Ep 12")).toBeTruthy();
+  fireEvent.click(dlg.getByRole("button", { name: "Export all" }));
+  await waitFor(() => expect(apiMod.api.exportGroup).toHaveBeenCalledWith("g1", false, false));
+  expect(await dlg.findByText("host_afix.wav")).toBeTruthy();
+  expect(dlg.getByText("guest_afix.wav")).toBeTruthy();
+  expect(dlg.getAllByText(/lowered 1.2 dB/)).toHaveLength(1); // only the track that needed it
+  expect(dlg.getByText("guest_afix.wav").closest(".exm-track")!.textContent).not.toMatch(/lowered/);
+  expect(dlg.getByRole("link", { name: "Download all (zip)" }).getAttribute("href")).toBe("/zip");
+});
+
+test("a deleted group says so", async () => {
+  vi.mocked(apiMod.api.group).mockRejectedValue(new ApiError(404, "group_not_found", ""));
+  renderPage();
+  expect(await screen.findByText("This multitrack project doesn't exist any more.")).toBeTruthy();
+});
+
+test("mergedProject: any track's finding counts, counts add up, the noisiest floor speaks for the set", () => {
+  const n = (db: number) => ({ module: "denoise", detected: true, count: 0, summary: { noise_floor_dbfs: db } });
+  const m = mergedProject([
+    mk({ scan: { glitch: clean, denoise: n(-60) } }),
+    mk({ scan: { glitch: { ...clean, detected: true, count: 2 }, denoise: n(-48) } }),
+    mk({ scan: { glitch: { ...clean, detected: true, count: 1 }, denoise: n(-55) } }),
+  ]);
+  expect(m.scan!.glitch).toMatchObject({ detected: true, count: 3 });
+  expect(m.scan!.denoise.summary.noise_floor_dbfs).toBe(-48);
+});

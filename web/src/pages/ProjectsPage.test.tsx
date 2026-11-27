@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, within, act, cleanup } from "@testi
 import * as apiMod from "../api";
 import { ToastProvider } from "../components/ui/Toast";
 import { ProjectsPage } from "./ProjectsPage";
+import { takeHandedFiles } from "../multiUpload";
 
 vi.mock("../api", async (orig) => {
   const actual = await orig<typeof import("../api")>();
@@ -148,41 +149,9 @@ test("the name cell carries the full name as title", async () => {
 test("an empty list shows the drop prompt", async () => {
   vi.mocked(apiMod.api.projects).mockResolvedValue({ projects: [], total_bytes: 0, free_bytes: 1 });
   renderPage();
-  expect(await screen.findByText("Drop an audio file here, or press Upload")).toBeTruthy();
-});
-
-test("a successful upload opens the new project", async () => {
-  vi.mocked(apiMod.upload).mockResolvedValue({ id: "newid", name: "a.mp3" } as any);
-  renderPage();
-  await screen.findByText("訪談.wav");
-  fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.mp3")] } });
-  await waitFor(() => expect(location.hash).toBe("#/p/newid"));
-});
-
-test("uploading shows a temporary first row with progress", async () => {
-  let resolve!: (p: any) => void;
-  vi.mocked(apiMod.upload).mockImplementation((_f, onProgress) => {
-    onProgress(42);
-    return new Promise((r) => { resolve = r; });
-  });
-  renderPage();
-  await screen.findByText("訪談.wav");
-  fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.mp3")] } });
-  expect(await screen.findByText("Uploading… 42%")).toBeTruthy();
-  expect(rows()[0].textContent).toContain("a.mp3");
-  await act(async () => { resolve({ id: "z" }); });
-});
-
-test("a rejected upload toasts the server error, stays on the list and reloads", async () => {
-  vi.mocked(apiMod.upload).mockRejectedValue(new apiMod.ApiError(413, "too_long", "too long", "Trim it first."));
-  renderPage();
-  await screen.findByText("訪談.wav");
-  const calls = vi.mocked(apiMod.api.projects).mock.calls.length;
-  fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "long.wav")] } });
-  expect(await screen.findByText("This file is longer than 4 hours.")).toBeTruthy();
-  expect(location.hash).toBe("#/");
-  await waitFor(() => expect(vi.mocked(apiMod.api.projects).mock.calls.length).toBeGreaterThan(calls));
-  expect(screen.getByText("訪談.wav")).toBeTruthy();
+  expect(await screen.findByText("No projects yet")).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: "New project" }).at(-1)!);
+  expect(location.hash).toBe("#/new");
 });
 
 describe("page-wide drop", () => {
@@ -197,21 +166,19 @@ describe("page-wide drop", () => {
     renderPage();
     await screen.findByText("訪談.wav");
     drag("dragenter", ["text/plain"]);
-    expect(screen.queryByText("Drop to upload")).toBeNull();
+    expect(screen.queryByText("Drop to start a new project")).toBeNull();
   });
 
-  test("a file drag shows the overlay and drop uploads the first file", async () => {
-    vi.mocked(apiMod.upload).mockResolvedValue({ id: "dropped" } as any);
+  test("dropping files hands them to the New project page", async () => {
     renderPage();
     await screen.findByText("訪談.wav");
     drag("dragenter", ["Files"]);
-    expect(screen.getByText("Drop to upload")).toBeTruthy();
-    const f = new File(["x"], "d.wav");
-    drag("drop", ["Files"], [f, new File(["y"], "e.wav")]);
-    expect(screen.queryByText("Drop to upload")).toBeNull();
-    await waitFor(() => expect(apiMod.upload).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(apiMod.upload).mock.calls[0][0]).toBe(f);
-    await waitFor(() => expect(location.hash).toBe("#/p/dropped"));
+    expect(screen.getByText("Drop to start a new project")).toBeTruthy();
+    const f = [new File(["x"], "Ep12_host.wav"), new File(["y"], "Ep12_guest.wav")];
+    drag("drop", ["Files"], f);
+    expect(location.hash).toBe("#/new");
+    expect(takeHandedFiles()).toEqual(f);
+    expect(apiMod.upload).not.toHaveBeenCalled();
   });
 
   test("a depth counter keeps the overlay up across child enter/leave", async () => {
@@ -220,9 +187,9 @@ describe("page-wide drop", () => {
     drag("dragenter", ["Files"]);
     drag("dragenter", ["Files"]);
     drag("dragleave", ["Files"]);
-    expect(screen.getByText("Drop to upload")).toBeTruthy();
+    expect(screen.getByText("Drop to start a new project")).toBeTruthy();
     drag("dragleave", ["Files"]);
-    expect(screen.queryByText("Drop to upload")).toBeNull();
+    expect(screen.queryByText("Drop to start a new project")).toBeNull();
   });
 });
 
@@ -247,6 +214,31 @@ test("a failed first load toasts once and does not show the empty state", async 
   expect(screen.queryByText("Drop an audio file here, or press Upload")).toBeNull();
 });
 
+test("a multitrack project is one row that opens its group and expands to its tracks", async () => {
+  vi.mocked(apiMod.api.projects).mockImplementation(async () => ({
+    ...structuredClone(listing),
+    projects: [
+      ...structuredClone(listing.projects),
+      mk({ id: "t2", name: "guest.wav", state: "ready", group_id: "g1", track: 1 }),
+      mk({ id: "t1", name: "host.wav", state: "done", group_id: "g1", track: 0, result: { counts: { glitch: 1 } } }),
+    ],
+    groups: [{ id: "g1", name: "Ep 12", created: 1760000001 }],
+  }) as any);
+  renderPage();
+  const name = await screen.findByText("Ep 12");
+  const row = name.closest("tr") as HTMLElement;
+  expect(within(row).getByText("2 tracks")).toBeTruthy();
+  expect(within(row).getByText("Ready")).toBeTruthy(); // one track still waits
+  expect(screen.queryByText("host.wav")).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: "Show the tracks of Ep 12" }));
+  const names = rows().map((r) => r.querySelector(".pname")?.textContent);
+  const at = names.findIndex((n) => n?.includes("Ep 12"));
+  expect(names.slice(at + 1, at + 3)).toEqual(["host.wav", "guest.wav"]); // in track order
+  expect(location.hash).toBe("#/");
+  fireEvent.click(name);
+  expect(location.hash).toBe("#/g/g1");
+});
+
 test("a zero-match search shows a no-match row", async () => {
   renderPage();
   await screen.findByText("訪談.wav");
@@ -254,15 +246,15 @@ test("a zero-match search shows a no-match row", async () => {
   expect(screen.getByText("No matching projects")).toBeTruthy();
 });
 
-test("a file dropped during an upload shows an info toast", async () => {
-  vi.mocked(apiMod.upload).mockImplementation(() => new Promise(() => {}));
+test("the modules a project used show as their icons with names, not plain dots", async () => {
+  const withMods = structuredClone(listing);
+  withMods.projects[0] = { ...withMods.projects[0], modules: ["glitch", "declip"] } as any;
+  vi.mocked(apiMod.api.projects).mockImplementation(async () => structuredClone(withMods) as any);
   renderPage();
   await screen.findByText("訪談.wav");
-  fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.mp3")] } });
-  await screen.findByText(/Uploading/);
-  const e = new Event("drop", { bubbles: true, cancelable: true }) as any;
-  e.dataTransfer = { types: ["Files"], files: [new File(["y"], "b.wav")] };
-  act(() => { window.dispatchEvent(e); });
-  expect(await screen.findByText("An upload is already in progress")).toBeTruthy();
-  expect(apiMod.upload).toHaveBeenCalledTimes(1);
+  const cell = screen.getByText("訪談.wav").closest("tr")!.querySelector(".pmods")!;
+  expect(cell.textContent).toContain("Glitch repair");
+  expect(cell.querySelectorAll(".pmod")).toHaveLength(2);
+  expect(cell.querySelectorAll(".mod-ic svg")).toHaveLength(2);
+  expect(cell.querySelector(".dot")).toBeNull();
 });

@@ -2,7 +2,7 @@
 
 CODES = (
     "decode_failed", "no_audio", "too_long", "disk_full", "needs_stream", "unknown_module",
-    "module_not_installed", "module_unavailable", "project_not_found", "invalid_state", "file_not_found",
+    "module_not_installed", "module_unavailable", "project_not_found", "group_not_found", "invalid_state", "file_not_found",
     "out_of_memory", "gpu_oom", "stage_check_failed", "integrity_failed", "worker_lost", "internal_error",
     "cancelled", "nvidia_missing", "install_disabled", "not_enough_space", "install_failed", "uninstall_failed",
     "start_failed", "selftest_failed", "busy", "bad_request", "interrupted", "packages_missing",

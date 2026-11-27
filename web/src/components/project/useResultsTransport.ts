@@ -10,6 +10,9 @@ export type ResultsTransport = {
   diffs: SourceRef[];
   finalId: string;
   diffId: string;
+  /** The step whose result button 2 / key 2 plays (the last one unless a step chip was chosen). */
+  stageId: string;
+  setStageId: (id: string) => void;
   setDiffId(id: string): void;
   fixes: FixRow[];
   /** The fixes without whole-file spans: the places next/prev jump to. */
@@ -54,6 +57,8 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
   const sources = res.sources.filter((s) => !cleaned || s.id === "original" || s.id === finalId);
   const diffs = res.diffs.filter((d) => d.gain_db != null && (!cleaned || d.id === "d_chain"));
   const [diffId, setDiffId] = useState(diffs[0]?.id ?? "d_chain");
+  const [stageChoice, setStageId] = useState(finalId);
+  const stageId = sources.some((s) => s.id === stageChoice) ? stageChoice : finalId;
   const [fixes, setFixes] = useState<FixRow[]>([]);
 
   // The transport is rebuilt when the cleanup flips (the playable sources change); subscribers re-attach
@@ -101,7 +106,7 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
       const el = e.target as HTMLElement | null;
       if (isTyping(el)) return;
       if (e.key === "1") { e.preventDefault(); tp.select("original"); }
-      else if (e.key === "2") { e.preventDefault(); tp.select(finalId); }
+      else if (e.key === "2") { e.preventDefault(); tp.select(stageId); }
       else if (e.key === "3") { e.preventDefault(); tp.select(diffId); }
       else if (e.key === " ") {
         if (!spaceIsTransport(el)) return; // the focused control handles its own activation
@@ -123,7 +128,7 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
     document.addEventListener("keydown", onKey);
     document.addEventListener("keyup", onKeyUp);
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", onKeyUp); };
-  }, [tp, finalId, diffId, next, prev]);
+  }, [tp, stageId, diffId, next, prev]);
 
-  return { tp, sources, diffs, finalId, diffId, setDiffId, fixes, points, next, prev };
+  return { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes, points, next, prev };
 }

@@ -1,13 +1,17 @@
 import { Fragment, useContext, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { ShellContext } from "./ShellContext";
+import { GPU_ACTIVE } from "./GpuWatcher";
 
 export function Topbar({ crumbs, badge, actions }: { crumbs: ReactNode[]; badge?: ReactNode; actions?: ReactNode }) {
   const { t } = useT();
-  const { openNav } = useContext(ShellContext);
+  const { openNav, gpu } = useContext(ShellContext);
+  const installing = !!gpu && GPU_ACTIVE.has(gpu.state);
   return (
     <header className="topbar">
-      <button type="button" className="hamburger" aria-label={t("nav.open")} onClick={openNav}>☰</button>
+      <button type="button" className="hamburger" aria-label={installing ? t("nav.openInstalling") : t("nav.open")} onClick={openNav}>
+        ☰{installing && <span className="hamburger-dot" data-testid="nav-installing" aria-hidden="true" />}
+      </button>
       <nav className="crumbs">
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1;

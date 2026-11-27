@@ -17,3 +17,8 @@ test("href builds hashes", () => {
   expect(href({ name: "modules" })).toBe("#/modules");
   expect(href({ name: "settings" })).toBe("#/settings");
 });
+
+test("multitrack group route", () => {
+  expect(parseHash("#/g/abc123def456")).toEqual({ name: "group", id: "abc123def456" });
+  expect(href({ name: "group", id: "abc123def456" })).toBe("#/g/abc123def456");
+});

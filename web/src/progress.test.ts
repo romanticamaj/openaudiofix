@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job, Project } from "./api";
-import { fmtDuration, jobSeconds, overall, runSteps } from "./progress";
+import { estimate, fmtDuration, jobSeconds, overall, projectHealth, runSteps, stepHealth, STALL_S } from "./progress";
 
 const job = (o: Partial<Job>): Job => ({
   id: 1, kind: "repair", module: null, seq: 0, state: "queued", pct: null, message: null, error: null, attempts: 0, ...o,
@@ -55,5 +55,37 @@ describe("progress", () => {
     expect(fmtDuration(12.34)).toBe("12.3 s");
     expect(fmtDuration(185)).toBe("3:05");
     expect(fmtDuration(3725)).toBe("1:02:05");
+  });
+});
+
+
+describe("step health (OAF-10): slow or stuck", () => {
+  const denoise = (o: Partial<Job>, p: Partial<Project> = {}) => {
+    const j = job({ kind: "repair", module: "denoise", seq: 0, state: "running", started: 1000, ...o });
+    const pr = proj({ modules: ["denoise"], duration_s: 3794.8, channels: 1, jobs: [j], ...p });
+    return { pr, step: runSteps(pr)[0] };
+  };
+
+  it("estimates a first background repair from the GPU self-test speed, per channel, with a margin", () => {
+    const { pr, step } = denoise({}, { gpu_speed: { speed_x: 21.8, load_s: 4 }, channels: 2 });
+    expect(estimate(pr, step)).toBeCloseTo(((3794.8 * 2) / 21.8 + 4) * 1.5);
+    expect(estimate({ ...pr, gpu_speed: null }, step)).toBeNull();
+    expect(estimate({ ...pr, rates: { "repair:denoise": 0.05 } }, step)).toBeCloseTo(3794.8 * 0.05); // history first
+  });
+
+  it("stalled when no work was seen for 3 minutes, however fresh the heartbeat", () => {
+    const { pr, step } = denoise({ moved: 1000, heartbeat: 2100 }, { now: 1000 + STALL_S + 1 });
+    expect(stepHealth(pr, step)).toBe("stalled");
+    expect(projectHealth(pr)).toBe("stalled");
+    const busy = denoise({ moved: 1100 }, { now: 1100 + 60 });
+    expect(stepHealth(busy.pr, busy.step)).toBe("ok");
+  });
+
+  it("slow past twice the estimate while still working; never stalled without activity data", () => {
+    const est = ((3794.8 / 21.8) + 4) * 1.5;
+    const { pr, step } = denoise({ moved: 1000 + 3 * est - 10 }, { now: 1000 + 3 * est, gpu_speed: { speed_x: 21.8, load_s: 4 } });
+    expect(stepHealth(pr, step)).toBe("slow");
+    const old = denoise({ moved: null }, { now: 99999 });
+    expect(stepHealth(old.pr, old.step)).toBe("ok");
   });
 });

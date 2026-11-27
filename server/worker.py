@@ -36,6 +36,49 @@ PEAK_BUCKETS = 8000
 PEAK_CHUNK = 1 << 20
 PROGRESS_EVERY = 0.5
 KEEPALIVE_EVERY = 10.0
+MOVED_CPU_S = 0.5  # CPU seconds between two keepalive samples that count as "work is happening"
+
+
+class CpuSampler:
+    """CPU seconds used by this process and its children since the sampler was made (OAF-10).
+
+    Counted per process, only upwards: a child that exits keeps what it used, a new child counts from 0, and
+    processes that already existed count from their first sample. None when psutil is missing (no stall check)."""
+
+    def __init__(self, pid=None):
+        try:
+            import psutil
+        except ImportError:
+            self.ps = None
+            return
+        self.ps = psutil
+        self.root = psutil.Process(pid or os.getpid())
+        self.seen = {}
+        self.total = 0.0
+        self._first = True
+
+    def _procs(self):
+        try:
+            return [self.root] + self.root.children(recursive=True)
+        except self.ps.Error:
+            return [self.root]
+
+    def sample(self):
+        if self.ps is None:
+            return None
+        for p in self._procs():
+            try:
+                key = (p.pid, p.create_time())
+                t = p.cpu_times()
+            except self.ps.Error:
+                continue  # gone (or not ours): what it used was counted while it ran
+            cur = t.user + t.system
+            prev = self.seen.get(key, cur if self._first else 0.0)
+            if cur > prev:
+                self.total += cur - prev
+            self.seen[key] = max(cur, prev)
+        self._first = False
+        return round(self.total, 2)
 
 
 def _load_extra_modules():
@@ -67,12 +110,13 @@ def _module(mid):
 
 
 class Worker:
-    def __init__(self, data_dir, device, worker_id=None, poll=1.0, stale_timeout=60.0):
+    def __init__(self, data_dir, device, worker_id=None, poll=1.0, stale_timeout=60.0, cpu_sampler=CpuSampler):
         self.st = Storage(data_dir)
         self.conn = db.connect(self.st.db_path)
         self.device = device
         self.id = worker_id or f"{device}-{socket.gethostname()}-{os.getpid()}"
         self.poll, self.stale_timeout = poll, stale_timeout
+        self.cpu_sampler = cpu_sampler
         _load_extra_modules()
 
     # ------------------------------------------------------------ GPU self-test
@@ -193,9 +237,14 @@ class Worker:
 
     def _keepalive(self, job_id, stop):
         conn = db.connect(self.st.db_path)
+        sampler = self.cpu_sampler()
+        prev = sampler.sample()
         try:
             while not stop.wait(KEEPALIVE_EVERY):
-                if not db.touch(conn, job_id, worker_id=self.id):
+                cur = sampler.sample()
+                moved = cur is not None and prev is not None and cur - prev >= MOVED_CPU_S
+                prev = cur
+                if not db.touch(conn, job_id, worker_id=self.id, cpu_s=cur, moved=moved):
                     return  # lost the job; the next progress report stops the handler
                 db.worker_beat(conn, self.id, self.device)
         finally:
@@ -231,7 +280,7 @@ class Worker:
             scans[m.id] = asdict(m.scan(s.audio, s.sr))
         prog(pct=100.0, message="done")
         fields = dict(sr=s.sr, channels=int(s.audio.shape[1]), subtype=s.subtype, wav_original=s.wav_path is not None,
-                      lossy=s.lossy, codec=s.codec, duration_s=round(len(s.audio) / s.sr, 3),
+                      lossy=s.lossy, codec=s.codec, duration_s=round(len(s.audio) / s.sr, 3), samples=len(s.audio),
                       has_video=pr.has_video, scan=scans, state="ready", error=None)
         return {"modules": list(scans)}, lambda: db.update_project(self.conn, pid, **fields)
 
@@ -315,7 +364,9 @@ class Worker:
         # seconds each repair step ran (the finalize step's own time is in its job row)
         timings = {j["module"]: round(j["finished"] - j["started"], 2) for j in db.jobs_for(self.conn, pid)
                    if j["kind"] == "repair" and j["state"] == "done" and j["started"] and j["finished"]}
+        # final_peak (not rounded): a multitrack export takes one shared gain from its tracks' peaks
         result = dict(rev=round(time.time(), 3), preview_gain_db=preview_gain_db, export_gain_db=export_gain_db,
+                      final_peak=float(peaks[-1]),
                       sources=[{"id": "original"}] + [{"id": f"s{k}", "module": m} for k, m in enumerate(mods)],
                       diffs=diff_meta, counts={m: len(f) for m, (f, _) in zip(mods, fx)},
                       notes={m: notes for m, (_, notes) in zip(mods, fx)}, timings=timings,

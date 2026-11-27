@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, MODULES_CHANGED, PROJECTS_CHANGED, type ModuleInfo, type Project } from "../../api";
+import { api, MODULES_CHANGED, PROJECTS_CHANGED, type Group, type ModuleInfo, type Project } from "../../api";
 import { useT } from "../../i18n";
 import { href, type Route } from "../../router";
-import { stateGroup, TONE } from "../../status";
+import { groupState, stateGroup, TONE } from "../../status";
 import { GpuStatusCard } from "./GpuStatusCard";
 
 const BUSY = new Set(["scanning", "processing"]);
@@ -10,9 +10,10 @@ const BUSY = new Set(["scanning", "processing"]);
 export function Sidebar({ route, open, onClose }: { route: Route; open: boolean; onClose: () => void }) {
   const { t } = useT();
   const [projects, setProjects] = useState<Project[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [modules, setModules] = useState<ModuleInfo[]>([]);
 
-  const loadProjects = useCallback(() => { api.projects().then((r) => setProjects(r.projects)).catch(() => {}); }, []);
+  const loadProjects = useCallback(() => { api.projects().then((r) => { setProjects(r.projects); setGroups(r.groups ?? []); }).catch(() => {}); }, []);
   const loadModules = useCallback(() => { api.modules().then((r) => setModules(r.modules)).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -45,19 +46,30 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
     return () => clearInterval(id);
   }, [busy, loadProjects]);
 
-  const recent = [...projects].sort((a, b) => b.created - a.created).slice(0, 5);
+  // a multitrack project is one entry (its tracks are not listed one by one), like on the Projects page
+  const known = new Set(groups.map((g) => g.id));
+  const entries = [
+    ...projects.filter((p) => !p.group_id || !known.has(p.group_id)).map((p) => ({
+      key: p.id, href: `#/p/${p.id}`, name: p.name, created: p.created, state: p.state, tracks: 0,
+    })),
+    ...groups.map((g) => {
+      const members = projects.filter((p) => p.group_id === g.id);
+      return { key: g.id, href: `#/g/${g.id}`, name: g.name, created: g.created, state: groupState(members), tracks: members.length };
+    }),
+  ];
+  const recent = [...entries].sort((a, b) => b.created - a.created).slice(0, 5);
   const gpu = modules.find((m) => m.device === "gpu");
   const cur = (on: boolean) => (on ? "page" : undefined);
 
   return (
     <aside className={`sidebar${open ? " open" : ""}`} aria-label={t("nav.label")}>
       <a className="brand" href="#/" onClick={onClose}>
-        <span className="brand-mark">OA</span>
+        <img className="brand-mark" src="/favicon.svg" alt="" width="26" height="26" />
         <span>OpenAudioFix</span>
       </a>
       <nav className="nav">
-        <a href={href({ name: "home" })} onClick={onClose} aria-current={cur(route.name === "home" || route.name === "project")}>
-          <span>{t("nav.projects")}</span><span className="nav-count">{projects.length}</span>
+        <a href={href({ name: "home" })} onClick={onClose} aria-current={cur(route.name === "home" || route.name === "project" || route.name === "group" || route.name === "new")}>
+          <span>{t("nav.projects")}</span><span className="nav-count">{entries.length}</span>
         </a>
         <a href={href({ name: "modules" })} onClick={onClose} aria-current={cur(route.name === "modules")}>{t("nav.modules")}</a>
         <a href={href({ name: "settings" })} onClick={onClose} aria-current={cur(route.name === "settings")}>{t("nav.settings")}</a>
@@ -65,9 +77,11 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
       {recent.length > 0 && (
         <div className="recent">
           <div className="recent-title">{t("nav.recent")}</div>
-          {recent.map((p) => (
-            <a key={p.id} href={`#/p/${p.id}`} className="recent-item" onClick={onClose}>
-              <span className={`dot ${TONE[stateGroup(p.state)]}`} />{p.name}
+          {recent.map((e) => (
+            <a key={e.key} href={e.href} className="recent-item" onClick={onClose}>
+              <span className={`dot ${TONE[stateGroup(e.state)]}`} />
+              <span className="recent-name">{e.name}</span>
+              {e.tracks ? <span className="recent-tracks">{t("group.tracks", { n: e.tracks })}</span> : null}
             </a>
           ))}
         </div>

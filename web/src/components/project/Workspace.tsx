@@ -12,7 +12,7 @@ export function Workspace({ project, rt, view, onView }: {
   project: Project; rt: ResultsTransport; view: View; onView: (v: View) => void;
 }) {
   const { t } = useT();
-  const { tp, sources, diffs, finalId, diffId, setDiffId, fixes } = rt;
+  const { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes } = rt;
   // Re-render on every transport change (time, source, play state); kept here so the fix list does not.
   useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.t.toFixed(2)}|${tp.fixCount}`);
 
@@ -21,9 +21,16 @@ export function Workspace({ project, rt, view, onView }: {
   const duration = project.duration_s ?? 0;
   const cur = tp.cur || finalId;
   const isDiff = cur.startsWith("d");
-  const curDiff = diffs.find((d) => d.id === (isDiff ? cur : diffId));
-  const stages = sources.filter((s) => s.id !== "original" && s.id !== finalId);
-  const onStage = stages.some((s) => s.id === cur);
+  const isStage = cur !== "original" && !isDiff;
+  const curDiff = isDiff ? diffs.find((d) => d.id === cur) : undefined;
+  const curStage = sources.find((s) => s.id === cur);
+  // one row of step buttons, for the chosen button: the result after each step, or what each step removed
+  const steps = sources.filter((s) => s.id !== "original");
+  const stepDiffs = diffs.filter((d) => d.id !== "d_chain");
+  const mod = (m?: string | null) => t(`module.${m ?? ""}`);
+  const caption = cur === "original" ? t("listen.nowOriginal")
+    : isDiff ? (curDiff?.id === "d_chain" || !curDiff?.module ? t("listen.nowRemoved") : t("listen.nowRemovedBy", { module: mod(curDiff.module) }))
+    : cur === finalId || !curStage?.module ? t("listen.nowProcessed") : t("listen.nowAfter", { module: mod(curStage.module) });
 
   const seg = (label: string, key: string, pressed: boolean, onClick: () => void, disabled = false) => (
     <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onClick}>
@@ -36,30 +43,34 @@ export function Workspace({ project, rt, view, onView }: {
       <div className="ws-toolbar" data-transport-keys="">
         <div className="ws-seg" role="group">
           {seg(t("results.original"), "1", cur === "original", () => tp.select("original"))}
-          {seg(t("workspace.repaired"), "2", cur === finalId, () => tp.select(finalId))}
+          {seg(t("workspace.repaired"), "2", isStage, () => tp.select(stageId))}
           {seg(t("results.diff"), "3", isDiff, () => tp.select(diffId), !diffs.length)}
         </div>
-        {sources.length > 2 ? (
-          <select className="ws-select" aria-label={t("workspace.stage")} value={onStage ? cur : ""}
-                  onChange={(e) => { if (e.target.value) tp.select(e.target.value); }}>
-            <option value="" disabled>{t("workspace.stage")}</option>
-            {stages.map((s) => <option key={s.id} value={s.id}>{t("results.after", { module: t(`module.${s.module}`) })}</option>)}
-          </select>
-        ) : null}
-        {diffs.length > 1 ? (
-          <select className="ws-select" aria-label={t("results.diff")} value={diffId}
-                  onChange={(e) => { setDiffId(e.target.value); if (isDiff) tp.select(e.target.value); }}>
-            {diffs.map((d) => (
-              <option key={d.id} value={d.id}>{d.id === "d_chain" ? t("results.diffChain") : t("results.diffStep", { module: t(`module.${d.module}`) })}</option>
-            ))}
-          </select>
-        ) : null}
         <span className="ws-sp" />
         <span data-testid="fix-counter" className="muted mono">{t("results.fixCounter", { k: tp.fixIndex(), n: tp.fixCount })}</span>
         <button type="button" onClick={rt.prev}><span aria-hidden="true">‹ </span>{t("workspace.prev")}</button>
         <button type="button" onClick={rt.next}>{t("workspace.next")}<span aria-hidden="true"> ›</span></button>
         <button type="button" onClick={() => onView({ t0: 0, t1: duration })}>{t("results.zoomFit")}</button>
       </div>
+      {(isStage && steps.length > 1) || (isDiff && stepDiffs.length > 0 && steps.length > 1) ? (
+        <div className="ws-steps" role="group" aria-label={isDiff ? t("listen.stepsRemoved") : t("listen.stepsAfter")}>
+          <span className="ws-steps-label muted">{isDiff ? t("listen.stepsRemoved") : t("listen.stepsAfter")}</span>
+          {isDiff ? (<>
+            <button type="button" className="chip" aria-pressed={cur === "d_chain"}
+                    onClick={() => { setDiffId("d_chain"); tp.select("d_chain"); }}>{t("listen.allSteps")}</button>
+            {stepDiffs.map((d) => (
+              <button key={d.id} type="button" className="chip" aria-pressed={cur === d.id}
+                      onClick={() => { setDiffId(d.id); tp.select(d.id); }}>{mod(d.module)}</button>
+            ))}
+          </>) : steps.map((s) => (
+            <button key={s.id} type="button" className="chip" aria-pressed={cur === s.id}
+                    onClick={() => { setStageId(s.id); tp.select(s.id); }}>{mod(s.module)}</button>
+          ))}
+        </div>
+      ) : null}
+      <p className="ws-caption" data-testid="listen-caption">
+        {caption}{isDiff && curDiff?.gain_db != null ? ` ${t("listen.raised", { db: curDiff.gain_db.toFixed(1) })}` : ""}
+      </p>
       <Timeline projectId={project.id} src={cur} rev={res?.rev} duration={duration} sr={sr} fixes={fixes} transport={tp} view={view} onView={onView} />
       <Minimap projectId={project.id} src={cur} rev={res?.rev} duration={duration} view={view} onView={onView} onSeek={(t) => tp.seek(t)} />
       <div className="ws-transport" data-transport-keys="">
@@ -73,7 +84,6 @@ export function Workspace({ project, rt, view, onView }: {
         <span className="muted ws-keys">{t("results.keys")}</span>
       </div>
       {res && res.preview_gain_db < 0 ? <p className="muted ws-note">{t("results.levelNote", { db: Math.abs(res.preview_gain_db).toFixed(1) })}</p> : null}
-      {curDiff?.gain_db != null ? <p className="muted ws-note">{t("results.diffNote", { db: curDiff.gain_db.toFixed(1) })}</p> : null}
       {res?.cleaned ? <p className="muted ws-note">{t("results.cleaned")}</p> : null}
     </div>
   );

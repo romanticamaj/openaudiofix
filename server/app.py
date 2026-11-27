@@ -9,6 +9,9 @@ import shutil
 import tempfile
 import threading
 import time
+
+import openaudiofix
+import uuid
 import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -41,6 +44,7 @@ log = logging.getLogger("openaudiofix.api")
 MAX_PEAK_SPAN_S = 120.0
 MAX_PEAK_BUCKETS = 4000
 DEFAULT_STAGES = 3
+RUNNABLE = ("ready", "done", "failed", "cancelled")
 MAX_FIELD_BYTES = 1024
 SRC_RE = re.compile(r"^(original|final|d_chain|s\d{1,2}|d\d{1,2})$")
 UNSAFE_NAME_RE = re.compile(r'[\x00-\x1f<>:"/\\|?*%]')
@@ -122,6 +126,20 @@ class ExportBody(BaseModel):
     float: bool = False
 
 
+class GroupRenameBody(BaseModel):
+    name: str
+
+
+class GroupCreateBody(BaseModel):
+    name: str
+    projects: list[str]
+
+
+class GroupExportBody(BaseModel):
+    float: bool = False
+    extras: bool = False  # also each track's difference WAV, fixes CSV and report JSON
+
+
 def disk_full(need):
     return ApiError(507, "disk_full", f"About {need / 1e9:.1f} GB is needed; not enough free disk space.",
                     "Delete old projects or free space on the data disk.")
@@ -181,12 +199,11 @@ def export_stem(name):
     return stem or "audio"
 
 
-def write_removed(dst, before, speech, sr, info, reduce_gain, float_out):
+def write_removed(dst, before, speech, sr, info, gain_db):
     """What the speech step took out, at the level and in the format of the exported speech file, so the two
-    tracks played together are the speech step's input."""
+    tracks played together are the speech step's input. gain_db: the exact gain aio.export applied
+    (info["gain_db"] is rounded for display)."""
     speech = np.asarray(speech, dtype=np.float64)
-    # the exact gain aio.export applied (info["gain_db"] is rounded for display)
-    gain_db = aio.peak_gain_db(speech) if reduce_gain and not float_out else 0.0
     d = (np.asarray(before, dtype=np.float64) - speech) * 10 ** (gain_db / 20)
     sf.write(str(dst), d[:, 0] if d.shape[1] == 1 else d, sr, subtype=info["subtype"])
 
@@ -380,7 +397,7 @@ def create_app(data_dir=None, gpu=None):
             ticker.cancel()
             app.state.gpu.shutdown()  # the GPU worker is this process's child
 
-    app = FastAPI(title="OpenAudioFix", version="0.1.1", lifespan=lifespan)
+    app = FastAPI(title="OpenAudioFix", version=openaudiofix.__version__, lifespan=lifespan)
     app.add_middleware(LocalOnlyMiddleware, hosts=allowed_hosts())
     app.state.storage, app.state.db = st, cx
     app.state.gpu = gpu
@@ -432,6 +449,11 @@ def create_app(data_dir=None, gpu=None):
             p["jobs"] = db.jobs_for(cx(), p["id"])
         if p["state"] in ("scanning", "processing"):
             p["rates"] = db.step_rates(cx())
+            # a first background repair has no history: the GPU self-test speed gives the estimate (OAF-10)
+            if "denoise" in (p.get("modules") or []):
+                d = db.get_module_state(cx(), "denoise").get("detail") or {}
+                if d.get("speed_x"):
+                    p["gpu_speed"] = {"speed_x": float(d["speed_x"]), "load_s": float(d.get("load_s") or 0.0)}
         return p
 
     copier = Copier()
@@ -620,6 +642,7 @@ def create_app(data_dir=None, gpu=None):
         run = db.run_seconds(cx())
         return {"projects": [dict(with_size(p, jobs=False), run_s=run.get(p["id"]) if p["state"] == "done" else None)
                              for p in db.list_projects(cx())],
+                "groups": db.list_groups(cx()),
                 "total_bytes": st.total_size(), "free_bytes": st.free_bytes()}
 
     @app.post("/api/projects")
@@ -635,6 +658,15 @@ def create_app(data_dir=None, gpu=None):
         tmp, filename, fields = await receive_upload(request, st, free)
         try:
             name = os.path.basename((filename or "").replace("\\", "/")) or "upload"
+            # multitrack: group_name starts a group with this file as its first track; group adds the next track
+            gid_in = fields.get("group", "").strip() or None
+            group_name = fields.get("group_name", "").strip() or None
+            if gid_in and group_name:
+                raise ApiError(422, "bad_request", "Give either group or group_name, not both.")
+            if group_name and len(group_name) > 200:
+                raise ApiError(422, "bad_request", "Name must be 1–200 characters.")
+            if gid_in and not (PID_RE.fullmatch(gid_in) and db.get_group(cx(), gid_in)):
+                raise ApiError(404, "group_not_found", "That multitrack project does not exist any more.")
             stream = None
             if fields.get("stream", "").strip():
                 try:
@@ -666,9 +698,19 @@ def create_app(data_dir=None, gpu=None):
         conn = cx()
         conn.execute("BEGIN IMMEDIATE")  # project row and its scan job together, or neither
         try:
+            group = {}
+            if group_name:
+                gid = uuid.uuid4().hex[:12]
+                db.create_group(conn, gid, group_name)
+                group = dict(group_id=gid, track=0)
+            elif gid_in:
+                # checked again here, in the write transaction: the group may have been deleted meanwhile
+                if db.get_group(conn, gid_in) is None:
+                    raise ApiError(404, "group_not_found", "That multitrack project does not exist any more.")
+                group = dict(group_id=gid_in, track=db.next_track(conn, gid_in))
             db.create_project(conn, pid, name, state="needs_stream" if needs else "scanning",
                               original_file=dst.name, streams=streams, stream=stream or 0, has_video=pr.has_video,
-                              duration_s=round(pr.duration_s, 3), codec=pr.streams[stream or 0].codec)
+                              duration_s=round(pr.duration_s, 3), codec=pr.streams[stream or 0].codec, **group)
             if not needs:
                 db.enqueue(conn, pid, "scan", "cpu")
             conn.execute("COMMIT")
@@ -710,11 +752,11 @@ def create_app(data_dir=None, gpu=None):
         db.enqueue(conn, pid, "scan", "cpu")
         return project_out(pid)
 
-    @app.post("/api/projects/{pid}/run")
-    def run(pid: str, body: RunBody):
-        p = project_or_404(pid)
-        if p["state"] not in ("ready", "done", "failed", "cancelled") or not p.get("sr"):
-            raise ApiError(409, "invalid_state", f"Cannot start a repair while the project is {p['state']}.")
+    def runnable(p):
+        return p["state"] in RUNNABLE and bool(p.get("sr"))
+
+    def check_chain(body):
+        """The run request's modules in run order and their checked settings."""
         known = {m.id for m in modules.all_modules()}
         bad = [m for m in body.modules if m not in known]
         if bad or not body.modules:
@@ -724,15 +766,35 @@ def create_app(data_dir=None, gpu=None):
             raise ApiError(400, "bad_request", "Settings given for a module that is not in the chain.")
         params = {m: check_params(modules.get(m), body.params[m]) for m in ordered if m in body.params}
         require_gpu(ordered)
-        need = estimate_bytes(p["duration_s"], p["sr"], p["channels"], len(ordered))
-        if need > st.free_bytes() + st.size(pid):
-            raise disk_full(need)
-        conn = cx()
+        return ordered, params
+
+    def run_need(p, ordered):
+        return estimate_bytes(p["duration_s"], p["sr"], p["channels"], len(ordered))
+
+    def apply_run(conn, p, ordered, params):
+        """Start the chain on a validated project. Call inside the write transaction that validated it."""
+        pid = p["id"]
         st.reset_outputs(pid)
         db.clear_jobs(conn, pid)
         db.update_project(conn, pid, modules=ordered, params=params, state="processing", result=None, error=None)
         first = modules.get(ordered[0])
         db.enqueue(conn, pid, "repair", first.device, first.id, 0)
+
+    @app.post("/api/projects/{pid}/run")
+    def run(pid: str, body: RunBody):
+        p = project_or_404(pid)
+        if not runnable(p):
+            raise ApiError(409, "invalid_state", f"Cannot start a repair while the project is {p['state']}.")
+        ordered, params = check_chain(body)
+        conn = cx()
+        with db.immediate(conn):  # the state seen here is the state the run starts from
+            p = project_or_404(pid)
+            if not runnable(p):
+                raise ApiError(409, "invalid_state", f"Cannot start a repair while the project is {p['state']}.")
+            need = run_need(p, ordered)
+            if need > st.free_bytes() + st.size(pid):
+                raise disk_full(need)
+            apply_run(conn, p, ordered, params)
         return project_out(pid)
 
     @app.post("/api/projects/{pid}/cancel")
@@ -741,18 +803,24 @@ def create_app(data_dir=None, gpu=None):
         db.request_cancel(cx(), pid)  # one transaction; it also marks the project when nothing is running
         return project_out(pid)
 
-    @app.post("/api/projects/{pid}/retry")
-    def retry(pid: str):
-        p = project_or_404(pid)
-        conn = cx()
+    def retry_one(conn, p):
+        """Requeue the project's last failed or cancelled step; False when there is none."""
+        pid = p["id"]
         last = [j for j in db.jobs_for(conn, pid) if j["state"] in ("failed", "cancelled")]
         if last and last[-1]["kind"] == "repair":  # the retried step and the ones after it run again
             require_gpu((p.get("modules") or [])[int(last[-1]["seq"]):])
         job = db.retry_failed(conn, pid)
         if job is None:
-            raise ApiError(409, "invalid_state", "There is no failed step to retry.")
+            return False
         # the worker never resets the project state, so the API does it when it requeues the step
         db.update_project(conn, pid, state="scanning" if job["kind"] == "scan" else "processing", error=None)
+        return True
+
+    @app.post("/api/projects/{pid}/retry")
+    def retry(pid: str):
+        p = project_or_404(pid)
+        if not retry_one(cx(), p):
+            raise ApiError(409, "invalid_state", "There is no failed step to retry.")
         return project_out(pid)
 
     @app.get("/api/projects/{pid}/fixes")
@@ -844,32 +912,41 @@ def create_app(data_dir=None, gpu=None):
         open_folder(ex)
         return {"folder": str(ex)}
 
-    @app.post("/api/projects/{pid}/export")
-    def export(pid: str, body: ExportBody, request: Request):
-        p = done_or_409(pid)
+    def final_audio(p):
         mods = p["modules"]
+        return np.asarray(st.load(st.stage_path(p["id"], len(mods) - 1, mods[-1])))
+
+    def write_exports(p, float_out, gain_db=None, extras=True, stem=None):
+        """Write a done project's export files into its exports folder -> (files, info).
+
+        gain_db: a gain shared with other tracks (None: this track's own policy). extras=False leaves out the
+        difference WAV, fixes CSV and report JSON (a speech chain still gets its removed WAV and labels)."""
+        pid, mods = p["id"], p["modules"]
         ex = st.pdir(pid) / "exports"
-        stem = export_stem(p["name"])
+        stem = stem or export_stem(p["name"])
         out = []
 
         def add(kind, name):
             out.append({"kind": kind, "name": name, "url": f"/api/projects/{pid}/files/exports/{quote(name)}"})
 
-        final = np.asarray(st.load(st.stage_path(pid, len(mods) - 1, mods[-1])))
+        final = final_audio(p)
         source_audio = np.asarray(st.load(st.source_path(pid)))
         wav_path = str(st.pdir(pid) / p["original_file"]) if p.get("wav_original") else None
         src = aio.Source(source_audio, p["sr"], p.get("subtype"), wav_path, bool(p.get("lossy")), p.get("codec") or "")
-        fl = "_float" if body.float else ""
+        reduce = chain.reduce_gain_for(mods)
+        if float_out:
+            gain_db = 0.0
+        elif gain_db is None:
+            gain_db = aio.peak_gain_db(final) if reduce else 0.0
+        fl = "_float" if float_out else ""
         speech = "speech" in mods
         name = f"{stem}_afix{'_speech' if speech else ''}{fl}.wav"
-        info = aio.export(final, p["sr"], ex / name, src, float_out=body.float,
-                          reduce_gain=chain.reduce_gain_for(mods))
+        info = aio.export(final, p["sr"], ex / name, src, float_out=float_out, reduce_gain=reduce, gain_db=gain_db)
         add("speech" if speech else "repaired", name)
         if speech:
             k = mods.index("speech")
             before = source_audio if k == 0 else np.asarray(st.load(st.stage_path(pid, k - 1, mods[k - 1])))
-            write_removed(ex / f"{stem}_afix_removed{fl}.wav", before, final, p["sr"], info,
-                          chain.reduce_gain_for(mods), body.float)
+            write_removed(ex / f"{stem}_afix_removed{fl}.wav", before, final, p["sr"], info, gain_db)
             add("removed", f"{stem}_afix_removed{fl}.wav")
             fx, _ = st.load_fixes(pid, k, "speech")
             labels = ((p["result"].get("notes") or {}).get("speech") or {}).get("labels") or []
@@ -877,11 +954,19 @@ def create_app(data_dir=None, gpu=None):
                 f"{f.start / p['sr']:.6f}\t{f.end / p['sr']:.6f}\t{labels[i] if i < len(labels) else 'removed'}\n"
                 for i, f in enumerate(fx)))
             add("labels", f"{stem}_afix_removed.txt")
-        elif aio.write_diff(ex / f"{stem}_afix_diff.wav", source_audio, final, p["sr"]) is not None:
+        elif extras and aio.write_diff(ex / f"{stem}_afix_diff.wav", source_audio, final, p["sr"]) is not None:
             add("diff", f"{stem}_afix_diff.wav")
-        for kind, fname in (("csv", "fixes.csv"), ("report", "report.json")):
-            shutil.copy(st.pdir(pid) / fname, ex / f"{stem}_afix_{fname}")
-            add(kind, f"{stem}_afix_{fname}")
+        if extras:
+            for kind, fname in (("csv", "fixes.csv"), ("report", "report.json")):
+                shutil.copy(st.pdir(pid) / fname, ex / f"{stem}_afix_{fname}")
+                add(kind, f"{stem}_afix_{fname}")
+        return out, info
+
+    @app.post("/api/projects/{pid}/export")
+    def export(pid: str, body: ExportBody, request: Request):
+        p = done_or_409(pid)
+        ex = st.pdir(pid) / "exports"
+        out, info = write_exports(p, body.float)
         local = can_open_folder(request)
         target, origin = export_target(p)
         saved, save_error = [], None
@@ -912,6 +997,192 @@ def create_app(data_dir=None, gpu=None):
         db.request_cancel(conn, pid)
         db.delete_project(conn, pid)
         st.delete(pid)
+        return {"ok": True}
+
+    # ------------------------------------------------------------ multitrack groups
+    def group_or_404(gid):
+        g = db.get_group(cx(), gid) if isinstance(gid, str) and PID_RE.fullmatch(gid) else None
+        if g is None:
+            raise ApiError(404, "group_not_found", f"Multitrack project {gid} does not exist.")
+        return g
+
+    def track_label(m):
+        return f"Track {int(m.get('track') or 0) + 1} ({m['name']})"
+
+    def group_checks(members):
+        """What the person should know about the tracks as a set; lengths in decoded samples, once scanned."""
+        lens = [m["samples"] / m["sr"] for m in members if m.get("samples") and m.get("sr")]
+        rates = {m["sr"] for m in members if m.get("sr")}
+        return {"length_spread_s": round(max(lens) - min(lens), 3) if len(lens) > 1 else 0.0,
+                "sample_rates": sorted(rates)}
+
+    def group_out(gid):
+        g = group_or_404(gid)
+        members = db.group_members(cx(), gid)
+        return dict(g, tracks=[with_size(m) for m in members], checks=group_checks(members))
+
+    @app.post("/api/groups")
+    def create_group(body: GroupCreateBody):
+        """Make a multitrack project out of uploaded projects that were never run, in the order given (OAF-9)."""
+        name = body.name.strip()
+        if not 1 <= len(name) <= 200:
+            raise ApiError(422, "bad_request", "Name must be 1–200 characters.")
+        pids = body.projects
+        if len(pids) < 2 or len(set(pids)) != len(pids) or not all(PID_RE.fullmatch(p or "") for p in pids):
+            raise ApiError(422, "bad_request", "Give two or more different projects.")
+        gid = uuid.uuid4().hex[:12]
+        conn = cx()
+        with db.immediate(conn):  # every check again here: another tab may have deleted, grouped or run one
+            rows = [db.get_project(conn, p) for p in pids]
+            for p, r in zip(pids, rows):
+                if r is None:
+                    raise ApiError(404, "project_not_found", f"Project {p} does not exist any more.")
+                if r.get("group_id"):
+                    raise ApiError(409, "invalid_state", f"{r['name']} is already part of a multitrack project.")
+                if r.get("modules") or r["state"] not in ("scanning", "needs_stream", "ready", "failed"):
+                    raise ApiError(409, "invalid_state", f"{r['name']} has already been processed.",
+                                   "Only new uploads can be put together.")
+            db.create_group(conn, gid, name)
+            for i, p in enumerate(pids):
+                db.update_project(conn, p, group_id=gid, track=i)
+        return group_out(gid)
+
+    @app.get("/api/groups/{gid}")
+    def get_group(gid: str):
+        return group_out(gid)
+
+    @app.patch("/api/groups/{gid}")
+    def rename_group(gid: str, body: GroupRenameBody):
+        group_or_404(gid)
+        name = body.name.strip()
+        if not 1 <= len(name) <= 200:
+            raise ApiError(422, "bad_request", "Name must be 1–200 characters.")
+        db.rename_group(cx(), gid, name)
+        return group_out(gid)
+
+    @app.post("/api/groups/{gid}/run")
+    def group_run(gid: str, body: RunBody):
+        """The same chain on every track: all of them start, or (409 naming the track) none does."""
+        group_or_404(gid)
+        ordered, params = check_chain(body)
+        conn = cx()
+        with db.immediate(conn):
+            members = db.group_members(conn, gid)
+            if not members:
+                raise ApiError(409, "invalid_state", "This multitrack project has no tracks.")
+            need, have = 0, st.free_bytes()
+            for m in members:
+                if not runnable(m):
+                    hint = "Choose its audio track first." if m["state"] == "needs_stream" else \
+                        "Wait until every track is ready."
+                    raise ApiError(409, "invalid_state", f"{track_label(m)} is {m['state']}.", hint)
+                need += run_need(m, ordered)
+                have += st.size(m["id"])
+            if need > have:
+                raise disk_full(need)
+            for m in members:
+                apply_run(conn, m, ordered, params)
+        return group_out(gid)
+
+    @app.post("/api/groups/{gid}/cancel")
+    def group_cancel(gid: str):
+        group_or_404(gid)
+        for m in db.group_members(cx(), gid):
+            db.request_cancel(cx(), m["id"])
+        return group_out(gid)
+
+    @app.post("/api/groups/{gid}/retry")
+    def group_retry(gid: str):
+        group_or_404(gid)
+        conn = cx()
+        n = sum(retry_one(conn, m) for m in db.group_members(conn, gid) if m["state"] in ("failed", "cancelled"))
+        if not n:
+            raise ApiError(409, "invalid_state", "There is no failed step to retry.")
+        return group_out(gid)
+
+    def unique_stems(members):
+        stems = [export_stem(m["name"]) for m in members]
+        clash = {s.lower() for s in stems if [x.lower() for x in stems].count(s.lower()) > 1}
+        return [f"{s}_t{int(m.get('track') or 0) + 1}" if s.lower() in clash else s for s, m in zip(stems, members)]
+
+    @app.post("/api/groups/{gid}/export")
+    def group_export(gid: str, body: GroupExportBody, request: Request):
+        """Every track exported as it would be on its own (its own level policy, user's choice 2026-11-28); one folder."""
+        g = group_or_404(gid)
+        members = db.group_members(cx(), gid)
+        waiting = [m for m in members if m["state"] != "done"]
+        if not members or waiting:
+            raise ApiError(409, "invalid_state", f"{track_label(waiting[0])} is not finished yet." if waiting
+                           else "This multitrack project has no tracks.")
+        tracks, paths = [], []
+        for m, stem in zip(members, unique_stems(members)):
+            files, info = write_exports(m, body.float, None, body.extras, stem)
+            tracks.append({"id": m["id"], "track": m.get("track"), "name": m["name"], "files": files, **info})
+            paths += [st.pdir(m["id"]) / "exports" / f["name"] for f in files]
+        local = can_open_folder(request)
+        base = locations.read_settings(st.root)["export_dir"]
+        target = str(Path(base) / export_stem(g["name"])) if base else None
+        saved, save_error = [], None
+        if target:
+            try:
+                saved = fsbrowse.copy_into(paths, target)
+            except OSError as e:
+                save_error = f"Could not save into {target}: {e}"
+        names = [f"{t['id']}/{f['name']}" for t in tracks for f in t["files"]]
+        return {"tracks": tracks, "float": body.float,
+                "zip_url": f"/api/groups/{gid}/exports.zip?" + "&".join(f"f={quote(n)}" for n in names),
+                "can_open_folder": local, "folder": target if saved else None, "target": target,
+                "saved": saved, "save_error": save_error}
+
+    @app.get("/api/groups/{gid}/exports.zip")
+    def group_zip(gid: str, request: Request, f: list[str] = Query(default=[])):
+        """The named track export files ("<project id>/<file name>") in one zip, built on request."""
+        g = group_or_404(gid)
+        ids = {m["id"] for m in db.group_members(cx(), gid)}
+        paths = []
+        for item in f:
+            pid, _, name = item.partition("/")
+            path = st.safe_file(pid, f"exports/{name}") if pid in ids else None
+            if path is None:
+                raise ApiError(404, "file_not_found", "No such export file; export again.")
+            paths.append(path)
+        if not paths:
+            raise ApiError(404, "file_not_found", "No such export file; export again.")
+        dst = st.tmp_dir / f"group-{gid}.zip"
+        tmp = aio.tmp_path_for(dst)
+        try:
+            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+                seen = set()
+                for x in paths:
+                    arc = x.name if x.name not in seen else f"{x.parent.parent.name}_{x.name}"
+                    seen.add(arc)
+                    z.write(x, arc)
+            os.replace(tmp, dst)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        return file_response(request, dst, download_name=f"{export_stem(g['name'])}_afix.zip")
+
+    @app.post("/api/groups/{gid}/open-exports")
+    def group_open_exports(gid: str, request: Request):
+        g = group_or_404(gid)
+        if not can_open_folder(request):
+            raise ApiError(403, "not_local", "The export folder can only be opened on the computer running the server.")
+        base = locations.read_settings(st.root)["export_dir"]
+        target = Path(base) / export_stem(g["name"]) if base else None
+        if target is None or not target.is_dir():
+            raise ApiError(404, "folder_not_found", "Nothing has been saved to the export folder yet.")
+        open_folder(target)
+        return {"folder": str(target)}
+
+    @app.delete("/api/groups/{gid}")
+    def delete_group(gid: str):
+        group_or_404(gid)
+        conn = cx()
+        for m in db.group_members(conn, gid):
+            db.request_cancel(conn, m["id"])
+            db.delete_project(conn, m["id"])  # the last one takes the group row with it
+            st.delete(m["id"])
+        db.delete_group_row(conn, gid)
         return {"ok": True}
 
     _register_module_routes(app)
