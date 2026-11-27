@@ -38,3 +38,4 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | A 63-minute track ran out of memory in background repair instead of working in parts | `tests/test_denoise_module.py` (parts, seams, free memory, back-off, silent parts) |
 | The listening toolbar was not understandable: "Difference" did not say it is the removed sound, and two unlabelled selects (Stage, Whole chain) each governed a different button | `web/src/components/project/Workspace.test.tsx` (buttons, step row, caption) |
 | Web test "a GPU state from the panel is broadcast to the sidebar" failed now and then: it sent the event before the panel's effect had opened its stream | `web/src/pages/ModulesPage.test.tsx` (waits for the stream) |
+| A denoise test assumed full 300 s parts; on a machine with less free memory (CI macOS) parts start smaller | `tests/test_denoise_module.py` (`mod` fixture fixes the free memory) |

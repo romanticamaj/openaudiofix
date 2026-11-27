@@ -27,6 +27,8 @@ def mod(monkeypatch):
     fake = FakeBackend()
     monkeypatch.setattr(m, "backend_factory", lambda: fake)
     monkeypatch.setattr(m, "_backend", None)
+    # part sizes must not depend on the free memory of the machine running the tests (CI macOS has less)
+    monkeypatch.setattr(DN, "available_memory", lambda: None)
     return m, fake
 
 
