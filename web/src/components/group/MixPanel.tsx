@@ -10,15 +10,17 @@ import { MixPreview } from "./MixPreview";
 type FieldProps = { label: string; value: number; min: number; max: number; change(v: number): void };
 
 function ControlInput({ label, value, min, max, change }: FieldProps) {
-  const [text, setText] = useState(String(value));
+  // Keep partially typed decimals until blur. Display external timing changes
+  // directly, without a second render after the controls have been applied.
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? String(value);
   const valid = (raw: string) => raw !== "" && Number.isFinite(+raw) && +raw >= min && +raw <= max;
-  useEffect(() => setText(String(value)), [value]);
   return <label>{label}
     <input type="number" step="any" min={min} max={max} value={text} aria-invalid={!valid(text)}
       onChange={(e) => {
-        setText(e.target.value);
+        setDraft(e.target.value);
         if (valid(e.target.value)) change(Number(e.target.value));
-      }} onBlur={() => setText(String(value))} />
+      }} onBlur={() => setDraft(null)} />
   </label>;
 }
 

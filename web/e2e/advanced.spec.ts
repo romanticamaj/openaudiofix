@@ -72,6 +72,8 @@ sf.write(sys.argv[2], .18*sample(x, 16000, 48000, -.120, 118), 48000, subtype="P
   const manifest = panel.getByRole("link", { name: "manifest.json" });
   const report = await (await page.request.get((await manifest.getAttribute("href"))!)).json();
   expect(report.tracks[1]).toMatchObject({ gain_db: -3, mute: false, solo: false, bleed_db: 9 });
+  expect(report.tracks[1].offset_s * 1000).toBeCloseTo(-120, 0);
+  expect(Math.abs(report.tracks[1].drift_ppm - 118)).toBeLessThan(20);
   expect(report.tracks[1].leak_seconds).toBeGreaterThan(4);
   expect(report.rate).toBe(48000);
   await fit(page);

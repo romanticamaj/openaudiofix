@@ -42,7 +42,9 @@ python tests/check_all.py          # types, web, build, browser, Python (add --f
   preview samples against the full mix, file headers, ZIP integrity, range reads and cleanup.
 - Native GPU checks are opt-in. Set `AFIX_PYTHON` to the absolute path of an isolated Python with
   the GPU stack, server and dev dependencies. Use that interpreter to run `python -m tests.check_gpu`
-  from the root. In `web`, run `npm run build` and `npm run e2e:gpu` with the same model cache.
+  from the root. Add `--full-chain` with both MossFormer2 and the pinned Silero VAD cached to run
+  all eight modules on a two-rate group and verify both exports after cleanup and reopening.
+  In `web`, run `npm run build` and `npm run e2e:gpu` with the same model cache.
   This tests startup, the self-test button, a real GPU job on the public demo, playback and download.
   It does not install or uninstall packages. See [the verification guide](docs/verification.zh-TW.md).
 - End-to-end: `cd web && npm run build && npx playwright test` (set `AFIX_PYTHON` to the Python that has

@@ -11,7 +11,7 @@
   </p>
 </div>
 
-<a href="https://romanticamaj.github.io/openaudiofix/"><img src="docs/screenshots/results.png" alt="OpenAudioFix 修復結果畫面：波形標出每一處修復，下方是頻譜圖，右側是修復清單"></a>
+<a href="https://romanticamaj.github.io/openaudiofix/"><img src="docs/screenshots/v050-review-zh-TW.png" alt="OpenAudioFix 0.5.0 繁中審聽工作區，顯示播放控制、波形與修復清單"></a>
 
 ## 為什麼用 OpenAudioFix
 

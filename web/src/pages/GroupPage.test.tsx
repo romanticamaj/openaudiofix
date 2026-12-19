@@ -262,3 +262,29 @@ test("one track too short for hum cannot hide a detection on another", () => {
     expect(entry.summary.mains_hz).toBe(60);
   }
 });
+
+test("manual offset edits retain the draft, then use the applied timing through save", async () => {
+  const save = vi.spyOn(mixApi, "save").mockResolvedValue(controlsFor(current));
+  const guest = await mixer({ ...mixerState(), analysis: { search_s: 30, tracks: [
+    { id: "t1", status: "reference", offset_s: 0, drift_ppm: 0, correlation: 1, anchors: [], inverted: false },
+    { id: "t2", status: "matched", offset_s: -.12, drift_ppm: 118, correlation: .95, inverted: false,
+      anchors: [{ time_s: 2, offset_s: -.12, correlation: .95 }, { time_s: 6, offset_s: -.1195, correlation: .93 }] },
+  ] } });
+  const offset = guest.getByLabelText("Offset (ms)") as HTMLInputElement;
+  fireEvent.focus(offset);
+  fireEvent.change(offset, { target: { value: "-41.250068" } });
+  expect(offset.value).toBe("-41.250068");
+  fireEvent.blur(offset);
+  expect(offset.value).toBe("-41.2501");
+  fireEvent.focus(offset);
+  fireEvent.change(offset, { target: { value: "500000" } });
+  expect(offset.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.blur(offset);
+  expect(offset.value).toBe("-41.2501");
+  fireEvent.click(screen.getByText("Apply estimates"));
+  expect(offset.value).toBe("-120");
+  expect((guest.getByLabelText("Drift (ppm)") as HTMLInputElement).value).toBe("118");
+  fireEvent.click(screen.getByText("Save controls"));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][1].tracks[1]).toMatchObject({ offset_s: -.12, drift_ppm: 118 });
+});

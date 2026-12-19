@@ -159,10 +159,14 @@ $env:AFIX_MODELS = (Resolve-Path .venv/ci-models).Path
 $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 $env:HF_HUB_OFFLINE = '1'
 & $env:AFIX_PYTHON -m openaudiofix gpu status
-& $env:AFIX_PYTHON -m tests.check_gpu
+& $env:AFIX_PYTHON -m tests.check_gpu --full-chain
 npm --prefix web run build
 npm --prefix web run e2e:gpu
 ```
+
+[八步驟整合測試](../tests/check_gpu.py)以 48 kHz 的 10 秒範例和另一份重採樣到 44.1 kHz、加入 60 與 120 Hz 干擾的副本組成雙軌專案。兩軌都經過削波、Glitch、電流嗡聲、嘴音、噴麥、MossFormer2 降噪、齒音、Silero 語音判斷。測試會檢查實際 CPU 與 CUDA 工作紀錄。每軌連續清理兩次後，在同一個資料目錄建立新的 API 實例，核對兩次群組 ZIP 內的檔案內容。若只測降噪和局部試修，可省略 `--full-chain`，這時不需要 Silero。
+
+本機 RTX 5070 Ti 使用 torch 與 torchaudio 2.7.1+cu128、ClearVoice 0.1.2。實測降噪輸出為單聲道 PCM24，共 480,000 幀，局部試修為 96,000 幀。清理前後的 10 個檔案內容逐位元相同。另匯出浮點人聲與移除軌，相加後對照語音步驟的輸入，兩軌的最大絕對誤差分別為 7.33×10⁻⁹ 與 3.25×10⁻⁹，均小於測試門檻 2×10⁻⁷。這項比對檢查資料完整性，語音自然度仍需試聽。
 
 [專用 Chromium 測試](../web/e2e-gpu/native.spec.ts) 在新的資料與設定目錄啟動。確認自動辨識、模組頁重新自測、實際 GPU 佇列、播放時間前進、匯出 WAV 標頭及長度。測試不下載或移除套件。這次透過命令列在隔離環境安裝 GPU 套件，沒有從網頁重新下載整套依賴。Docker 維持關閉，私人錄音及遠端 CI 均不在本次本機驗證內。
 
