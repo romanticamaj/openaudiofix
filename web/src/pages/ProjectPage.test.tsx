@@ -128,9 +128,9 @@ test("done: Reprocess makes the toggles editable and asks before starting", asyn
   expect(sw(/Glitch repair/).disabled).toBe(false);
   expect(screen.getByText("Choose modules on the left, then Start repair.")).toBeTruthy();
   fireEvent.click(bar().getByRole("button", { name: "Start repair" }));
-  expect(screen.getByText("This replaces the current results. Start?")).toBeTruthy();
+  expect(screen.getByText("The current version will remain available. Start a new repair?")).toBeTruthy();
   fireEvent.click(within(document.querySelector(".popover") as HTMLElement).getByRole("button", { name: "Cancel" }));
-  expect(screen.queryByText("This replaces the current results. Start?")).toBeNull();
+  expect(screen.queryByText("The current version will remain available. Start a new repair?")).toBeNull();
   expect(apiMod.api.run).not.toHaveBeenCalled();
   fireEvent.click(bar().getByRole("button", { name: "Start repair" }));
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
@@ -465,4 +465,40 @@ test("filtering the fix list also limits segment navigation", async () => {
   await waitFor(() => expect(screen.getByTestId("fix-counter").textContent).toMatch(/\/ 1$/));
   fireEvent.keyDown(document, { key: "ArrowRight" });
   expect(document.querySelector('.fx-row[aria-current="true"]')?.textContent).toContain("Glitch repair");
+});
+
+test("priority review, status filter and sample-level decision use the current version", async () => {
+  current = mk({ state: "done", modules: ["glitch"], result: { ...doneResult, rev: 88 } });
+  const row = { key: "first", module: "glitch", kind: "seam", channel: 0, start: 48000, end: 48010, seconds: 1, editable: true, energy: 1 };
+  vi.mocked(apiMod.api.fixes).mockResolvedValue({ fixes: [row, { ...row, key: "second", seconds: 7, start: 336000, end: 336004, energy: 22 }] });
+  const review = vi.spyOn(apiMod.api, "review").mockImplementation(async (_id, _rev, _key, action) =>
+    action === "keep" ? { ...current, state: "processing" } : current);
+  renderPage();
+  const order = await screen.findByLabelText("Review order or status");
+  fireEvent.change(order, { target: { value: "priority" } });
+  await screen.findByText(/One example per issue/);
+  await waitFor(() => expect(document.querySelector(".fx-row")?.textContent).toContain("0:07.0"));
+  fireEvent.click(document.querySelector(".fx-row")!);
+  fireEvent.click(await screen.findByRole("button", { name: "Check later" }));
+  await waitFor(() => expect(review).toHaveBeenCalledWith("p1", 88, "second", "flag"));
+  fireEvent.change(order, { target: { value: "flag" } });
+  await waitFor(() => expect(document.querySelectorAll(".fx-row")).toHaveLength(1));
+  fireEvent.click(document.querySelector(".fx-row")!);
+  fireEvent.click(await screen.findByRole("button", { name: "Keep original for this edit" }));
+  await waitFor(() => expect(review).toHaveBeenCalledWith("p1", 88, "second", "keep"));
+});
+
+test("a failed run still offers download and restore, deletion needs confirmation", async () => {
+  current = mk({ state: "failed", run_id: "failed-run", versions: [
+    { id: "base", created: 1750000000, modules: ["glitch"], params: {}, models: {}, counts: {}, kept: 1 },
+  ] });
+  const restore = vi.spyOn(apiMod.api, "restore").mockResolvedValue(mk({ state: "done", result: doneResult }));
+  const drop = vi.spyOn(apiMod.api, "dropVersion").mockResolvedValue(current);
+  renderPage();
+  expect((await screen.findByRole("link", { name: "Float WAV" })).getAttribute("href")).toBe("/api/projects/p1/versions/base/download.wav");
+  fireEvent.click(screen.getByRole("button", { name: "Delete version" }));
+  expect(drop).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+  await waitFor(() => expect(restore).toHaveBeenCalledWith(current, "base"));
 });

@@ -61,6 +61,8 @@ test("multitrack: New project → two files → Next → one group → start all
   await expect(row).toContainText("2 tracks");
   await row.getByRole("button", { name: "Project actions" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
+  const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && r.url().includes("/api/groups/"), { timeout: 60_000 });
   await page.getByRole("menuitem", { name: "Delete for good?" }).click();
+  expect((await deleted).status()).toBe(200);
   await expect(row).toHaveCount(0);
 });

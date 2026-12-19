@@ -26,3 +26,18 @@ test("constants", () => {
   expect(VIRTUAL_THRESHOLD).toBe(2000);
   expect(ROW_H).toBe(32);
 });
+
+test("review order uses measured change, longest removal and different types before more examples", async () => {
+  const { reviewRows } = await import("./fixListMath");
+  const a = { start: 5, end: 15, channel: 0, kind: "seam", seconds: 1, module: "glitch", energy: 0.1 };
+  const b = { ...a, energy: 10, mark: "flag" as const };
+  const c = { ...a, kind: "clip", energy: 0.001, kept: true };
+  const d = { ...a, module: "speech", end: 5000 };
+  const e = { ...d, end: 800, mark: "listened" as const };
+  const items = [a, b, c, e, d, { ...a, editable: false }];
+  expect(reviewRows(items, "priority")).toEqual([d, b, c, e, a]);
+  expect(reviewRows(items, "flag")).toEqual([b]);
+  expect(reviewRows(items, "kept")).toEqual([c]);
+  expect(reviewRows(items, "listened")).toEqual([e]);
+  expect(reviewRows(items, "time")).toBe(items);
+});

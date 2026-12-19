@@ -5,6 +5,7 @@ import { ProgressView } from "../components/ProgressView";
 import { StreamPicker } from "../components/StreamPicker";
 import { TrackSwitcher, useSharedPlayhead } from "../components/group/TrackSwitcher";
 import { ExportDialog } from "../components/project/ExportDialog";
+import { Review, VersionHistory } from "../components/project/Review";
 import { FixList } from "../components/project/FixList";
 import { peaksOver } from "../components/project/OutputChoice";
 import { Inspector } from "../components/project/Inspector";
@@ -219,12 +220,13 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
       />
       {group && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
       <div className={done ? "project-grid with-list" : "project-grid"}>
-        {done && <DoneArea key={p.result?.rev} project={p} err={err} />}
+        {done && <DoneArea key={p.result?.rev} project={p} err={err} update={setP} />}
         <Inspector project={p} choice={choice} editable={choosing} float={float} onFloat={setFloat} />
         {!done && (
           <div className="project-centre">
             <ErrorBox error={err} />
             {centre}
+            {!choosing && <VersionHistory project={p} update={setP} />}
           </div>
         )}
       </div>
@@ -236,7 +238,7 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
  * The centre and right columns of a done project. Between 760 and 1099px a tab bar switches them;
  * outside that range the tab bar is hidden (wide) or both panels stack under it (narrow).
  */
-function DoneArea({ project, err }: { project: Project; err: ApiError | null }) {
+function DoneArea({ project, err, update }: { project: Project; update: (p: Project) => void; err: ApiError | null }) {
   const { t } = useT();
   const [selected, setSelected] = useState<number | null>(null); // index into rt.points
   const rt = useResultsTransport(project, setSelected);
@@ -245,6 +247,7 @@ function DoneArea({ project, err }: { project: Project; err: ApiError | null }) 
   useEffect(() => { setView({ t0: 0, t1: duration }); }, [duration]);
   const [tab, setTab] = useState<"wave" | "fixes">("wave");
   const { tp, points } = rt;
+  const selectedRow = selected == null ? null : points[selected] ?? null;
   useSharedPlayhead(project.group_id, tp);
   const onPick = useCallback((seconds: number, row: FixRow) => {
     tp.seekToFix(seconds);
@@ -267,9 +270,12 @@ function DoneArea({ project, err }: { project: Project; err: ApiError | null }) 
         <ErrorBox error={err} />
         <DoneSummary project={project} />
         <Workspace project={project} rt={rt} view={view} onView={setView} />
+        <VersionHistory project={project} update={update} transport={tp} />
       </div>
       <div id="panel-fixes" role="tabpanel" aria-labelledby="tab-fixes" className={tab === "fixes" ? "fix-col" : "fix-col is-hidden"}>
-        <FixList fixes={rt.fixes} selected={selected != null ? points[selected] ?? null : null} onPick={onPick}
+        <FixList fixes={rt.fixes} selected={selectedRow} onPick={onPick}
+                 order={rt.order} onOrder={(order) => { rt.setOrder(order); setSelected(null); }}
+                 review={selectedRow && <Review project={project} row={selectedRow} update={update} rt={rt} clear={() => setSelected(null)} />}
                  onFilter={(kind) => { rt.setFilter(kind); setSelected(null); }}
                  sameSegment={(f) => selected != null && !!points[selected] && tp.segmentAt(f.seconds) === tp.segmentAt(points[selected].seconds)}
                  sr={project.sr ?? 48000} duration={duration} />

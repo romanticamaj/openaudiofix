@@ -52,6 +52,12 @@ to the speech step at export gain, within output precision. They retain their or
 | **Keep speech only** | Removes knocks, music and silence from a podcast track, and keeps what it removed on a second track | CPU |
 | **Background repair** | Noise and room sound, with MossFormer2 | NVIDIA GPU, optional |
 
+## Reviewing a repair
+
+Pick an edit and press **L** to loop it with adjustable context, or **Shift+L** to alternate Original and Processed. Press the same shortcut to stop. Key 3 switches to a manual difference loop. Select **Listen first** for examples of each problem, with speech gaps ranked by duration and other edits by the energy of the change. Mark edits as heard or for a later check.
+
+Keeping the original for one edit restores that step's input in the affected channels and sample range. Later steps run again. The previous version stays available for playback, a float WAV download or restoration. Restore it to export all its files. Versions share the source and keep their own outputs. Cleanup affects only the active version. Delete old versions explicitly to reclaim their space. Starting a new chain resets review decisions.
+
 ## Quick start
 
 For the current checkout use `docker compose up --build` or the local install below. The example image is a

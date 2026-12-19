@@ -2,6 +2,13 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.3.0
+
+- Loop a section with adjustable context (L), or compare Original and Processed on alternating passes (Shift+L).
+- Prioritize long speech gaps, high-energy edits and examples of each issue. Mark rows for review or as heard.
+- Keep the input to an individual edit, recalculate later steps and inspect the new version. Each completed version has its own previews, exports and settings. Restore or delete earlier versions explicitly.
+- Check available disk space without crediting retained results and sources. Preserve per-track history on interrupted group repairs.
+
 ## 0.2.1
 
 - Keep the input to speech isolation during cleanup so re-export works after restarting. Older incomplete projects give a recovery hint before any track is written.

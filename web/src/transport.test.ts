@@ -68,3 +68,72 @@ test("first-second jumps have an explicit cursor even when their preroll is zero
   tp.seek(2); expect(tp.fixIndex()).toBe(4);
   tp.destroy();
 });
+
+
+test("repeat uses all fixes in a segment, handles early, late and short clips, and follows jumps", () => {
+  const m = new FakeMedia("s");
+  const tp = new Transport(() => m);
+  tp.dur = 3;
+  tp.setSources([{ id: "s", url: "s" }], "s");
+  tp.setFixes([0.05, 0.1, 2.9], [0.06, 0.4, 2.95]);
+  tp.setLoop("repeat", 0.5);
+  expect(tp.loop).toMatchObject({ from: 0, to: 0.9 });
+  expect(tp.playing).toBe(true);
+  m.currentTime = 1.1;
+  m.listeners.timeupdate.forEach((fn) => fn());
+  expect(tp.t).toBe(0);
+  tp.next();
+  expect(tp.loop).toMatchObject({ from: 2.4, to: 3 });
+  tp.prev(); expect(tp.t).toBe(0);
+  tp.seek(2); expect(tp.loop).toBeNull();
+  tp.setFixes([]);
+  tp.setLoop("repeat", 0.5);
+  expect(tp.loop).toMatchObject({ from: 1.5, to: 2.5 });
+  tp.setLoop(null);
+  expect(tp.playing).toBe(false);
+  tp.destroy();
+});
+
+test("auto compare alternates only original and final, even on ended and after paused switching", () => {
+  const media = new Map<string, FakeMedia>();
+  const tp = new Transport((url) => { const el = new FakeMedia(url); media.set(url, el); return el; });
+  tp.dur = 1;
+  tp.setSources(["original", "s0", "s1", "d_chain"].map((id) => ({ id, url: id })), "s1");
+  tp.setFixes([0.1]);
+  tp.setLoop("ab", 1);
+  expect(tp.cur).toBe("original");
+  for (const id of ["s1", "original", "s1"]) {
+    const el = media.get(tp.cur)!;
+    el.currentTime = 1; el.pause();
+    el.listeners.ended.forEach((fn) => fn());
+    expect(tp.cur).toBe(id);
+    expect(tp.t).toBe(0);
+    expect([...media.values()].filter((m) => !m.paused)).toEqual([media.get(id)]);
+  }
+  tp.toggle();
+  tp.select("d_chain");
+  expect(tp.playing).toBe(false);
+  expect(tp.loop?.mode).toBe("repeat");
+  tp.destroy();
+  expect([...media.values()].every((m) => m.paused)).toBe(true);
+});
+
+test("ranked navigation merges time neighbours but jumps to the most important segment first", () => {
+  const t = make();
+  t.setFixes([30, 10.1, 50, 10], [], true);
+  expect(t.fixCount).toBe(3);
+  expect(t.fixIndex()).toBe(0);
+  t.next(); expect(t.t).toBe(29);
+  t.setLoop("repeat"); t.next(); expect(t.t).toBe(9);
+  t.next(); expect(t.t).toBe(49);
+  t.prev(); expect(t.fixIndex()).toBe(2);
+  t.destroy();
+});
+
+test("loop here after an explicit seek into a long clean gap stays near the playhead", () => {
+  const t = make();
+  t.seek(24); t.setMargin(2); t.setLoop("repeat");
+  expect(t.loop).toMatchObject({ from: 22, to: 26 });
+  t.setMargin(3); expect(t.loop).toMatchObject({ from: 21, to: 27 });
+  t.destroy();
+});

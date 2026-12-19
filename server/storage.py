@@ -1,4 +1,5 @@
 """The /data layout. One folder per project; afix.db at the root."""
+import copy
 import json
 import os
 import re
@@ -48,6 +49,28 @@ class Storage:
             raise ValueError(f"invalid project id: {pid!r}")
         return self.root / "projects" / pid
 
+    def for_project(self, project):
+        """Scope derived files to the selected run. Source and upload stay shared at project level."""
+        run = project.get("run_id")
+        if not run:
+            return self
+        if not PID_RE.fullmatch(run):
+            raise ValueError("invalid run id")
+        scoped = copy.copy(self)
+        scoped._run = run
+        return scoped
+
+    def out_dir(self, pid):
+        run = getattr(self, "_run", None)
+        return self.pdir(pid) / "runs" / run if run else self.pdir(pid)
+
+    def drop_outputs(self, pid):
+        # Legacy/base outputs share the project folder with the source and all subsequent runs.
+        if getattr(self, "_run", None):
+            shutil.rmtree(self.out_dir(pid), ignore_errors=True)
+        else:
+            self.reset_outputs(pid)
+
     def create(self):
         pid = uuid.uuid4().hex[:12]
         for d in SUBDIRS:
@@ -70,13 +93,13 @@ class Storage:
         return self.pdir(pid) / "source.npy"
 
     def stage_path(self, pid, seq, mid):
-        return self.pdir(pid) / "stages" / f"{seq}_{mid}.npy"
+        return self.out_dir(pid) / "stages" / f"{seq}_{mid}.npy"
 
     def preview_path(self, pid, src_id):
-        return self.pdir(pid) / "preview" / f"{src_id}.webm"
+        return self.out_dir(pid) / "preview" / f"{src_id}.webm"
 
     def peaks_path(self, pid, src_id):
-        return self.pdir(pid) / "peaks" / f"{src_id}.json"
+        return self.out_dir(pid) / "peaks" / f"{src_id}.json"
 
     @staticmethod
     def load(path):
@@ -87,20 +110,20 @@ class Storage:
 
     def save_stage(self, pid, seq, mid, audio, fixes, notes):
         save_npy(self.stage_path(pid, seq, mid), audio)
-        p = self.pdir(pid) / "fixes" / f"{seq}_{mid}.json"
+        p = self.out_dir(pid) / "fixes" / f"{seq}_{mid}.json"
         write_text_atomic(p, json.dumps({"fixes": [asdict(f) for f in fixes], "notes": notes}, ensure_ascii=False))
 
     def load_fixes(self, pid, seq, mid):
-        d = json.loads((self.pdir(pid) / "fixes" / f"{seq}_{mid}.json").read_text(encoding="utf-8"))
+        d = json.loads((self.out_dir(pid) / "fixes" / f"{seq}_{mid}.json").read_text(encoding="utf-8"))
         return [Fix(**f) for f in d["fixes"]], d["notes"]
 
     def reset_outputs(self, pid):
         for d in SUBDIRS:
-            p = self.pdir(pid) / d
+            p = self.out_dir(pid) / d
             shutil.rmtree(p, ignore_errors=True)
             p.mkdir(parents=True, exist_ok=True)
         for f in ("fixes.csv", "report.json"):
-            (self.pdir(pid) / f).unlink(missing_ok=True)
+            (self.out_dir(pid) / f).unlink(missing_ok=True)
 
     def intermediates(self, pid, modules):
         """Only data that can go away without breaking a later export."""
@@ -110,7 +133,7 @@ class Storage:
                 yield self.stage_path(pid, k, m)
         keep = {"original", f"s{last}", "d_chain"}
         for sub, ext in (("preview", ".webm"), ("peaks", ".json")):
-            for p in (self.pdir(pid) / sub).glob(f"*{ext}"):
+            for p in (self.out_dir(pid) / sub).glob(f"*{ext}"):
                 if p.stem not in keep:
                     yield p
 
@@ -123,13 +146,13 @@ class Storage:
 
     def cleanable_bytes(self, pid, modules):
         return (sum(self.file_size(p) for p in self.intermediates(pid, modules))
-                + self._tree_size(self.pdir(pid) / "cache"))
+                + self._tree_size(self.out_dir(pid) / "cache"))
 
     def clean_intermediates(self, pid, modules):
         for path in self.intermediates(pid, modules):
             path.unlink(missing_ok=True)
-        shutil.rmtree(self.pdir(pid) / "cache", ignore_errors=True)
-        (self.pdir(pid) / "cache").mkdir(exist_ok=True)
+        shutil.rmtree(self.out_dir(pid) / "cache", ignore_errors=True)
+        (self.out_dir(pid) / "cache").mkdir(exist_ok=True)
 
     @staticmethod
     def _tree_size(top):
@@ -157,7 +180,9 @@ class Storage:
         if rel.startswith("/") or any(part in ("", ".", "..") for part in rel.split("/")):
             return None
         try:
-            base = self.pdir(pid).resolve()
+            if rel.split("/")[0].casefold().rstrip(" .") == "runs":
+                return None
+            base = self.out_dir(pid).resolve()
         except ValueError:
             return None
         p = (base / rel).resolve()

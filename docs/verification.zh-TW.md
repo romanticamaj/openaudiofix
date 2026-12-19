@@ -33,7 +33,15 @@ Windows 上驗證 [公開參考檔](../tests/regression/public_refs.json) 時使
 .venv/Scripts/python -m pytest -q tests/regression/test_public_parity.py
 ```
 
-## 0.3.0　審聽和版本驗收設計
+## 0.3.0　審聽和版本
+
+[播放控制](../web/src/transport.test.ts)、[排序](../web/src/components/project/fixListMath.test.ts)、[審聽互動](../web/src/pages/ProjectPage.test.tsx) 與 [瀏覽器操作](../web/e2e/main.spec.ts) 驗證同一區段的時間基準。[版本 API](../tests/server/test_versions.py) 使用雙聲道脈衝、下一步取樣、故意失敗的模組、舊資料庫和壓縮包。[語音](../tests/test_speech_module.py) 驗證淡入淡出、移除軌和標籤。
+
+```powershell
+.venv/Scripts/python -m pytest -q tests/server/test_versions.py tests/test_speech_module.py
+npm --prefix web test -- src/transport.test.ts src/components/project/fixListMath.test.ts src/pages/ProjectPage.test.tsx
+```
+
 
 | 情境 | 驗收條件 |
 |---|---|

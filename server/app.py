@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from openaudiofix import chain, io as aio, modules, paths
 from openaudiofix.errors import InputError
 
-from . import db, fsbrowse, locations, visual
+from . import db, fsbrowse, locations, review, visual
 from .errors import ApiError, from_afix
 from .gpu_manager import ACTIONS, TERMINAL
 from .migrate import Copier, tree_size
@@ -445,10 +445,13 @@ def create_app(data_dir=None, gpu=None):
     def with_size(p, jobs=True):
         # now: the server clock, so the UI can show how long a running step has taken without trusting its own
         p = dict(p, size_bytes=st.size(p["id"]) if st.pdir(p["id"]).exists() else 0, now=round(time.time(), 3))
+        p.pop("review", None)  # large per-row data is returned only by /fixes
+        if jobs:
+            p["versions"] = db.versions(cx(), p["id"])
         if jobs and p.get("original_file"):
             p["original_bytes"] = st.file_size(st.pdir(p["id"]) / p["original_file"])
             if p["state"] == "done":
-                p["cleanable_bytes"] = st.cleanable_bytes(p["id"], p["modules"])
+                p["cleanable_bytes"] = st.for_project(p).cleanable_bytes(p["id"], p["modules"])
         if jobs or p["state"] in ("scanning", "processing"):  # the list shows progress for busy projects
             p["jobs"] = db.jobs_for(cx(), p["id"])
         if p["state"] in ("scanning", "processing"):
@@ -775,12 +778,23 @@ def create_app(data_dir=None, gpu=None):
     def run_need(p, ordered):
         return estimate_bytes(p["duration_s"], p["sr"], p["channels"], len(ordered))
 
-    def apply_run(conn, p, ordered, params):
+    def check_review_run(p):
+        ordered, params = check_chain(RunBody(modules=p["modules"], params=p["result"].get("settings", p["params"]) or {}))
+        need = run_need(p, ordered)
+        if need > st.free_bytes():
+            raise disk_full(need)
+        return ordered, params
+
+    def apply_run(conn, p, ordered, params, review=None):
         """Start the chain on a validated project. Call inside the write transaction that validated it."""
         pid = p["id"]
-        st.reset_outputs(pid)
+        db.archive(conn, p)
+        # Even a cancelled run may have open mmap files. Never write through an archived version.
+        run_id = uuid.uuid4().hex[:12] if p.get("modules") or p.get("run_id") else None
+        st.for_project({"run_id": run_id}).reset_outputs(pid)
         db.clear_jobs(conn, pid)
-        db.update_project(conn, pid, modules=ordered, params=params, state="processing", result=None, error=None)
+        db.update_project(conn, pid, modules=ordered, params=params, state="processing", result=None,
+                          error=None, run_id=run_id, review=review or {})
         first = modules.get(ordered[0])
         db.enqueue(conn, pid, "repair", first.device, first.id, 0)
 
@@ -796,7 +810,7 @@ def create_app(data_dir=None, gpu=None):
             if not runnable(p):
                 raise ApiError(409, "invalid_state", f"Cannot start a repair while the project is {p['state']}.")
             need = run_need(p, ordered)
-            if need > st.free_bytes() + st.size(pid):
+            if need > st.free_bytes():
                 raise disk_full(need)
             apply_run(conn, p, ordered, params)
         return project_out(pid)
@@ -829,16 +843,7 @@ def create_app(data_dir=None, gpu=None):
 
     @app.get("/api/projects/{pid}/fixes")
     def fixes(pid: str):
-        p = project_or_404(pid)
-        out = []
-        for k, m in enumerate(p.get("modules") or []):
-            if not (st.pdir(pid) / "fixes" / f"{k}_{m}.json").exists():
-                continue
-            fx, _ = st.load_fixes(pid, k, m)
-            out += [dict(module=m, kind=f.kind, channel=f.channel, start=f.start, end=f.end,
-                         seconds=round(f.start / p["sr"], 4)) for f in fx]
-        out.sort(key=lambda r: r["start"])
-        return {"fixes": out}
+        return {"fixes": review.rows(st, project_or_404(pid))}
 
     def view_source(pid, src, t0, t1):
         """Shared by peaks and spectrogram: -> (project, get, n, i0, i1, gain) with 0 <= i0 <= i1 <= n."""
@@ -848,7 +853,7 @@ def create_app(data_dir=None, gpu=None):
         if not (math.isfinite(t0) and math.isfinite(t1)):
             raise ApiError(400, "bad_request", "t0 and t1 must be finite numbers of seconds.")
         try:
-            get, n, gain = visual.resolve(st, p, src)
+            get, n, gain = visual.resolve(st.for_project(p), p, src)
         except (KeyError, FileNotFoundError):
             raise ApiError(404, "file_not_found", f"No source {src}.") from None
         sr = p["sr"]
@@ -867,7 +872,7 @@ def create_app(data_dir=None, gpu=None):
     def spectrogram(pid: str, src: str, t0: float, t1: float, w: int = 1200, h: int = 256):
         p, get, n, i0, i1, gain = view_source(pid, src, t0, t1)
         w, h = max(16, min(w, 4000)), max(32, min(h, 512))
-        key = st.pdir(pid) / "cache" / f"spec_{src}_{i0}_{i1}_{w}x{h}.png"
+        key = st.for_project(p).out_dir(pid) / "cache" / f"spec_{src}_{i0}_{i1}_{w}x{h}.png"
         if not key.exists():
             tmp = aio.tmp_path_for(key)
             try:
@@ -879,8 +884,8 @@ def create_app(data_dir=None, gpu=None):
 
     @app.get("/api/projects/{pid}/files/{rel:path}")
     def files(pid: str, rel: str, request: Request):
-        project_or_404(pid)
-        path = st.safe_file(pid, rel)
+        p = project_or_404(pid)
+        path = st.for_project(p).safe_file(pid, rel)
         if path is None:
             raise ApiError(404, "file_not_found", f"No file {rel}.")
         name = path.name if rel.startswith("exports/") else None
@@ -890,10 +895,10 @@ def create_app(data_dir=None, gpu=None):
     def exports_zip(pid: str, request: Request, name: list[str] = Query(default=[])):
         """The named export files in one zip (stored, not compressed: WAV barely compresses)."""
         p = project_or_404(pid)
-        paths = [st.safe_file(pid, f"exports/{n}") for n in name]
+        paths = [st.for_project(p).safe_file(pid, f"exports/{n}") for n in name]
         if not name or any(x is None for x in paths):
             raise ApiError(404, "file_not_found", "No such export file; export again.")
-        dst = st.pdir(pid) / "cache" / "exports.zip"
+        dst = st.for_project(p).out_dir(pid) / "cache" / "exports.zip"
         dst.parent.mkdir(exist_ok=True)
         tmp = aio.tmp_path_for(dst)
         try:
@@ -911,30 +916,30 @@ def create_app(data_dir=None, gpu=None):
         if not can_open_folder(request):
             raise ApiError(403, "not_local", "The export folder can only be opened on the computer running the server.")
         target, _ = export_target(p)
-        ex = Path(target) if target and Path(target).is_dir() else st.pdir(pid) / "exports"
+        ex = Path(target) if target and Path(target).is_dir() else st.for_project(p).out_dir(pid) / "exports"
         ex.mkdir(exist_ok=True)
         open_folder(ex)
         return {"folder": str(ex)}
 
     def final_audio(p):
         mods = p["modules"]
-        return np.asarray(st.load(st.stage_path(p["id"], len(mods) - 1, mods[-1])))
+        return np.asarray(st.load(st.for_project(p).stage_path(p["id"], len(mods) - 1, mods[-1])))
 
     def require_export_inputs(p):
         mods = p["modules"]
         if "speech" in mods and (k := mods.index("speech")) > 0:
-            if not st.stage_path(p["id"], k - 1, mods[k - 1]).is_file():
+            if not st.for_project(p).stage_path(p["id"], k - 1, mods[k - 1]).is_file():
                 raise ApiError(409, "missing_speech_input",
                                f"{p['name']}: the audio before speech isolation was cleaned up.",
                                "Back up previous exports and reprocess this track to rebuild its removed audio.")
 
-    def write_exports(p, float_out, gain_db=None, extras=True, stem=None):
+    def write_exports(p, float_out, gain_db=None, extras=True, stem=None, master_only=False):
         """Write a done project's export files into its exports folder -> (files, info).
 
         gain_db: a gain shared with other tracks (None: this track's own policy). extras=False leaves out the
         difference WAV, fixes CSV and report JSON (a speech chain still gets its removed WAV and labels)."""
         pid, mods = p["id"], p["modules"]
-        ex = st.pdir(pid) / "exports"
+        ex = st.for_project(p).out_dir(pid) / "exports"
         stem = stem or export_stem(p["name"])
         out = []
 
@@ -955,12 +960,14 @@ def create_app(data_dir=None, gpu=None):
         name = f"{stem}_afix{'_speech' if speech else ''}{fl}.wav"
         info = aio.export(final, p["sr"], ex / name, src, float_out=float_out, reduce_gain=reduce, gain_db=gain_db)
         add("speech" if speech else "repaired", name)
+        if master_only:
+            return out, info
         if speech:
             k = mods.index("speech")
-            before = source_audio if k == 0 else np.asarray(st.load(st.stage_path(pid, k - 1, mods[k - 1])))
+            before = source_audio if k == 0 else np.asarray(st.load(st.for_project(p).stage_path(pid, k - 1, mods[k - 1])))
             write_removed(ex / f"{stem}_afix_removed{fl}.wav", before, final, p["sr"], info, gain_db)
             add("removed", f"{stem}_afix_removed{fl}.wav")
-            fx, _ = st.load_fixes(pid, k, "speech")
+            fx, _ = st.for_project(p).load_fixes(pid, k, "speech")
             labels = ((p["result"].get("notes") or {}).get("speech") or {}).get("labels") or []
             write_text_atomic(ex / f"{stem}_afix_removed.txt", "".join(
                 f"{f.start / p['sr']:.6f}\t{f.end / p['sr']:.6f}\t{labels[i] if i < len(labels) else 'removed'}\n"
@@ -970,14 +977,16 @@ def create_app(data_dir=None, gpu=None):
             add("diff", f"{stem}_afix_diff.wav")
         if extras:
             for kind, fname in (("csv", "fixes.csv"), ("report", "report.json")):
-                shutil.copy(st.pdir(pid) / fname, ex / f"{stem}_afix_{fname}")
+                shutil.copy(st.for_project(p).out_dir(pid) / fname, ex / f"{stem}_afix_{fname}")
                 add(kind, f"{stem}_afix_{fname}")
         return out, info
+
+    review.mount(app, cx, st, project_or_404, project_out, check_review_run, apply_run, write_exports)
 
     @app.post("/api/projects/{pid}/export")
     def export(pid: str, body: ExportBody, request: Request):
         p = done_or_409(pid)
-        ex = st.pdir(pid) / "exports"
+        ex = st.for_project(p).out_dir(pid) / "exports"
         require_export_inputs(p)
         out, info = write_exports(p, body.float)
         local = can_open_folder(request)
@@ -996,11 +1005,10 @@ def create_app(data_dir=None, gpu=None):
 
     @app.post("/api/projects/{pid}/clean")
     def clean(pid: str):
-        p = project_or_404(pid)
-        if p["state"] != "done":
-            raise ApiError(409, "invalid_state", "Only finished projects can be cleaned.")
-        st.clean_intermediates(pid, p["modules"])
-        db.update_project(cx(), pid, result=dict(p["result"], cleaned=True))
+        with db.immediate(cx()):
+            p = done_or_409(pid)
+            st.for_project(p).clean_intermediates(pid, p["modules"])
+            db.update_project(cx(), pid, result=dict(p["result"], cleaned=True))
         return project_out(pid)
 
     @app.delete("/api/projects/{pid}")
@@ -1090,7 +1098,6 @@ def create_app(data_dir=None, gpu=None):
                         "Wait until every track is ready."
                     raise ApiError(409, "invalid_state", f"{track_label(m)} is {m['state']}.", hint)
                 need += run_need(m, ordered)
-                have += st.size(m["id"])
             if need > have:
                 raise disk_full(need)
             for m in members:
@@ -1133,7 +1140,7 @@ def create_app(data_dir=None, gpu=None):
         for m, stem in zip(members, unique_stems(members)):
             files, info = write_exports(m, body.float, None, body.extras, stem)
             tracks.append({"id": m["id"], "track": m.get("track"), "name": m["name"], "files": files, **info})
-            paths += [st.pdir(m["id"]) / "exports" / f["name"] for f in files]
+            paths += [st.for_project(m).out_dir(m["id"]) / "exports" / f["name"] for f in files]
         local = can_open_folder(request)
         base = locations.read_settings(st.root)["export_dir"]
         target = str(Path(base) / export_stem(g["name"])) if base else None
@@ -1157,7 +1164,7 @@ def create_app(data_dir=None, gpu=None):
         paths = []
         for item in f:
             pid, _, name = item.partition("/")
-            path = st.safe_file(pid, f"exports/{name}") if pid in ids else None
+            path = st.for_project(project_or_404(pid)).safe_file(pid, f"exports/{name}") if pid in ids else None
             if path is None:
                 raise ApiError(404, "file_not_found", "No such export file; export again.")
             paths.append(path)

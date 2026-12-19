@@ -276,3 +276,39 @@ def test_real_vad_cleanup_smoke_when_model_available(tmp_path, monkeypatch):
         audio = {f["kind"]: sf.read(io.BytesIO(c.get(f["url"]).content), always_2d=True)[0]
                  for f in files if f["kind"] in {"speech", "removed"}}
         assert np.max(np.abs(audio["speech"] + audio["removed"] - before)) < 2e-7
+
+
+def test_keep_speech_gap_including_fades_preserves_other_labels_and_complement(fake_vad, tmp_path):
+    raw = io.BytesIO()
+    sf.write(raw, _talk(), SR, format="WAV", subtype="PCM_24")
+    x, _ = sf.read(io.BytesIO(raw.getvalue()))
+    with TestClient(create_app(tmp_path), base_url="http://127.0.0.1:8765") as c:
+        w = Worker(tmp_path, "cpu", "review-speech", poll=0)
+        pid = c.post("/api/projects", files={"file": ("review.wav", raw.getvalue())}).json()["id"]
+        url = f"/api/projects/{pid}"
+        while w.run_once():
+            pass
+        c.post(url + "/run", json={"modules": ["speech"]})
+        while w.run_once():
+            pass
+        old = c.get(url).json()["result"]
+        rows = c.get(url + "/fixes").json()["fixes"]
+        assert len(rows) >= 2
+        item = rows[1]
+        decision = dict(key=item["key"], rev=old["rev"], action="keep")
+        assert c.patch(url + "/review", json=decision).status_code == 200
+        while w.run_once():
+            pass
+        r = c.get(url).json()["result"]
+        assert r["notes"]["speech"]["n_removed"] == len(rows) - 1
+        files = c.post(url + "/export", json={"float": True}).json()["files"]
+        out = {f["kind"]: c.get(f["url"]).content for f in files}
+        speech, _ = sf.read(io.BytesIO(out["speech"]))
+        removed, _ = sf.read(io.BytesIO(out["removed"]))
+        span = slice(item["start"], item["end"])
+        np.testing.assert_array_equal(speech[span], x[span].astype(np.float32))
+        assert not removed[span].any()
+        np.testing.assert_allclose(speech + removed, x, rtol=0, atol=2e-7)
+        lines = out["labels"].decode("utf-8").splitlines()
+        labels = old["notes"]["speech"]["labels"]
+        assert [ln.split("\t")[2] for ln in lines] == labels[:1] + labels[2:]

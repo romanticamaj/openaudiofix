@@ -174,6 +174,9 @@ export function Timeline({ projectId, src, rev = 0, duration, sr, fixes, transpo
       >
         <canvas ref={canvas} />
         {specUrl ? <img src={specUrl} alt="" draggable={false} /> : null}
+        {transport.loop && <div className="loop-region" aria-hidden="true" style={{
+          left: timeToX(transport.loop.from, view, width), width: (transport.loop.to - transport.loop.from) * width / span,
+        }} />}
         <div ref={head} className="playhead" />
       </div>
     </div>

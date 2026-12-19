@@ -170,7 +170,7 @@ function GroupView({ g, setG, err, load, back }: {
     } finally { setAdding(null); }
   }
 
-  // re-running replaces finished results (and a track's own settings) with this one chain
+  // Starting a shared chain retains each track's earlier version.
   const replaces = g.tracks.some((p) => p.state === "done");
   const usual = usualChain(g.tracks);
   let actions: JSX.Element | null = null;
@@ -316,6 +316,8 @@ function TrackCard({ p, differs, busy, onChooseStream }: {
         </p>
       ) : null}
       {p.state === "needs_stream" ? <StreamPicker project={p} onChoose={onChooseStream} busy={busy} /> : null}
+      {p.state !== "done" && !!p.versions?.length &&
+        <a href={href({ name: "project", id: p.id })}>{t("versions.previous")}</a>}
       {p.state === "failed" && p.error ? <p className="track-error">{p.error.message}</p> : null}
       {findings(t, p) ? <p className="track-find muted">{findings(t, p)}</p> : null}
     </li>

@@ -14,7 +14,7 @@ export function Workspace({ project, rt, view, onView }: {
   const { t } = useT();
   const { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes } = rt;
   // Re-render on every transport change (time, source, play state); kept here so the fix list does not.
-  useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.t.toFixed(2)}|${tp.fixCount}|${tp.fixIndex()}`);
+  useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.t.toFixed(2)}|${tp.fixCount}|${tp.fixIndex()}|${tp.loop?.mode}|${tp.margin}|${tp.loop?.from}|${tp.loop?.to}`);
 
   const res = project.result;
   const sr = project.sr ?? 48000;
@@ -46,11 +46,12 @@ export function Workspace({ project, rt, view, onView }: {
           {seg(t("workspace.repaired"), "2", isStage, () => tp.select(stageId))}
           {seg(t("results.diff"), "3", isDiff, () => tp.select(diffId), !diffs.length)}
         </div>
-        <span className="ws-sp" />
-        <span title={t("results.groupNote")} data-testid="fix-counter" className="muted mono">{t("results.fixCounter", { k: tp.fixIndex(), n: tp.fixCount })}</span>
-        <button type="button" onClick={rt.prev}><span aria-hidden="true">‹ </span>{t("workspace.prev")}</button>
-        <button type="button" onClick={rt.next}>{t("workspace.next")}<span aria-hidden="true"> ›</span></button>
-        <button type="button" onClick={() => onView({ t0: 0, t1: duration })}>{t("results.zoomFit")}</button>
+        <div className="ws-nav">
+          <span title={t("results.groupNote")} data-testid="fix-counter" className="muted mono">{t("results.fixCounter", { k: tp.fixIndex(), n: tp.fixCount })}</span>
+          <button type="button" onClick={rt.prev}><span aria-hidden="true">‹ </span>{t("workspace.prev")}</button>
+          <button type="button" onClick={rt.next}>{t("workspace.next")}<span aria-hidden="true"> ›</span></button>
+          <button type="button" onClick={() => onView({ t0: 0, t1: duration })}>{t("results.zoomFit")}</button>
+        </div>
       </div>
       {(isStage && steps.length > 1) || (isDiff && stepDiffs.length > 0 && steps.length > 1) ? (
         <div className="ws-steps" role="group" aria-label={isDiff ? t("listen.stepsRemoved") : t("listen.stepsAfter")}>
@@ -82,6 +83,17 @@ export function Workspace({ project, rt, view, onView }: {
         <span className="ws-tc mono">{fmtTime(tp.t)} / {fmtTime(duration)}</span>
         <span className="ws-sp" />
         <span className="muted ws-keys">{t("results.keys")}</span>
+      </div>
+      <div className="listen-loop" data-transport-keys="">
+        <div className="ws-seg" role="group" aria-label={t("listen.loop")}>
+          {seg(t("listen.loop"), "L", tp.loop?.mode === "repeat", () => tp.setLoop(tp.loop?.mode === "repeat" ? null : "repeat"))}
+          {seg(t("listen.ab"), "⇧ L", tp.loop?.mode === "ab", () => tp.setLoop(tp.loop?.mode === "ab" ? null : "ab"))}
+        </div>
+        <label>{t("listen.margin")} <select className="ws-select" value={tp.margin}
+          onChange={(e) => tp.setMargin(Number(e.target.value))}>
+          {[0.25, 0.5, 1, 2, 3, 5].map((v) => <option value={v} key={v}>{v} s</option>)}
+        </select></label>
+        {tp.loop && <span className="mono" data-testid="loop-range">{fmtTime(tp.loop.from)} – {fmtTime(tp.loop.to)}</span>}
       </div>
       {res && res.preview_gain_db < 0 ? <p className="muted ws-note">{t("results.levelNote", { db: Math.abs(res.preview_gain_db).toFixed(1) })}</p> : null}
       {res?.cleaned ? <p className="muted ws-note">{t("results.cleaned")}</p> : null}

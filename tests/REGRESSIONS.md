@@ -47,3 +47,7 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | Polling storage while another track reset its cache could raise FileNotFoundError | `tests/server/test_storage.py::test_size_during_output_reset` |
 | Difference switch stalled while a short preview re-opened a range request | `Workspace.test.tsx` (short comparisons), `web/e2e/main.spec.ts` (time moves) |
 | Narrow export destination text was compressed into a few characters per line | `web/e2e/main.spec.ts` (Traditional Chinese export at 320 px) |
+| Reprocessing could discard the last complete version on error, cancellation, or a single failing track | `tests/server/test_versions.py` |
+| Re-running counted the source and retained results as reclaimable space | `test_archives_survive_disk_rejection_cancellation_failure_restart_and_restore` |
+| A per-edit override must propagate into downstream audio and complementary speech labels | `test_review_preserves_exact_channel_rebuilds_later_steps_and_matches_deliverables`, `test_keep_speech_gap_including_fades_preserves_other_labels_and_complement` |
+| Loop playback near file edges and in long clean gaps, and priority jumps | `transport.test.ts`, `web/e2e/main.spec.ts` |

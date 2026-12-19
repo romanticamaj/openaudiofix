@@ -24,7 +24,13 @@ export type Result = {
   /** Changes with every run: re-processing reuses file names, so URLs carry this to get past any cache. */
   rev?: number;
 };
+export type VersionInfo = {
+  id: string; created: number; modules: string[]; params: ModuleParams; engine?: string; models: Record<string, string>;
+  counts: Record<string, number>; kept: number;
+};
+export type Decision = "listened" | "flag" | "clear" | "keep" | "apply";
 export type Project = {
+  versions?: VersionInfo[]; run_id?: string | null;
   id: string; name: string; created: number; state: string; sr: number | null; channels: number | null;
   duration_s: number | null; codec: string | null; lossy: boolean | null; has_video: boolean | null;
   streams: Stream[] | null; modules: string[] | null; params?: ModuleParams | null; scan: Record<string, ScanEntry> | null;
@@ -58,7 +64,7 @@ export type ModelInfo = {
 export type ParamSpec = { type: "integer" | "number" | "string" | "boolean"; default?: unknown; minimum?: number; maximum?: number; enum?: string[] };
 export type ParamValue = number | string | boolean;
 export type ModuleParams = Record<string, Record<string, ParamValue>>;
-export type FixRow = { module: string; kind: string; channel: number; start: number; end: number; seconds: number };
+export type FixRow = { key?: string; mark?: "listened" | "flag"; editable?: boolean; energy?: number | null; kept?: boolean; module: string; kind: string; channel: number; start: number; end: number; seconds: number };
 export type ExportResult = { files: { kind: string; name: string; url: string }[]; gain_db: number; subtype: string; byte_exact: boolean;
   zip_url: string; can_open_folder: boolean; folder: string | null;
   /** Where the files were also saved: the project's own folder or the default (null: downloads only). */
@@ -155,6 +161,11 @@ export const api = {
   retry: (id: string) => req<Project>("POST", `${P(id)}/retry`),
   remove: (id: string) => req<{ ok: boolean }>("DELETE", P(id)),
   clean: (id: string) => req<Project>("POST", `${P(id)}/clean`),
+  review: (id: string, rev: number, key: string, action: Decision) =>
+    req<Project>("PATCH", `${P(id)}/review`, { rev, key, action }),
+  restore: (p: Project, vid: string) =>
+    req<Project>("POST", `${P(p.id)}/versions/${vid}/restore`, { run_id: p.run_id ?? null }),
+  dropVersion: (id: string, vid: string) => req<Project>("DELETE", `${P(id)}/versions/${vid}`),
   fixes: (id: string) => req<{ fixes: FixRow[] }>("GET", `${P(id)}/fixes`),
   exportFiles: (id: string, float: boolean) => req<ExportResult>("POST", `${P(id)}/export`, { float }),
   setExportDir: (id: string, dir: string | null) =>

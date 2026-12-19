@@ -20,15 +20,19 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(state, device, id);
 CREATE TABLE IF NOT EXISTS workers (id TEXT PRIMARY KEY, device TEXT NOT NULL, heartbeat REAL NOT NULL, info TEXT);
 CREATE TABLE IF NOT EXISTS modules_state (id TEXT PRIMARY KEY, state TEXT NOT NULL, step TEXT, detail TEXT, updated REAL);
+CREATE TABLE IF NOT EXISTS versions (
+  project_id TEXT NOT NULL, vid TEXT NOT NULL, created REAL NOT NULL, manifest TEXT NOT NULL,
+  PRIMARY KEY(project_id, vid)
+);
 CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL);
 """
-JSON_COLS = {"streams", "modules", "params", "scan", "result", "error", "info", "detail"}
+JSON_COLS = {"review", "streams", "modules", "params", "scan", "result", "error", "info", "detail"}
 BOOL_COLS = {"lossy", "has_video", "wav_original"}
 PROJECT_COLS = {"id", "name", "created", "state", "sr", "channels", "duration_s", "codec", "lossy", "has_video",
                 "subtype", "wav_original", "original_file", "streams", "stream", "modules", "scan", "result", "error", "params",
-                "export_dir", "group_id", "track", "samples"}
+                "export_dir", "group_id", "track", "samples", "run_id", "review"}
 # columns added after the first release: stores made before them get them on open
-ADDED_COLS = {"params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
+ADDED_COLS = {"run_id": "TEXT", "review": "TEXT", "params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
 # jobs: cpu_s = CPU seconds of the worker and its children during the job; moved = last time work was seen
 # (CPU used since the previous sample, or a new percentage). The heartbeat alone only says a thread is alive.
 JOB_ADDED_COLS = {"cpu_s": "REAL", "moved": "REAL"}
@@ -122,6 +126,7 @@ def delete_project(conn, pid):
     with immediate(conn):
         r = conn.execute("SELECT group_id FROM projects WHERE id=?", (pid,)).fetchone()
         conn.execute("DELETE FROM jobs WHERE project_id=?", (pid,))
+        conn.execute("DELETE FROM versions WHERE project_id=?", (pid,))
         conn.execute("DELETE FROM projects WHERE id=?", (pid,))
         if r is not None and r["group_id"]:
             conn.execute("DELETE FROM groups WHERE id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE group_id=?)",
@@ -325,3 +330,46 @@ def set_module_state(conn, mid, state, step=None, detail=None):
     conn.execute("INSERT INTO modules_state (id, state, step, detail, updated) VALUES (?, ?, ?, ?, ?) "
                  "ON CONFLICT(id) DO UPDATE SET state=excluded.state, step=excluded.step, detail=excluded.detail, "
                  "updated=excluded.updated", (mid, state, step, _enc("detail", detail or {}), time.time()))
+
+
+# Immutable version manifests. The large files stay where the worker originally wrote them.
+def archive(conn, project):
+    if project["state"] != "done" or not project.get("result"):
+        return
+    pid = project["id"]
+    manifest = {k: project.get(k) for k in ("run_id", "modules", "params", "review", "result")}
+    manifest["jobs"] = jobs_for(conn, pid)
+    res = project["result"]
+    conn.execute("INSERT INTO versions(project_id,vid,created,manifest) VALUES (?,?,?,?)",
+                 (pid, project["run_id"] or "base", res.get("completed") or res.get("rev") or project["created"],
+                  json.dumps(manifest, ensure_ascii=False)))
+
+
+def version(conn, pid, vid):
+    r = conn.execute("SELECT manifest FROM versions WHERE project_id=? AND vid=?", (pid, vid)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def versions(conn, pid):
+    rows = conn.execute("SELECT vid,created,manifest FROM versions WHERE project_id=? ORDER BY created DESC", (pid,))
+    out = []
+    for vid, created, raw in rows:
+        p = json.loads(raw)
+        res = p["result"]
+        out.append(dict(id=vid, created=created, modules=p["modules"], params=res.get("settings", p["params"]),
+                        engine=res.get("engine"), models=res.get("models", {}), counts=res.get("counts", {}),
+                        kept=sum(1 for item in (p["review"] or {}).values() if item.get("kept"))))
+    return out
+
+
+def drop_version(conn, pid, vid):
+    conn.execute("DELETE FROM versions WHERE project_id=? AND vid=?", (pid, vid))
+
+
+def restore_jobs(conn, pid, jobs):
+    clear_jobs(conn, pid)
+    allowed = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")} - {"id", "project_id"}
+    for job in jobs:
+        keys = [k for k in job if k in allowed]
+        conn.execute(f"INSERT INTO jobs (project_id,{','.join(keys)}) VALUES (?,{','.join('?' * len(keys))})",
+                     [pid] + [_enc(k, job[k]) for k in keys])

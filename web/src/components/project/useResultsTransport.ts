@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, urls, type FixRow, type Project, type SourceRef } from "../../api";
 import { isWholeFile } from "../../timelineMath";
 import { Transport } from "../../transport";
+import { reviewRows, type ReviewOrder } from "./fixListMath";
 import { useToast } from "../ui/Toast";
 
 export type ResultsTransport = {
@@ -18,6 +19,9 @@ export type ResultsTransport = {
   /** The fixes without whole-file spans: the places next/prev jump to. */
   points: FixRow[];
   /** Jump to the next/previous fix and report the new selection through `onStep`. */
+  order: ReviewOrder;
+  setOrder(order: ReviewOrder): void;
+  mark(row: FixRow, mark: FixRow["mark"]): void;
   filter: string;
   setFilter(value: string): void;
   next(): void;
@@ -88,9 +92,19 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
 
   // A whole-file span (denoise) is not a place to jump to: keep it out of next/prev and the counter.
   const [filter, setFilter] = useState("all");
-  const points = useMemo(() => fixes.filter((f) => (filter === "all" || f.module === filter)
-    && !isWholeFile(f, sr, duration)), [fixes, sr, duration, filter]);
-  useEffect(() => { tp.setFixes(points.map((f) => f.seconds)); }, [tp, points]);
+  const [order, setOrder] = useState<ReviewOrder>("time");
+  const points = useMemo(() => reviewRows(fixes.filter((f) => (filter === "all" || f.module === filter)
+    && (f.editable || !isWholeFile(f, sr, duration))), order), [fixes, sr, duration, filter, order]);
+  const rangeRef = useRef<{ tp: Transport; points: FixRow[]; order: ReviewOrder }>();
+  useEffect(() => {
+    const last = rangeRef.current;
+    if (last?.tp === tp && last.order === order && last.points.length === points.length &&
+        last.points.every((p, i) => p.start === points[i].start && p.end === points[i].end)) return;
+    rangeRef.current = { tp, points, order };
+    tp.setFixes(points.map((f) => f.seconds), points.map((f) => f.end / sr), order === "priority");
+  }, [tp, points, sr, order]);
+  const mark = (row: FixRow, mark: FixRow["mark"]) =>
+    setFixes((current) => current.map((f) => f.key === row.key ? { ...f, mark } : f));
 
   const stepRef = useRef(onStep);
   stepRef.current = onStep;
@@ -112,6 +126,11 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
       if (e.key === "1") { e.preventDefault(); tp.select("original"); }
       else if (e.key === "2") { e.preventDefault(); tp.select(stageId); }
       else if (e.key === "3") { e.preventDefault(); tp.select(diffId); }
+      else if (e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        const mode = e.shiftKey ? "ab" : "repeat";
+        if (!e.repeat) tp.setLoop(tp.loop?.mode === mode ? null : mode);
+      }
       else if (e.key === " ") {
         if (!spaceIsTransport(el)) return; // the focused control handles its own activation
         e.preventDefault();
@@ -134,5 +153,5 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", onKeyUp); };
   }, [tp, stageId, diffId, next, prev]);
 
-  return { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes, points, filter, setFilter, next, prev };
+  return { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes, points, order, setOrder, mark, filter, setFilter, next, prev };
 }

@@ -70,7 +70,9 @@ test("upload → repair → listen → export → rename → narrow → language
     await page.setViewportSize({ width, height: 820 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator(".ws-play")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator(".ws-seg")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".ws-toolbar .ws-seg")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Loop section" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Auto A/B" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -200,4 +202,48 @@ test("playback continues through every way of switching and seeking", async ({ p
   await page.locator(".minimap").click({ position: { x: Math.round(mini.width * 0.2), y: 20 } });
   await expect.poll(time).toBeGreaterThan(dur * 0.19);
   expect(await time()).toBeLessThan(dur * 0.21);
+
+  await page.locator(".fx-row").first().click();
+  await page.getByLabel("Each side").selectOption("0.5");
+  await page.getByRole("button", { name: "Auto A/B" }).click();
+  await expect(page.getByTestId("loop-range")).toBeVisible();
+  await expect(page.locator(".loop-region")).toBeVisible();
+  for (const file of [/^original\.webm$/, /^s\d+\.webm$/, /^original\.webm$/]) {
+    await expect.poll(async () => (await now()).map((x) => x.file).join(), { intervals: [40, 80], timeout: 8000 }).toMatch(file);
+  }
+  await page.keyboard.press("Shift+L");
+  await expect.poll(async () => (await now()).length).toBe(0);
+  await page.keyboard.press("l");
+  await expect(page.getByRole("button", { name: "Loop section" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("l");
+  await expect(page.getByTestId("loop-range")).toHaveCount(0);
+
+  const order = page.getByLabel("Review order or status");
+  await order.selectOption("priority");
+  await page.locator(".fx-row").first().click();
+  const flag = page.getByRole("button", { name: "Check later", exact: true });
+  await flag.click();
+  await expect(flag).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await order.selectOption("flag");
+  await expect(page.locator(".fx-row")).toHaveCount(1);
+  await page.locator(".fx-row").click();
+  await page.getByRole("button", { name: "Keep original for this edit" }).click();
+  const history = page.locator(".version-history");
+  await expect(page.locator(".ws-play")).toBeVisible({ timeout: 120_000 });
+  await expect(history).toBeVisible({ timeout: 120_000 });
+  await order.selectOption("kept");
+  await expect(page.locator(".fx-row")).toHaveCount(1);
+  await history.locator(":scope > summary").click();
+  const old = history.locator("audio");
+  await old.evaluate((el: HTMLAudioElement) => el.play());
+  await expect.poll(() => old.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0.1);
+  await page.locator(".ws-play").click();
+  await expect.poll(() => old.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
+  await history.getByRole("button", { name: "Restore" }).click();
+  await expect(order).toHaveValue("time");
+  await order.selectOption("kept");
+  await expect(page.locator(".fx-row")).toHaveCount(0);
+  await order.selectOption("flag");
+  await expect(page.locator(".fx-row")).toHaveCount(1);
 });

@@ -3,7 +3,7 @@ import type { FixRow } from "../../api";
 import { fmtTime } from "../../format";
 import { useT } from "../../i18n";
 import { isWholeFile } from "../../timelineMath";
-import { filterFixes, fixKinds, ROW_H, VIRTUAL_THRESHOLD, visibleRange } from "./fixListMath";
+import { filterFixes, fixKinds, reviewRows, type ReviewOrder, ROW_H, VIRTUAL_THRESHOLD, visibleRange } from "./fixListMath";
 
 const DEFAULT_VIEWPORT = 640;
 
@@ -13,7 +13,10 @@ export function spanText(seconds: number): string {
 }
 
 /** The right-hand fix list: kind chips, one button per fix, virtual window above VIRTUAL_THRESHOLD rows. */
-export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameSegment }: {
+export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameSegment, order = "time", onOrder, review }: {
+  order?: ReviewOrder;
+  onOrder?: (value: ReviewOrder) => void;
+  review?: JSX.Element | null;
   onFilter?: (kind: string) => void;
   sameSegment?: (row: FixRow) => boolean;
   fixes: FixRow[];
@@ -27,7 +30,7 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
   const setKind = (value: string) => { selectKind(value); onFilter?.(value); };
   const kinds = useMemo(() => fixKinds(fixes), [fixes]);
   const active = kind === "all" || kinds.includes(kind) ? kind : "all";
-  const filtered = useMemo(() => filterFixes(fixes, active), [fixes, active]);
+  const filtered = useMemo(() => reviewRows(filterFixes(fixes, active), order), [fixes, active, order]);
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     for (const f of fixes) m.set(f.module, (m.get(f.module) ?? 0) + 1);
@@ -86,7 +89,7 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
     setScroll(0);
-  }, [active]);
+  }, [active, order]);
 
   useEffect(reveal, [selIdx, virtual, reveal]);
 
@@ -94,7 +97,7 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
   const rows: JSX.Element[] = [];
   for (let i = first; i < last; i++) {
     const f = filtered[i];
-    const whole = isWholeFile(f, sr, duration);
+    const whole = !f.editable && isWholeFile(f, sr, duration);
     rows.push(
       <button
         type="button"
@@ -109,7 +112,11 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
         <span className="fx-m">
           {t(`module.${f.module}`)}{whole ? "" : ` · ${spanText((f.end - f.start) / sr)}`}
         </span>
-        <span className="fx-play" aria-hidden="true">▶</span>
+        <span className="fx-play">
+          {f.kept && <span aria-label={t("review.kept")} title={t("review.kept")}>↶ </span>}
+          {f.mark && <span aria-label={t("review." + f.mark)} title={t("review." + f.mark)}>{f.mark === "flag" ? "⚑ " : "✓ "}</span>}
+          <span aria-hidden="true">▶</span>
+        </span>
       </button>,
     );
   }
@@ -129,7 +136,15 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
             </button>
           ))}
         </div>
+        {onOrder && <>
+          <select className="ws-select fx-order" value={order} aria-label={t("review.order")}
+                  onChange={(e) => onOrder(e.target.value as ReviewOrder)}>
+            {["time", "priority", "flag", "listened", "kept"].map((k) => <option key={k} value={k}>{t("review." + k)}</option>)}
+          </select>
+          {order === "priority" && <p className="muted fx-explain">{t("review.why")}</p>}
+        </>}
       </div>
+      {review}
       <div ref={body} className="fx-body" onScroll={virtual ? (e) => setScroll(e.currentTarget.scrollTop) : undefined}>
         {virtual ? <div className="fx-spacer" style={{ height: `${filtered.length * ROW_H}px` }}>{rows}</div> : rows}
       </div>

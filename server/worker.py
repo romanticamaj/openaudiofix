@@ -287,17 +287,20 @@ class Worker:
     def _repair(self, job):
         pid, seq, mid = job["project_id"], int(job["seq"]), job["module"]
         p = db.get_project(self.conn, pid)
+        st = self.st.for_project(p)
         mods = p["modules"]
         m = _module(mid)
         prog = self._progress(job["id"])
         prog(pct=0.0, message="start")
-        inp = self.st.load(self.st.source_path(pid) if seq == 0 else self.st.stage_path(pid, seq - 1, mods[seq - 1]))
+        inp = st.load(st.source_path(pid) if seq == 0 else st.stage_path(pid, seq - 1, mods[seq - 1]))
         inp = np.array(inp)
-        src = np.array(self.st.load(self.st.source_path(pid))) if m.uses_source and seq else inp
+        src = np.array(st.load(st.source_path(pid))) if m.uses_source and seq else inp
         res = run_repair(m, inp, p["sr"], (p.get("params") or {}).get(m.id, {}), prog, src)
         check_output(inp, res.audio)
+        from .review import review_stage
+        review_stage(st, p, seq, m, inp, res)
         prog(pct=100.0, message="save")
-        self.st.save_stage(pid, seq, mid, res.audio, res.fixes, res.notes)
+        st.save_stage(pid, seq, mid, res.audio, res.fixes, res.notes)
 
         def after():
             if seq + 1 < len(mods):
@@ -307,21 +310,22 @@ class Worker:
                 db.enqueue(self.conn, pid, "finalize", "cpu", None, len(mods))
         return {"fixes": len(res.fixes)}, after
 
-    def _write_view(self, pid, sid, get, n, sr, ch, gain):
+    def _write_view(self, st, pid, sid, get, n, sr, ch, gain):
         """One listenable/viewable source or diff: WebM preview plus overview peaks, both at `gain`."""
-        previews.encode_preview(get, n, sr, ch, self.st.preview_path(pid, sid), gain=gain)
+        previews.encode_preview(get, n, sr, ch, st.preview_path(pid, sid), gain=gain)
         peaks = visual.peaks_minmax(get, 0, n, PEAK_BUCKETS, gain)
-        write_text_atomic(self.st.peaks_path(pid, sid), json.dumps(peaks))
+        write_text_atomic(st.peaks_path(pid, sid), json.dumps(peaks))
 
     def _finalize(self, job):
         pid = job["project_id"]
         p = db.get_project(self.conn, pid)
+        st = self.st.for_project(p)
         mods, sr, ch = p["modules"], p["sr"], p["channels"]
         prog = self._progress(job["id"])
         prog(pct=0.0, message="start")
-        src = self.st.load(self.st.source_path(pid))
-        stages = [self.st.load(self.st.stage_path(pid, k, m)) for k, m in enumerate(mods)]
-        fx = [self.st.load_fixes(pid, k, m) for k, m in enumerate(mods)]
+        src = st.load(st.source_path(pid))
+        stages = [st.load(st.stage_path(pid, k, m)) for k, m in enumerate(mods)]
+        fx = [st.load_fixes(pid, k, m) for k, m in enumerate(mods)]
         if not any(_module(m).whole_file for m in mods):
             prog(pct=1.0, message="verify")
             chain.verify_unchanged(np.asarray(src), np.asarray(stages[-1]), [f for fixes, _ in fx for f in fixes])
@@ -340,7 +344,7 @@ class Worker:
         done = 0
         for sid, get in sources:
             prog(pct=round(done / total * 100, 1), message=f"preview {sid}")
-            self._write_view(pid, sid, get, n, sr, ch, g)
+            self._write_view(st, pid, sid, get, n, sr, ch, g)
             done += 1
         diff_meta = []
         for sid, m, get in diffs:
@@ -348,11 +352,11 @@ class Worker:
             pk = _peak_of(get, n)
             gain_db = round(float(20 * np.log10(0.89 / pk)), 2) if pk > 0 else None
             if gain_db is not None:
-                self._write_view(pid, sid, get, n, sr, ch, 10 ** (gain_db / 20))
+                self._write_view(st, pid, sid, get, n, sr, ch, 10 ** (gain_db / 20))
             diff_meta.append({"id": sid, "module": m, "gain_db": gain_db})
             done += 1
         outs = [chain.StageOutput(m, None, fixes, notes) for m, (fixes, notes) in zip(mods, fx)]
-        csv_path = self.st.pdir(pid) / "fixes.csv"
+        csv_path = st.out_dir(pid) / "fixes.csv"
         tmp = aio.tmp_path_for(csv_path)
         try:
             report.write_fixes_csv(tmp, outs, sr)
@@ -365,14 +369,23 @@ class Worker:
         timings = {j["module"]: round(j["finished"] - j["started"], 2) for j in db.jobs_for(self.conn, pid)
                    if j["kind"] == "repair" and j["state"] == "done" and j["started"] and j["finished"]}
         # Keep the raw peak for overload warnings, including cases where gain rounds to zero.
-        result = dict(rev=round(time.time(), 3), preview_gain_db=preview_gain_db, export_gain_db=export_gain_db,
+        from openaudiofix import __version__
+        from openaudiofix.modules.denoise import MODEL
+        from openaudiofix.speech import MODEL_SHA256
+        settings = {mid: {**{k: v["default"] for k, v in _module(mid).params.get("properties", {}).items()
+                              if "default" in v}, **(p.get("params") or {}).get(mid, {})} for mid in mods}
+        used_models = {m: name for m, name in (("speech", MODEL_SHA256), ("denoise", MODEL)) if m in mods}
+        completed = time.time()
+        result = dict(rev=completed, completed=completed, engine=__version__, settings=settings, models=used_models,
+                      kept=[k for k, item in (p.get("review") or {}).items() if item.get("kept")],
+                      preview_gain_db=preview_gain_db, export_gain_db=export_gain_db,
                       final_peak=float(peaks[-1]),
                       sources=[{"id": "original"}] + [{"id": f"s{k}", "module": m} for k, m in enumerate(mods)],
                       diffs=diff_meta, counts={m: len(f) for m, (f, _) in zip(mods, fx)},
                       notes={m: notes for m, (_, notes) in zip(mods, fx)}, timings=timings,
                       byte_exact_possible=bool(p.get("wav_original")) and p.get("subtype") in aio.PATCHABLE_SUBTYPES
                       and export_gain_db == 0.0)
-        write_text_atomic(self.st.pdir(pid) / "report.json",
+        write_text_atomic(st.out_dir(pid) / "report.json",
                           json.dumps(dict(result, project=pid, modules=mods, params=p.get("params") or {}),
                                      ensure_ascii=False, indent=1))
         prog(pct=100.0, message="done")
