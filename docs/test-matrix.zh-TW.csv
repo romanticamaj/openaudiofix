@@ -1,0 +1,769 @@
+﻿測試層,功能區,測試來源,案例名稱,v0.2.1,v0.3.0,v0.4.0,v0.5.0
+Python,舊版參考音檔,tests/regression/test_public_parity.py,test_public_case_matches_v5[declip],涵蓋,涵蓋,涵蓋,涵蓋
+Python,舊版參考音檔,tests/regression/test_public_parity.py,test_public_case_matches_v5[glitch],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_a_busy_project_carries_step_speeds_so_the_time_left_shows_from_the_start,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_busy_projects_carry_their_jobs_and_finished_ones_their_timings,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_cancel_leaves_a_finished_project_alone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_clean_and_delete,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_content_length_is_checked_before_the_body_is_read,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_cross_origin_state_changes_are_refused[http://127.0.0.1:9999],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_cross_origin_state_changes_are_refused[http://localhost:8765],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_cross_origin_state_changes_are_refused[https://evil.example],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_cross_origin_state_changes_are_refused[null],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_denoise_chain_export_reduces_gain_instead_of_clipping,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_denoise_run_and_retry_refuse_without_a_live_gpu_worker,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_disk_estimate_after_probe_deletes_the_upload,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_disk_full_is_refused,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_duplicate_spectrogram_requests_survive_a_locked_cache_file,,,,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_path_traversal_reaches_the_guard[%2e%2e%2f%2e%2e%2fafix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_path_traversal_reaches_the_guard[%2e%2e/%2e%2e/afix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_path_traversal_reaches_the_guard[%2fetc%2fpasswd],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_path_traversal_reaches_the_guard[..%2f..%2fafix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_path_traversal_reaches_the_guard[C:%5cWindows%5cwin.ini],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_path_traversal_reaches_the_guard[preview%2f..%2f..%2f..%2fafix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_encoded_project_id_traversal_is_not_found,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_every_run_has_a_new_rev_so_no_cache_can_serve_the_old_result,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_export_name_keeps_dots_after_rename,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_export_names_follow_rename,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_export_stem_is_a_safe_reachable_filename,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_export_stem_strips_only_known_media_extensions,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_export_zip_holds_the_exported_files_and_open_folder_is_local_only,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_extra_hosts_come_from_afix_allowed_hosts,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_failed_project_insert_removes_the_project_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_framework_errors_keep_the_error_shape,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_full_flow_with_unicode_filename,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_glitch_only_export_does_not_reduce_gain,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_health_reports_checks,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_local_hosts_are_allowed[127.0.0.1:8765],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_local_hosts_are_allowed[127.0.0.1],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_local_hosts_are_allowed[LOCALHOST],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_local_hosts_are_allowed[[::1]:8765],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_local_hosts_are_allowed[localhost:8765],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_malformed_project_ids_are_404_everywhere[..],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_malformed_project_ids_are_404_everywhere[0123456789abc],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_malformed_project_ids_are_404_everywhere[ABCDEF012345],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_malformed_project_ids_are_404_everywhere[zzz],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_multiple_audio_tracks_ask_for_a_stream,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_normalize_range,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_peak_span_is_checked_first,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_peaks_window_is_clamped_and_sources_checked,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_range_edge_cases,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_range_requests_on_previews,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_rejections_carry_codes,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_rename_project,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_rename_rejects_bad_names[   ],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_rename_rejects_bad_names[],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_rename_rejects_bad_names[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_rename_unknown_project_is_404,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_retry_requeues_the_failed_step_and_sets_processing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_run_validates_module_settings_and_passes_them_to_the_module,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_same_origin_and_origin_less_requests_work,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_shutdown_releases_sqlite_handles_before_gc_and_allows_restart,,,,涵蓋
+Python,專案 API,tests/server/test_api.py,test_spectrogram_can_display_even_when_cache_is_full,,,,涵蓋
+Python,專案 API,tests/server/test_api.py,test_spectrogram_evicted_during_read_is_regenerated,,,,涵蓋
+Python,專案 API,tests/server/test_api.py,test_startup_error_releases_the_store,,,,涵蓋
+Python,專案 API,tests/server/test_api.py,test_too_long_is_rejected_at_probe_and_nothing_is_written,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_unexpected_errors_are_internal_error,涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_unknown_host_is_refused[127.0.0.1.evil.example:8765],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_unknown_host_is_refused[[::2]:8765],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_unknown_host_is_refused[evil.example],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_unknown_host_is_refused[testserver],涵蓋,涵蓋,涵蓋,涵蓋
+Python,專案 API,tests/server/test_api.py,test_upload_with_unknown_stream_is_refused,涵蓋,涵蓋,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_batch_pending_only_ignores_previous_results,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_batch_runs_independently_partial_zip_retry_only_failed_and_report,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_invalid_or_busy_trial_releases_parent_before_windows_delete,,,,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_named_preset_restart_json_cli_and_validation,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_project_list_accounts_for_trial_storage_once,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_trial_cancel_and_boundary_do_not_change_completed_run,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_trial_cannot_queue_a_missing_gpu,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_trial_preserves_source_noise_floor_and_actual_dropout_positions,,,涵蓋,涵蓋
+Python,批次與試修,tests/server/test_creator.py,test_trial_uses_full_source_decisions_context_and_isolated_playback,,,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_a_message_without_a_percentage_keeps_the_percentage,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_a_store_from_before_module_settings_gains_the_params_column,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_api_error_body_and_core_error_mapping,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_cancel_marks_queued_jobs_cancelled_immediately,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_claim_is_fifo_per_device_and_exclusive,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_concurrent_claims_never_return_the_same_job,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_finish_cannot_overwrite_cancelled_or_queued,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_fresh_heartbeat_is_not_requeued,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_last_activity_moves_with_work_not_with_the_heartbeat,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_old_stores_get_the_job_activity_columns,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_progress_reports_cancel_request,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_project_roundtrip_with_json_fields,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_requeue_does_not_resurrect_a_job_finished_after_going_stale,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_requeue_stale_retries_once_then_fails,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_retry_failed_resets_the_failed_job,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_run_seconds_adds_up_a_projects_finished_steps_but_not_the_scan,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_simultaneous_first_wal_setup_retries_only_a_transient_lock,,,,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_simultaneous_startup_migrates_a_legacy_database_once,,,,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_stale_job_with_cancel_requested_becomes_cancelled,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_step_rates_are_the_median_seconds_per_audio_second_of_finished_runs,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_unknown_project_column_is_rejected,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_worker_heartbeat_and_module_state,涵蓋,涵蓋,涵蓋,涵蓋
+Python,資料庫與佇列,tests/server/test_db.py,test_zombie_worker_cannot_touch_a_reclaimed_job,涵蓋,涵蓋,涵蓋,涵蓋
+Python,響度與影片,tests/server/test_delivery.py,test_loudness_reference_and_levelled_copy_do_not_modify_the_master[44100],,,涵蓋,涵蓋
+Python,響度與影片,tests/server/test_delivery.py,test_loudness_reference_and_levelled_copy_do_not_modify_the_master[48000],,,涵蓋,涵蓋
+Python,響度與影片,tests/server/test_delivery.py,test_loudness_reference_and_levelled_copy_do_not_modify_the_master[96000],,,涵蓋,涵蓋
+Python,響度與影片,tests/server/test_delivery.py,test_replace_selected_audio_preserves_packets_timestamps_languages_and_rotation[mov],,,涵蓋,涵蓋
+Python,響度與影片,tests/server/test_delivery.py,test_replace_selected_audio_preserves_packets_timestamps_languages_and_rotation[mp4],,,涵蓋,涵蓋
+Python,響度與影片,tests/server/test_delivery.py,test_silence_short_clip_true_peak_and_limiting,,,涵蓋,涵蓋
+Python,內建範例,tests/server/test_example.py,test_example_contains_known_positions_uses_a_real_repair_and_can_be_removed,,,,涵蓋
+Python,內建範例,tests/server/test_example.py,test_sample_disk_preflight_and_cancellation,,,,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_actions_run_one_at_a_time_and_download_needs_the_confirm_state,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_download_progress_is_recorded,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_every_recorded_code_is_known,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_every_recorded_step_is_listed_in_steps,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_failed_selftest_stops_the_worker,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_inside_a_docker_image_nothing_is_installed_or_removed,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_install_flow_installs_tests_and_starts_the_worker,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_no_nvidia_gpu_blocks,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_packages_already_there_skip_the_download,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_pip_failure_is_reported_at_download,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_precheck_reports_gpu_size_and_space,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_quick_recheck_fails_when_the_packages_are_gone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_remove_stops_the_worker_and_uninstalls,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_selftest_outcome_maps_results,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_shutdown_stops_the_worker,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_shutdown_while_selftest_runs_does_not_leave_a_new_worker,,,,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_enables_packages_that_are_already_installed,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_marks_an_interrupted_step_failed,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_restarts_the_worker_of_an_installed_module,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_retests_installed_packages_whatever_was_left_behind[left0],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_retests_installed_packages_whatever_was_left_behind[left1],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_retests_installed_packages_whatever_was_left_behind[left2],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_startup_without_a_gpu_leaves_the_module_alone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_tick_leaves_a_live_worker_alone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_tick_restarts_a_dead_worker_then_gives_up,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_too_little_space_is_shown_and_rechecked_before_download,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_unexpected_error_becomes_failed_at_its_step,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 工作管理,tests/server/test_gpu_manager.py,test_verify_without_packages_says_so,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_a_track_over_full_scale_is_lowered_alone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_deleting,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_export_gives_each_track_its_own_level_and_keeps_lengths,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_export_waits_for_every_track,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_group_cancel_and_retry,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_group_deleted_during_upload_is_checked_in_the_write_transaction,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_group_export_of_10_and_12_second_mics_preserves_each_sample_clock,,,,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_group_run_checks_the_disk_for_all_tracks_together,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_group_run_is_all_or_nothing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_length_spread_uses_decoded_samples,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_new_uploads_are_put_together_in_the_order_given,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_old_stores_get_the_new_columns,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_putting_together_refuses_bad_input_and_changes_nothing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_same_names_get_track_numbers_and_files_go_to_a_group_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_upload_into_a_missing_group_keeps_nothing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,多軌群組,tests/server/test_groups.py,test_uploads_build_a_group_in_track_order,涵蓋,涵蓋,涵蓋,涵蓋
+Python,伺服器啟停,tests/server/test_launcher.py,test_launcher_serves_health_and_frees_port,涵蓋,涵蓋,涵蓋,涵蓋
+Python,伺服器啟停,tests/server/test_launcher.py,test_launcher_stops_its_children_on_graceful_signal,涵蓋,涵蓋,涵蓋,涵蓋
+Python,伺服器啟停,tests/server/test_launcher.py,test_restart_from_settings_comes_back_on_the_folder_saved_for_the_next_start,涵蓋,涵蓋,涵蓋,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_mix_cancel_after_last_progress_does_not_leave_hidden_exports,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_mix_rejects_batches_invalid_controls_disk_and_cross_group_requests,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_mixer_cancel_during_render_preserves_success_and_does_not_publish_partial_audio,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_processed_mix_overload_and_stale_version_guard,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_queued_processed_mix_rejects_swapped_input_and_new_member_resets_analyses,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_rejected_mix_requests_do_not_lock_sources_on_windows,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_sync_mix_preview_and_mixdown_restart_roundtrip,,,,涵蓋
+Python,同步與混音 API,tests/server/test_mixing.py,test_waveforms_show_true_input_peaks_even_with_opposite_stereo_phase,,,,涵蓋
+Python,模組管理 API,tests/server/test_modules_api.py,test_bad_body_is_bad_request,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組管理 API,tests/server/test_modules_api.py,test_busy_is_distinguished_from_wrong_state,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組管理 API,tests/server/test_modules_api.py,test_confirm_without_precheck_is_invalid,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組管理 API,tests/server/test_modules_api.py,test_install_flow_over_api_and_sse,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組管理 API,tests/server/test_modules_api.py,test_modules_listing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_apply_location_prefers_the_environment_then_the_saved_choice,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_choosing_folders_is_refused_from_another_computer,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_concurrent_exports_do_not_replace_other_files_or_an_existing_part,,,,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_default_folders_on_each_system,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_export_saves_into_the_project_folder_else_the_default_without_overwriting,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_folder_browser_lists_folders_only_and_creates_folders,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_in_a_container_the_browser_stays_inside_the_allowed_roots,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_in_a_container_there_is_no_default_export_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_models_page_lists_the_models_and_manages_the_speech_model,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_moving_the_work_data_copies_it_and_saves_the_choice_for_the_next_start,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_restart_needs_the_launcher,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_save_error_reports_already_saved_files_and_keeps_downloads[multitrack],,,,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_save_error_reports_already_saved_files_and_keeps_downloads[single],,,,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_settings_report_folders_and_keep_a_default_export_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_settings_warn_about_folders_inside_the_system_temp_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_the_browser_falls_back_to_the_nearest_folder_and_lists_common_places,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_the_export_folder_has_a_default_and_null_means_download_only,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_the_test_suite_itself_never_saves_exports_into_the_real_documents_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,設定與匯出,tests/server/test_settings_api.py,test_windows_keeps_models_already_in_the_old_cache_folder,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[../x],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[..],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[.],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[0123456789a],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[0123456789abc],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[ABCDEF012345],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_bad_project_ids_are_refused[a/b],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_clean_intermediates_keeps_original_final_and_chain_diff,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_estimate_bytes_counts_float64_stages,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_layout_stage_roundtrip_and_safe_paths,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_original_path_extension_is_sanitized,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_project_usage_only_visits_each_directory_once,,,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_sibling_project_and_symlink_escape,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[%2e%2e%2fafix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[%2e%2e/afix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[../../afix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[../x],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[..\\..\\afix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[./stages/0_glitch.npy],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[//host/share/x],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[/etc/passwd],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[C:/x],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[C:\\x],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[C:x],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[\\stages\\0_glitch.npy],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[c:\\windows\\win.ini],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages%2f0_glitch.npy],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages/../../afix.db],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages/../stages/0_glitch.npy],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages//0_glitch.npy],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages/0_glitch.npy%00],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages/0_glitch.npy\x00],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages/],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_safe_file_rejects_unsafe_paths[stages\\0_glitch.npy],涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_size_during_output_reset,涵蓋,涵蓋,涵蓋,涵蓋
+Python,檔案清理與空間,tests/server/test_storage.py,test_upload_tmp_path_is_unique_and_under_data_tmp,涵蓋,涵蓋,涵蓋,涵蓋
+Python,審聽與歷史版本,tests/server/test_versions.py,test_archives_survive_disk_rejection_cancellation_failure_restart_and_restore,,涵蓋,涵蓋,涵蓋
+Python,審聽與歷史版本,tests/server/test_versions.py,test_group_keeps_old_audio_on_each_member_after_one_fails,,涵蓋,涵蓋,涵蓋
+Python,審聽與歷史版本,tests/server/test_versions.py,test_open_existing_database_preserves_rows,,涵蓋,涵蓋,涵蓋
+Python,審聽與歷史版本,tests/server/test_versions.py,test_review_preserves_exact_channel_rebuilds_later_steps_and_matches_deliverables,,涵蓋,涵蓋,涵蓋
+Python,波形與頻譜,tests/server/test_visual.py,test_peaks_minmax_caps_buckets_to_samples,涵蓋,涵蓋,涵蓋,涵蓋
+Python,波形與頻譜,tests/server/test_visual.py,test_peaks_minmax_clamps_negative_start,涵蓋,涵蓋,涵蓋,涵蓋
+Python,波形與頻譜,tests/server/test_visual.py,test_peaks_minmax_matches_bruteforce,涵蓋,涵蓋,涵蓋,涵蓋
+Python,波形與頻譜,tests/server/test_visual.py,test_resolve_builds_diff_getters,涵蓋,涵蓋,涵蓋,涵蓋
+Python,波形與頻譜,tests/server/test_visual.py,test_resolve_rejects_noncanonical_ids,涵蓋,涵蓋,涵蓋,涵蓋
+Python,波形與頻譜,tests/server/test_visual.py,test_spectrogram_png_is_valid_and_sine_lands_in_one_band,涵蓋,涵蓋,涵蓋,涵蓋
+Python,人聲修復全流程,tests/server/test_voice_workflow.py,test_voice_presets_match_cli_and_per_channel_review_survives_cleanup,,,,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_44k1_input_previews_and_lengths,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_51_downmix_follows_itu_layout,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_bad_upload_fails_scan_with_code,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_cancel_after_last_progress_check_still_cancels,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_cancel_is_not_lost_when_a_step_finishes_mid_cancel,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_cancel_stops_running_step,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_cpu_sampler_counts_children_and_never_goes_down,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_delete_project_is_one_transaction,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_glitch_only_chain_keeps_export_gain_at_zero,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_gpu_self_test_crash_is_recorded_not_raised,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_gpu_worker_main_runs_the_self_test_once_at_startup,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_keepalive_marks_activity_only_when_cpu_was_used,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_killed_worker_job_is_requeued_and_finished_by_another,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_lost_job_does_not_write_project_state,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_preview_downmixes_more_than_two_channels,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_retry_resumes_from_the_failed_step,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_scan_then_full_chain_produces_previews_and_result,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_stale_cancelled_and_failed_jobs_update_the_project,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景工作與復原,tests/server/test_worker.py,test_stale_job_of_dead_worker_is_requeued_and_finished,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_chain_declips_every_plateau_even_when_glitch_overshoots,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_chain_glitch_detects_seams_on_the_source,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_chain_handles_44k1_and_six_channels[44100-2],涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_chain_handles_44k1_and_six_channels[48000-6],涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_chain_runs_in_default_order_and_feeds_each_stage,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_chain_without_clipping_matches_glitch_alone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_fixes_rows_and_timecode,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_reduce_gain_for,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_timecode_floors_to_millisecond,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_verify_unchanged_catches_stray_edits,涵蓋,涵蓋,涵蓋,涵蓋
+Python,處理順序與樣本保護,tests/test_chain.py,test_write_fixes_csv,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_cli_refuses_an_output_hard_linked_to_the_input,,,,涵蓋
+Python,命令列,tests/test_cli.py,test_denoise_chain_with_overshoot_reduces_gain_instead_of_clipping,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_errors_map_to_exit_codes,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_float_export_and_refuses_to_overwrite_input,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_glitch_only_repair_exports_at_zero_db,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_hum_has_one_diff_gain_sign_and_no_promise_outside_whole_track,,,,涵蓋
+Python,命令列,tests/test_cli.py,test_preset_is_also_protected_from_output_aliases,,,,涵蓋
+Python,命令列,tests/test_cli.py,test_refuses_when_any_output_is_the_input,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_repair_writes_three_outputs_next_to_input,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_scan_json,涵蓋,涵蓋,涵蓋,涵蓋
+Python,命令列,tests/test_cli.py,test_scan_reports_unavailable_checks_and_noise_floor_without_calling_them_clean,,,,涵蓋
+Python,命令列,tests/test_cli.py,test_usage_errors_exit_2,涵蓋,涵蓋,涵蓋,涵蓋
+Python,削波修復,tests/test_declip_module.py,test_declip_changes_only_clipped_samples_and_lists_every_run,涵蓋,涵蓋,涵蓋,涵蓋
+Python,削波修復,tests/test_declip_module.py,test_declip_progress_reaches_100_over_channels,涵蓋,涵蓋,涵蓋,涵蓋
+Python,削波修復,tests/test_declip_module.py,test_declip_scan_counts_runs_and_reports_clean_input,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_chain_glitch_declip_denoise_skips_verify_unchanged,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_denoise_gives_up_only_when_even_short_parts_run_out,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_denoise_halves_window_on_oom_then_succeeds,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_denoise_keeps_shape_and_compensates_latency,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_denoise_scan_reports_noise_floor_on_cpu,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_model_input_is_read_without_ffmpeg_and_keeps_its_level,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_near_silent_parts_skip_the_model,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_part_size_follows_free_memory,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_parts_give_the_same_result_as_one_pass_for_a_linear_model,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_parts_of_a_nonlinear_model_join_without_seams,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_real_backend_unavailable_without_clearvoice,涵蓋,涵蓋,涵蓋,涵蓋
+Python,背景降噪,tests/test_denoise_module.py,test_running_out_of_ram_halves_the_part_and_carries_on,涵蓋,涵蓋,涵蓋,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_clean_input_is_untouched,涵蓋,涵蓋,涵蓋,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_low_sample_rate_click_has_finite_output_and_keeps_surroundings[11025],,,,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_low_sample_rate_click_has_finite_output_and_keeps_surroundings[12000],,,,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_low_sample_rate_click_has_finite_output_and_keeps_surroundings[16000],,,,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_low_sample_rate_click_has_finite_output_and_keeps_surroundings[8000],,,,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_repair_equals_algorithm_and_only_touches_fix_regions,涵蓋,涵蓋,涵蓋,涵蓋
+Python,掉樣本修復,tests/test_glitch_module.py,test_glitch_scan_finds_injected_seams,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_docker_targets_install_the_same_way,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_install_can_be_disabled,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_install_reports_pip_failure,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_install_runs_both_steps_and_reports,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_lock_adds_to_the_core_and_never_repins_it,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_no_nvidia_smi_is_reported,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_packages_present_needs_the_pinned_versions,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_commands_ask_for_raw_progress_only_where_pip_has_it[None-False],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_commands_ask_for_raw_progress_only_where_pip_has_it[version0-False],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_commands_ask_for_raw_progress_only_where_pip_has_it[version1-False],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_commands_ask_for_raw_progress_only_where_pip_has_it[version2-True],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_commands_ask_for_raw_progress_only_where_pip_has_it[version3-True],涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_commands_constrain_to_the_core_pins_and_install_clearvoice_alone,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_progress_follows_downloads,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_pip_version_reads_the_target_interpreter,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 安裝,tests/test_gpu_install.py,test_worker_exits_when_its_parent_closes_the_pipe,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 自測,tests/test_gpu_selftest.py,test_evaluate_output_accepts_good_and_names_each_failure,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 自測,tests/test_gpu_selftest.py,test_evaluate_output_zero_rms_input_does_not_divide_by_zero,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 自測,tests/test_gpu_selftest.py,test_main_reports_cuda_step_when_torch_missing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 自測,tests/test_gpu_selftest.py,test_main_success_path_warms_up_before_timing,涵蓋,涵蓋,涵蓋,涵蓋
+Python,GPU 自測,tests/test_gpu_selftest.py,test_run_returns_the_result_in_process,涵蓋,涵蓋,涵蓋,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_reduces_stable_harmonics_only_on_affected_channel[16000-50],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_reduces_stable_harmonics_only_on_affected_channel[44100-60],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_reduces_stable_harmonics_only_on_affected_channel[48000-49.85],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_reduces_stable_harmonics_only_on_affected_channel[96000-60.08],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_under_real_speech_finds_a_masked_harmonic_without_treating_speech[50-0.013],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_under_real_speech_finds_a_masked_harmonic_without_treating_speech[50.11-0.013],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_under_real_speech_finds_a_masked_harmonic_without_treating_speech[60-0.013],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_hum_under_real_speech_finds_a_masked_harmonic_without_treating_speech[60-0.026],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_single_bass_low_voice_and_vibrato_are_not_automatic_hum,,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_two_independent_sustained_notes_near_a_mains_pair_do_not_phase_lock[50],,,,涵蓋
+Python,電流嗡聲,tests/test_hum_module.py,test_two_independent_sustained_notes_near_a_mains_pair_do_not_phase_lock[60],,,,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_decode_compressed_formats[flac-False],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_decode_compressed_formats[m4a-True],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_decode_compressed_formats[mp3-True],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_decode_video_takes_audio_track,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_byte_patches_integer_wav_when_no_gain,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_float_keeps_level,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_non_patchable_wav_falls_back[FLOAT],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_non_patchable_wav_falls_back[PCM_U8],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_non_patchable_wav_over_full_scale_does_not_crash[FLOAT],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_non_patchable_wav_over_full_scale_does_not_crash[PCM_U8],涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_reduce_gain_false_fallback_clips,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_reduce_gain_false_patches_and_clips_overshoot,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_reduce_gain_true_lowers_gain_on_overshoot,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_export_reduces_gain_when_over_full_scale,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_float_keeps_overload_but_may_round_untouched_pcm32,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_null_test_against_the_original_float_cancels_and_same_depth_does_not,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_probe_and_decode_wav_keeps_samples_and_subtype,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_probe_falls_back_to_stream_duration,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_probe_lists_multiple_audio_tracks,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_probe_rejects_garbage_and_video_without_audio,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_probe_rejects_longer_than_four_hours,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_save_npy_removes_tmp_on_failure,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_save_npy_round_trip_leaves_no_tmp,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_too_long_is_rejected_at_probe_without_writing_files,涵蓋,涵蓋,涵蓋,涵蓋
+Python,音訊讀寫與精度,tests/test_io.py,test_write_diff_matches_v5_semantics,涵蓋,涵蓋,涵蓋,涵蓋
+Python,混音與串音,tests/test_mix.py,test_48k_resampling_suppresses_ultrasonic_aliases,,,,涵蓋
+Python,混音與串音,tests/test_mix.py,test_drift_compensation_actually_aligns_both_ends_and_matches_preview[16000-0.02-0],,,,涵蓋
+Python,混音與串音,tests/test_mix.py,test_drift_compensation_actually_aligns_both_ends_and_matches_preview[44100--0.242-153],,,,涵蓋
+Python,混音與串音,tests/test_mix.py,test_drift_compensation_actually_aligns_both_ends_and_matches_preview[96000-0.05673--240],,,,涵蓋
+Python,混音與串音,tests/test_mix.py,test_negative_origin_end_padding_stereo_mono_faders_solo_mute_and_phase,,,,涵蓋
+Python,混音與串音,tests/test_mix.py,test_reducer_only_attenuates_coherent_leakage_preserves_double_talk_delay_and_laughter,,,,涵蓋
+Python,模組介面,tests/test_module_base.py,test_changed_regions_empty_when_identical,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組介面,tests/test_module_base.py,test_changed_regions_merges_close_changes_and_spans_channels,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組介面,tests/test_module_base.py,test_channels_of_returns_contiguous_copies,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組介面,tests/test_module_base.py,test_check_output_rejects_shape_change_and_nan,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組介面,tests/test_module_base.py,test_fake_modules_do_not_leak_between_tests,涵蓋,涵蓋,涵蓋,涵蓋
+Python,模組介面,tests/test_module_base.py,test_registry_orders_by_default_order,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_a_long_sound_the_vad_heard_even_once_is_not_music,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_cli_flags_set_margins_and_gate,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_cli_reports_no_speech,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_cli_splits_tracks_of_one_session_together,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_download_is_checksummed,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_half_second_margins_keep_every_pause_under_a_second,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_hum_under_the_high_pass_does_not_open_the_gate,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_hysteresis_opens_at_open_and_closes_at_close,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_keep_mask_pads_and_merges_short_pauses,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_long_unbroken_sound_the_vad_never_hears_is_music,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_model_missing_without_download,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_noise_floor_is_found_whatever_the_share_of_speech[1.0-5.0],涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_noise_floor_is_found_whatever_the_share_of_speech[2.4-3.0],涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_noise_floor_of_digital_silence,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_quiet_word_the_vad_hears_is_kept_by_lowering_the_gate,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_removed_spans_and_their_labels,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_sensitivity_presets,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_smoothing_keeps_a_short_spike_from_opening_and_a_loud_one_from_being_speech,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_speech_refuses_colliding_file_names_in_shared_destination,,,,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_speech_refuses_to_overwrite_another_input_before_processing,,,,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_split_into_speech_and_removed_that_add_up_to_the_input,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_thud_is_removed,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_union_keeps_speech_from_any_track,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_vad_runs_use_hysteresis_and_drop_short_blips,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_voiced_calls_with_pauses_are_a_voice_even_if_the_vad_never_hears_them,涵蓋,涵蓋,涵蓋,涵蓋
+Python,語音偵測與分軌,tests/test_speech.py,test_voiced_island_the_vad_misses_is_kept,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad0],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad1],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad2],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad3],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad4],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad5],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad6],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_bad_params_are_refused[bad7],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_keep_speech_gap_including_fades_preserves_other_labels_and_complement,,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_notes_and_progress,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_params_change_margins_and_are_noted,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_params_schema_is_the_contract_the_ui_draws,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_real_vad_cleanup_smoke_when_model_available,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_after_declip_removes_from_the_declipped_audio,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_cleanup_reexport_after_restart[steps0],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_cleanup_reexport_after_restart[steps1],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_cleanup_reexport_after_restart[steps2],涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_export_gives_speech_removed_and_labels,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_module_silences_only_inside_its_fixes,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_speech_runs_last_and_keeps_the_gain,涵蓋,涵蓋,涵蓋,涵蓋
+Python,保留人聲與重匯,tests/test_speech_module.py,test_web_export_labels_name_what_was_removed_like_the_command_line,涵蓋,涵蓋,涵蓋,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_align_mixed_rates_recovers_start_and_clock_slope[-0.0758-145-44100],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_align_mixed_rates_recovers_start_and_clock_slope[-0.163-0-44100],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_align_mixed_rates_recovers_start_and_clock_slope[-1.1--300-16000],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_align_mixed_rates_recovers_start_and_clock_slope[0.257-0-48000],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_align_mixed_rates_recovers_start_and_clock_slope[0.61--86-32000],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_align_mixed_rates_recovers_start_and_clock_slope[1.42-385-48000],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_anchor_outside_search_window_is_not_applied,,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_lone_sample_between_millisecond_boundaries_can_anchor_a_long_recording,,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_long_opposite_polarity_recording_with_false_anchor_and_nonmatching_closing_section,,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_one_clap_can_only_prove_an_offset,,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_unknown_never_reports_a_zero_offset_or_zero_drift[periodic],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_unknown_never_reports_a_zero_offset_or_zero_drift[short],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_unknown_never_reports_a_zero_offset_or_zero_drift[silent],,,,涵蓋
+Python,對時與漂移,tests/test_sync.py,test_unknown_never_reports_a_zero_offset_or_zero_drift[unrelated],,,,涵蓋
+Python,測試訊號,tests/test_synth.py,test_inject_clipping_creates_flat_tops_at_full_scale,涵蓋,涵蓋,涵蓋,涵蓋
+Python,測試訊號,tests/test_synth.py,test_inject_dropouts_removes_gap_samples_at_each_position,涵蓋,涵蓋,涵蓋,涵蓋
+Python,測試訊號,tests/test_synth.py,test_speech_like_is_deterministic_and_shaped,涵蓋,涵蓋,涵蓋,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_adjacent_bursts_share_fade_space_without_skipping_the_second_edit[plosive-125],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_adjacent_bursts_share_fade_space_without_skipping_the_second_edit[sibilance-115],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_block_boundary_produces_one_fix_in_the_correct_channel[16000-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_block_boundary_produces_one_fix_in_the_correct_channel[16000-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_block_boundary_produces_one_fix_in_the_correct_channel[16000-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_block_boundary_produces_one_fix_in_the_correct_channel[44100-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_block_boundary_produces_one_fix_in_the_correct_channel[44100-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_block_boundary_produces_one_fix_in_the_correct_channel[44100-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_large_integer_in_preset_is_a_validation_error,,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_planted_events_on_the_public_voice_at_default_strength[mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_planted_events_on_the_public_voice_at_default_strength[plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_planted_events_on_the_public_voice_at_default_strength[sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[kick-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[kick-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[kick-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[short_s-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[short_s-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[short_s-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[snare-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[snare-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[snare-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[tone-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[tone-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[tone-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[voice-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[voice-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_preserve_voice_drum_attacks_tones_and_short_consonants[voice-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[mouth-16000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[mouth-44100],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[mouth-48000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[mouth-96000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[plosive-16000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[plosive-44100],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[plosive-48000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[plosive-96000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[sibilance-16000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[sibilance-44100],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[sibilance-48000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_selective_attenuation_is_local_and_auditable[sibilance-96000],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[1-hum],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[1-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[1-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[1-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[12-hum],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[12-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[12-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[12-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[16000-hum],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[16000-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[16000-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[16000-sibilance],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[190-hum],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[190-mouth],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[190-plosive],,,,涵蓋
+Python,嘴音、噴麥與齒音,tests/test_voice_repairs.py,test_silent_or_tiny_multichannel_clips_are_safe[190-sibilance],,,,涵蓋
+Vitest,導覽與狀態,web/src/App.test.tsx,Escape closes the open drawer,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,資料夾選擇,web/src/components/FolderPicker.test.tsx,a pasted path is opened with Enter,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,資料夾選擇,web/src/components/FolderPicker.test.tsx,a place is named by the last part of its path; drives and / keep their whole path,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,資料夾選擇,web/src/components/FolderPicker.test.tsx,"walks into a folder, makes a new one there and picks it",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,"409 busy shows the error, keeps following, and a newer state clears the error",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,a dropped stream is reopened while the last state was not terminal,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,a failed removal offers removal again,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,after Remove the not_installed state offers a Check GPU button instead of a stuck progress message,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,download is disabled when there is not enough disk space,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,"packages_missing at verify re-runs the GPU check, not the self-test",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 介面狀態,web/src/components/GpuModulePanel.lifecycle.test.tsx,unmount closes the stream and cancels a pending reconnect,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 操作,web/src/components/GpuModulePanel.test.tsx,a stale failure replayed after Check again is ignored until a newer state arrives,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 操作,web/src/components/GpuModulePanel.test.tsx,a stale terminal state replayed after the click does not end progress updates,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 操作,web/src/components/GpuModulePanel.test.tsx,an untouched not_installed module does not start the GPU check by itself,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 操作,web/src/components/GpuModulePanel.test.tsx,"inside a Docker image there is no Remove, and the image hint is shown when it has no GPU stack",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 操作,web/src/components/GpuModulePanel.test.tsx,the download shows the package and model phases,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與錯誤,web/src/components/ProgressView.test.tsx,a step with no work for minutes says it may be stuck and offers the report; the estimate shows,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與錯誤,web/src/components/ProgressView.test.tsx,running step shows percent and no cancel button (the top bar has it),涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與錯誤,web/src/components/ProgressView.test.tsx,shows each step and the failure inline; retry lives in the top bar,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,音軌選擇,web/src/components/StreamPicker.test.tsx,Use this track hands the picked index to onChoose and makes no request itself,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,音軌選擇,web/src/components/StreamPicker.test.tsx,the button is disabled while busy,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,音軌選擇,web/src/components/StreamPicker.test.tsx,two pickers on one page (a multitrack group) keep their own choice,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形操作,web/src/components/Timeline.test.tsx,"a click seeks to exactly the clicked time, inside a fix box or not, at any zoom",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形操作,web/src/components/Timeline.test.tsx,a new result gets its own overview: re-processing never shows the old waveform,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形操作,web/src/components/Timeline.test.tsx,"renders under jsdom with many fixes on one canvas, controlled by view/onView",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形操作,web/src/components/Timeline.test.tsx,two wheel steps before a re-render both count (the view ref is updated at once),涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,結果摘要,web/src/components/project/DoneSummary.test.tsx,"shows the total time, speed against real time and each step, and stays closed once closed",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,匯出視窗,web/src/components/project/ExportDialog.test.tsx,Esc in the folder picker closes the picker and leaves the export window open,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,匯出視窗,web/src/components/project/ExportDialog.test.tsx,a format summary without a redundant choice when the track fits,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,匯出視窗,web/src/components/project/ExportDialog.test.tsx,a project's own folder wins and can be reset; exporting reports where the files were saved,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,匯出視窗,web/src/components/project/ExportDialog.test.tsx,"exports separate masters, difference, reversible tracks and reports even when a folder save fails",,,,涵蓋
+Vitest,匯出視窗,web/src/components/project/ExportDialog.test.tsx,"shows the default folder from Settings, or download-only when none is set",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,"(Review Focus 4) 5,000 fixes render as a virtual window",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,a whole-file fix shows as one Whole file row and picks 0,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,"header, chips and rows; a row click picks its seconds; the selected row is marked",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,selection scrolling a selection made while the list is hidden is scrolled to when the list is shown (plain list),涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,selection scrolling a selection made while the list is hidden is scrolled to when the list is shown (virtual),涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,selection scrolling selecting a far row in virtual mode scrolls it into the window,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復清單,web/src/components/project/FixList.test.tsx,the declip chip filters to declip rows and the header counts the filtered rows,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形縮圖,web/src/components/project/Minimap.test.tsx,a click moves the playhead to the clicked time even where the window cannot centre on it,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形縮圖,web/src/components/project/Minimap.test.tsx,a click outside the window centres the view there,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形縮圖,web/src/components/project/Minimap.test.tsx,clicking or dragging the window moves the playhead,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,波形縮圖,web/src/components/project/Minimap.test.tsx,the window sits at the view; dragging it 50px of 500px pans by a tenth of the file,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,音訊格式與峰值,web/src/components/project/OutputChoice.test.tsx,a denoise pass never promises that only local regions changed,,,,涵蓋
+Vitest,音訊格式與峰值,web/src/components/project/OutputChoice.test.tsx,a hum pass never promises that only local regions changed,,,,涵蓋
+Vitest,音訊格式與峰值,web/src/components/project/OutputChoice.test.tsx,"peaks over full scale are the one real choice, described by what each keeps",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,音訊格式與峰值,web/src/components/project/OutputChoice.test.tsx,raw peaks above 1 are visible even when no global gain is applied or it rounds to zero,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,Space after clicking a fix row toggles playback,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,Space on a button outside the workspace keeps its native behaviour,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,Zoom to fit resets the view,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,"a step that removed nothing has no button; none left, no row",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,a whole-file denoise fix is not counted and shows as one row; clicking a fix jumps 1 s before,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,"after cleanup only original, final and the chain difference remain",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,arrow keys and the Previous/Next buttons step through fixes and move the selection,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,cleanup flipping the project keeps the page live: arrow keys still update the counter,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,difference captions report negative gain as attenuation and omit zero,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,keys 3 and 2 switch the playing audio element and keep the position; space toggles from workspace buttons,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,keys are ignored inside text fields and contenteditable,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,short comparisons buffer before a switch while long projects only request metadata,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,"the step row: the result after a step, or what one step removed; each button remembers its step",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,審聽工作區,web/src/components/project/Workspace.test.tsx,"three plain buttons, keys 1/2/3, a caption that says what is playing, and the level notes",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,清單篩選與排序,web/src/components/project/fixListMath.test.ts,constants,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,清單篩選與排序,web/src/components/project/fixListMath.test.ts,filterFixes keeps only the chosen module; all keeps everything,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,清單篩選與排序,web/src/components/project/fixListMath.test.ts,"fixKinds lists the modules present in the order declip, glitch, denoise",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,清單篩選與排序,web/src/components/project/fixListMath.test.ts,"review order uses measured change, longest removal and different types before more examples",,涵蓋,涵蓋,涵蓋
+Vitest,清單篩選與排序,web/src/components/project/fixListMath.test.ts,"visibleRange covers the viewport plus overscan, clamped to the list",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與預設,web/src/components/project/useModuleChoice.test.tsx,a module that is not installed never counts as chosen,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與預設,web/src/components/project/useModuleChoice.test.tsx,a skipped check gives its minimum length or sample rate instead of a clean result,,,,涵蓋
+Vitest,模組與預設,web/src/components/project/useModuleChoice.test.tsx,defaults follow a scan that finishes after the modules loaded,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與預設,web/src/components/project/useModuleChoice.test.tsx,"optional DSP never auto-enables on a detection, and enabling it respects the worker order",,,,涵蓋
+Vitest,模組與預設,web/src/components/project/useModuleChoice.test.tsx,"read-only reflects the modules actually used, and toggling does nothing",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與預設,web/src/components/project/useModuleChoice.test.tsx,"sorts declip, glitch, denoise and defaults on only for detected CPU modules",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,a failed install is an error notice that stays,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,a server restart mid-install: reconnects and reports the interruption,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,after too many failed reconnects it looks once more instead of freezing on installing,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,an action started on the Modules page is followed here once the first stream has ended,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,an install that was already done when the page opened says nothing,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,"an install watched to the end tells the person, with a link to the module, from any page",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,its own progress events do not reopen the stream (one stream for many ticks),涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,no notices on the Modules page: its panel shows the outcome,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,GPU 監控,web/src/components/shell/GpuWatcher.test.tsx,"the sidebar card shows a bar while installing: the download share, else indeterminate",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,GpuStatusCard shows not installed when undefined,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,GpuStatusCard shows ready and detail,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar a delayed poll cannot replace a completed rename with its earlier name,,,,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar a multitrack project is one recent entry (with its track count) and counts once,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,"Sidebar closes the drawer on any link click, even to the current hash",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar keeps the open project or its parent visible when five newer recordings arrive,,,,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar labels itself Main navigation,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar marks Projects current on a project route,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar refetches when projects change,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar shows 5 recent projects newest first and a count of 7,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,"Sidebar the brand shows the bar mark, not text",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Sidebar updates the GPU card from a modules-changed event without refetching,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,Topbar hamburger calls openNav; crumbs link except last,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,側欄與標題,web/src/components/shell/shell.test.tsx,"Topbar while background repair installs, the hamburger carries a dot and says why",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Badge maps processing to run tone,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu closes on Escape,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu closes on outside pointerdown,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu does not bubble clicks to the parent,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu keepOpen items call onSelect but leave the menu open,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu opens on click and shows items,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu placement flips upward near the viewport bottom,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu placement opens downward when there is room,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu positioning renders the list fixed-positioned so table wrappers cannot clip it,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Menu selecting calls onSelect once and closes,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Sparkline does not fetch when disabled,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Sparkline is flat when fetch 404s,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Sparkline is wave when peaks load,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Toast an action link goes where it says and closes the toast; the same text is not shown twice,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Toast an info toast can stay longer than the default,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Toast error persists until closed and uses the translated code,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Toast error toasts are alerts; info toasts are status,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Toast falls back to message for unknown codes and plain errors,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,介面操作,web/src/components/ui/ui.test.tsx,Toast info auto-dismisses after 5s,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,時間與單位,web/src/format.test.ts,fmtRelative,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,時間與單位,web/src/format.test.ts,formats time and bytes,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,時間與單位,web/src/format.test.ts,time rolls over at minute and hour boundaries after rounding to tenths,,,,涵蓋
+Vitest,語言與錯誤訊息,web/src/i18n/i18n.test.ts,both languages have exactly the same keys,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,語言與錯誤訊息,web/src/i18n/i18n.test.ts,every GPU module step the server records has a translation,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,語言與錯誤訊息,web/src/i18n/i18n.test.ts,every server error code has a translation,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,語言與錯誤訊息,web/src/i18n/i18n.test.ts,"first launch chooses the first supported browser language, manual choice always wins",,,,涵蓋
+Vitest,語言與錯誤訊息,web/src/i18n/i18n.test.ts,placeholders are filled and unknown keys fall back,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,圖示,web/src/icons.test.ts,every icon the page links to is shipped in public/,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,圖示,web/src/icons.test.ts,the app icon is the oaf waveform with one violet (repaired) sample; small sizes use the bar mark,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,混音控制,web/src/mixApi.test.ts,a preview submits the exact controls and exposes the metering metadata and WAV,,,,涵蓋
+Vitest,混音控制,web/src/mixApi.test.ts,"estimates reset the reference, keep manual drift for an isolated clap and ignore ambiguous mics",,,,涵蓋
+Vitest,混音控制,web/src/mixApi.test.ts,only an entirely repaired group defaults to processed sources,,,,涵蓋
+Vitest,混音控制,web/src/mixApi.test.ts,"unequal source rates use actual frame counts, cover early audio and round the end up to a mix frame",,,,涵蓋
+Vitest,多檔上傳,web/src/multiUpload.test.ts,"commonName: the shared start of the file names, without separators or extensions",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,a deleted group says so,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,a running mix can be cancelled independently and stale previous files are hidden,,,,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,a saved mix that has lost its processed input reopens with the original and all-muted controls block playback and export,,,,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,a track waiting for its audio stream is chosen inside its card,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,an ambiguous recording keeps manually set timing and cannot apply a false result,,,,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"batch findings count files with a scan, independently from event counts",,,,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,busy: Cancel all,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"done: a track with its own settings is marked, and starting again asks first",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"export all: one call for the group; files per track, each track's own level change, one zip",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,failed tracks: Retry failed tracks,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,independent batches start pending files without replacing completed versions,,,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"lengths and sample rates that differ are mentioned, calmly",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"manual offset edits retain the draft, then use the applied timing through save",,,,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"mergedProject: any track's finding counts, counts add up, the noisiest floor speaks for the set",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,one track too short for hum cannot hide a detection on another,,,,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,"ready: one choice for all tracks, on when any track found it, Start all runs the group",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,群組、批次與混音,web/src/pages/GroupPage.test.tsx,retry and partial export are both offered for a batch with one failure,,,涵蓋,涵蓋
+Vitest,模組與模型,web/src/pages/ModulesPage.test.tsx,CPU cards say Built in; the GPU card offers Check GPU,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與模型,web/src/pages/ModulesPage.test.tsx,a GPU state from the panel is broadcast to the sidebar,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與模型,web/src/pages/ModulesPage.test.tsx,"renders three module cards in declip, glitch, denoise order",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與模型,web/src/pages/ModulesPage.test.tsx,shows an inline error when the module list fails to load,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,模組與模型,web/src/pages/ModulesPage.test.tsx,"the models section lists each model; the speech model can be downloaded, GPU ones are managed by the module",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,"a failed file says why, offers Retry, and does not block the others",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,"empty: a drop zone that says several tracks are welcome, and Next is off",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,every file failed: Next stays off and more files can still be added,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,"files dropped on the Projects page are already here, once",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,multi-file import defaults to tracks and creates a batch only when chosen,,,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,"one file: Next opens that project, no multitrack project is made",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,removing an uploaded file deletes its project,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,新增專案,web/src/pages/NewProjectPage.test.tsx,"two files: each shows its own progress then Uploaded, one at a time; Next makes one multitrack project",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,(Review Focus 1) typing 1 2 into the rename field neither switches sources nor plays,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,Space on a top-bar button does not toggle playback,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,Start is disabled with nothing chosen; the lossy warning and the nothing-found note show,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"Start sends the chosen modules in the fixed order declip, glitch",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,a 404 shows not-found with a link back,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,a done project whose later load 404s shows not-found,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,a failed poll keeps the page and clears the error on the next success,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"a failed run still offers download and restore, deletion needs confirmation",,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,a processing project whose poll 404s shows not-found and stops polling,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,a suggested click trial takes context on both sides and only enables the requested module,,,,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,a track of a multitrack project: the group in the crumbs and a switcher to the other tracks,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,an action error goes to a toast,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,an export error goes to a toast,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,done: Cancel in the top bar leaves reprocess mode,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,done: Reprocess makes the toggles editable and asks before starting,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,done: three columns with the fix list; the narrow tabs switch panels,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"export window: a zip download link, and open-folder only when the server is on this computer",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"export window: opens from the top bar, float exports with float=true, shows links, syncs the Inspector, Esc closes",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,failed: Try again calls api.retry,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"failed: the progress card has no Retry of its own, only the top bar's Try again",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,filtering the fix list also limits segment navigation,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,menu Clean is disabled once the project is cleaned,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"menu Delete, clicked twice, removes the project and goes home",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,menu Rename opens the inline editor,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,needs_stream: Use this track goes through act (refresh + sidebar notice),涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,needs_stream: a choose error goes to a toast,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,not done: no fix list column and no narrow tabs,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,peak-limited delivery shows measured levels and invalid edits remove the old download,,,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,presets that require an uninstalled module never silently run a shorter chain,,,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"priority review, status filter and sample-level decision use the current version",,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"processing: only one Cancel, in the top bar",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,processing: the top-bar Cancel calls api.cancel,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"ready: detection summary, default toggles, GPU gated with an Install link, Start runs the defaults",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,rename: Esc cancels without saving,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"rename: click the name, type, Enter saves; a rejection restores the old name and toasts",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,scanning shows the scan card,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"speech settings: shown when speech is on, sent with the run, remembered, out-of-range values not sent",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,stacked processing puts status and actions ahead of the inspector,,,,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,stacked ready puts status and actions ahead of the inspector,,,,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,stacked scanning puts status and actions ahead of the inspector,,,,涵蓋
+Vitest,修復與審聽,web/src/pages/ProjectPage.test.tsx,"trial form guards invalid ranges, runs only the selected chain, invalidates on module change",,,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,Enter on a focused row navigates,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,Escape cancels the rename dialog,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,"Menu, Delete needs two clicks before api.remove",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,"Menu, Rename, Enter calls api.rename and reloads",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,a failed first load toasts once and does not show the empty state,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,a multitrack project is one row that opens its group and expands to its tracks,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,a zero-match search shows a no-match row,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,an api.rename rejection shows a toast,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,an earlier background refresh cannot put a deleted project back in the table,,,,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,an empty list shows the drop prompt,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,clicking a row navigates; opening its menu does not,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,page-wide drop a depth counter keeps the overlay up across child enter/leave,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,page-wide drop a non-file drag shows no overlay,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,page-wide drop dropping files hands them to the New project page,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,poll failures do not stack error toasts,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,stat cards show the computed numbers,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,the Failed chip shows failed and cancelled projects only,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,"the first project can be a disposable ten-second example, with an error and retry path",,,,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,the footer shows disk usage,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,"the modules a project used show as their icons with names, not plain dots",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,the name cell carries the full name as title,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,專案列表,web/src/pages/ProjectsPage.test.tsx,typing in search filters rows,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,設定與資料搬移,web/src/pages/SettingsPage.test.tsx,about shows version and licence,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,設定與資料搬移,web/src/pages/SettingsPage.test.tsx,clicking Light applies and saves the theme,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,設定與資料搬移,web/src/pages/SettingsPage.test.tsx,selecting zh-TW switches the page heading to 設定,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,設定與資料搬移,web/src/pages/SettingsPage.test.tsx,storage tab shows the folders and their sizes,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,progress counts every step the same and extrapolates the remaining time,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,progress formats durations,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,"progress has no estimate before anything ran, and while scanning shows only the scan",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,progress times a job to its finish or to now,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,"progress with earlier runs on record, knows the time left before a step reports progress",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,"step health (OAF-10): slow or stuck estimates a first background repair from the GPU self-test speed, per channel, with a margin",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,step health (OAF-10): slow or stuck slow past twice the estimate while still working; never stalled without activity data,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,進度與估時,web/src/progress.test.ts,"step health (OAF-10): slow or stuck stalled when no work was seen for 3 minutes, however fresh the heartbeat",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,搜尋與篩選,web/src/projectFilter.test.ts,busy group contains scanning and processing,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,搜尋與篩選,web/src/projectFilter.test.ts,groupCounts totals equal the list length,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,搜尋與篩選,web/src/projectFilter.test.ts,search and group combine,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,搜尋與篩選,web/src/projectFilter.test.ts,search is a case-insensitive substring on the trimmed name,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,搜尋與篩選,web/src/projectFilter.test.ts,"sorting: by processing time biggest first, unfinished last; by name A to Z; ties newest first",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,頁面導覽,web/src/router.test.ts,href builds hashes,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,頁面導覽,web/src/router.test.ts,multitrack group route,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,頁面導覽,web/src/router.test.ts,parses modules and settings routes,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,頁面導覽,web/src/router.test.ts,parses project and home routes,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,工作狀態,web/src/status.test.ts,chainKey compares modules and settings,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,工作狀態,web/src/status.test.ts,gpuSummary,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,工作狀態,web/src/status.test.ts,"groupState: what needs the person first, done only when every track is done",涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,工作狀態,web/src/status.test.ts,projectFixCount,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,工作狀態,web/src/status.test.ts,stateGroup,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,主題設定,web/src/theme.test.ts,theme preference applyTheme sets data-theme on the root element,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,主題設定,web/src/theme.test.ts,theme preference defaults to dark with empty storage,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,主題設定,web/src/theme.test.ts,theme preference does not throw when setItem throws,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,主題設定,web/src/theme.test.ts,theme preference falls back to dark on an invalid stored value,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,主題設定,web/src/theme.test.ts,theme preference falls back to dark when getItem throws,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,主題設定,web/src/theme.test.ts,theme preference round-trips a saved value,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,時間軸計算,web/src/timelineMath.test.ts,overview slice and follow,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,時間軸計算,web/src/timelineMath.test.ts,views stay inside the file,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,時間軸計算,web/src/timelineMath.test.ts,zoom keeps the point under the cursor fixed,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,"a real output error ends the loop, ignores preloading sources and can retry at the same position",,,,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,"an unresolved play request shows a delay, then clears on start, pause or teardown",,,,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,"auto compare alternates only original and final, even on ended and after paused switching",,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,blocked autoplay is actionable and a late rejection cannot stop a different source,,,,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,first-second jumps have an explicit cursor even when their preroll is zero,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,fixes within 0.25 s merge; next/prev jump with preroll,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,loop here after an explicit seek into a long clean gap stays near the playhead,,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,only one source plays at a time,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,ranked navigation merges time neighbours but jumps to the most important segment first,,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,"repeat uses all fixes in a segment, handles early, late and short clips, and follows jumps",,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,seek clamps to the duration,涵蓋,涵蓋,涵蓋,涵蓋
+Vitest,播放與 A/B,web/src/transport.test.ts,switching keeps position and play state,涵蓋,涵蓋,涵蓋,涵蓋
+Chromium,同步混音與人聲修復,web/e2e/advanced.spec.ts,"microphones → estimate skew → audition, mute, solo and bleed → render and reload",,,,涵蓋
+Chromium,同步混音與人聲修復,web/e2e/advanced.spec.ts,"new voice modules are optional, preview a scan suggestion then verify the exported edits",,,,涵蓋
+Chromium,批次、響度與影片,web/e2e/creator.spec.ts,"independent batch → save and apply a preset → summary, ZIP and separate loudness copy",,,涵蓋,涵蓋
+Chromium,批次、響度與影片,web/e2e/creator.spec.ts,video → bounded A/B trial → stale selection → full repair → remuxed MP4,,,涵蓋,涵蓋
+Chromium,繁中內建範例,web/e2e/example.spec.ts,"failed preview explains how to retry, then replays the same repair without reprocessing",,,,涵蓋
+Chromium,繁中內建範例,web/e2e/example.spec.ts,first launch in Traditional Chinese → repair a synthetic example → navigate a known seam → delete,,,,涵蓋
+Chromium,單軌、播放與匯出,web/e2e/main.spec.ts,playback continues through every way of switching and seeking,涵蓋,涵蓋,涵蓋,涵蓋
+Chromium,單軌、播放與匯出,web/e2e/main.spec.ts,upload → repair → listen → export → rename → narrow → language → delete,涵蓋,涵蓋,涵蓋,涵蓋
+Chromium,多軌全流程,web/e2e/multitrack.spec.ts,multitrack: New project → two files → Next → one group → start all → switch tracks → export all,涵蓋,涵蓋,涵蓋,涵蓋

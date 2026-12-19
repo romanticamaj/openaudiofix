@@ -71,7 +71,7 @@
 
 重新混音會保留最近一次成功的檔案。請在更換修復版本或刪除輸入前下載需要的成果。若輸入版本已變更，必須還原原版本或重新混音才能下載對應成果。
 
-本機原始碼含以上功能。下列已發布的 0.2.0 映像保留當時的功能。新版請依[本機啟動](#windows-本機啟動)操作。各階段的測試與限制見[版本驗收](docs/verification.zh-TW.md)。
+本機原始碼含以上功能。下列已發布的 0.2.0 映像保留當時的功能。新版請依[本機啟動](#windows-本機啟動)操作。各階段的測試與限制見[版本驗收](docs/verification.zh-TW.md)，也可下載[逐項測試清單](docs/test-matrix.zh-TW.csv)。
 
 ## 快速開始
 
@@ -97,7 +97,14 @@ $env:AFIX_WEB_DIST = (Resolve-Path web/dist).Path
 .venv/Scripts/python -m server.launcher
 ```
 
-已安裝獨立 GPU 環境時，改用該環境的 Python 啟動。若測試用的模型快取和預設位置不同，請先指定模型目錄。[隔離 GPU 測試](docs/verification.zh-TW.md#隔離-gpu-實機檢查)列出實測用的環境變數。
+已安裝獨立 GPU 環境時，改用該環境的 Python 啟動。例如，採用[隔離 GPU 測試](docs/verification.zh-TW.md#隔離-gpu-實機檢查)的目錄配置，且模型已下載到下列快取時，可在新的 PowerShell 視窗執行以下指令。若 CPU 伺服器仍在同一連接埠運作，請先在原視窗以 Ctrl+C 結束。
+
+```powershell
+$env:AFIX_WEB_DIST = (Resolve-Path web/dist).Path
+$env:AFIX_MODELS = (Resolve-Path .venv/ci-models).Path
+$env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
+.venv/gpu/Scripts/python -m server.launcher
+```
 
 ### 命令列
 
