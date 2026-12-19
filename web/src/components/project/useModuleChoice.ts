@@ -9,6 +9,8 @@ export { rank };
 export function foundText(t: T, project: Project, id: string): string {
   const s = project.scan?.[id];
   if (!s) return "";
+  if (typeof s.summary.min_duration_s === "number") return t("module.tooShort", { seconds: s.summary.min_duration_s });
+  if (typeof s.summary.min_rate_hz === "number") return t("module.lowRate", { rate: s.summary.min_rate_hz / 1000 });
   if (id === "hum" && s.detected && s.summary.mains_hz && !project.group_id) {
     return t("module.hum.hz", { hz: String(s.summary.mains_hz) });
   }

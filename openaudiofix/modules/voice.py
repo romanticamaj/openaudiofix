@@ -30,6 +30,8 @@ def powers(x, block):
 
 class LocalVoiceRepair(RepairModule):
     opt_in = True
+    min_rate = 8000
+    min_duration = .08
     params = {"type": "object", "properties": {
         "strength": {"type": "integer", "minimum": 0, "maximum": 100, "default": 65},
     }, "additionalProperties": False}
@@ -39,7 +41,7 @@ class LocalVoiceRepair(RepairModule):
         raise NotImplementedError
 
     def analyze(self, audio, sr, progress=None, out=None, strength=1.):
-        if sr < 8000 or len(audio) < round(.08*sr):
+        if self.scan_limit(audio, sr):
             return []
         n, channels = audio.shape
         # Analyze bounded overlapping windows even on long recordings. Each event
@@ -70,6 +72,7 @@ class LocalVoiceRepair(RepairModule):
     def scan(self, audio, sr):
         hits = self.analyze(audio, sr)
         return ScanResult(self.id, bool(hits), len(hits), {
+            **self.scan_limit(audio, sr),
             "examples": [dict(start=f.start/sr, end=f.end/sr, channel=f.channel) for f in hits[:12]]
         })
 

@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "openaudiofix"
 version = "0.5.0"
-description = "Self-hosted audio repair studio: buffer-dropout glitches, clipping, background noise."
+description = "Self-hosted audio repair studio for clipping, dropouts, speech cleanup and multitrack mixing."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.10,<3.13"
 dependencies = ["numpy==1.26.4", "scipy==1.15.3", "soundfile==0.13.1", "onnxruntime==1.20.1"]
 

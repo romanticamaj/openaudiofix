@@ -44,6 +44,7 @@ def test_voice_presets_match_cli_and_per_channel_review_survives_cleanup(client,
     drain(client)
     result = client.get(url).json()
     assert result["state"] == "done", result.get("error")
+    assert not result["result"]["byte_exact_possible"]
     fs = Storage(tmp_path).for_project(result)
     before = fs.load(fs.stage_path(pid, 0, "hum"))
     before_click = before[:, 0].copy()
@@ -51,6 +52,7 @@ def test_voice_presets_match_cli_and_per_channel_review_survives_cleanup(client,
 
     def exports():
         data = client.post(url + "/export", json={"float": False}).json()
+        assert data["byte_exact"] is False
         return {file["kind"]: client.get(file["url"]).content for file in data["files"]}
 
     first = exports()

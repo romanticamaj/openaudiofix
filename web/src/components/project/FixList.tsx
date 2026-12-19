@@ -53,16 +53,12 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
     if (!el || idx < 0) return;
     const view = el.clientHeight;
     if (!view) return; // the measure below calls reveal again once the panel has a height
-    if (v) {
-      const top = idx * ROW_H, bottom = top + ROW_H;
-      let st = el.scrollTop;
-      if (top < st) st = top;
-      else if (bottom > st + view) st = bottom - view;
-      if (st !== el.scrollTop) el.scrollTop = st;
-      setScroll(el.scrollTop);
-    } else {
-      el.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
-    }
+    // Both list modes use ROW_H. Calling scrollIntoView also scrolls the
+    // document when the list sits below the player on a phone.
+    const top = idx * ROW_H, bottom = top + ROW_H;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (bottom > el.scrollTop + view) el.scrollTop = bottom - view;
+    if (v) setScroll(el.scrollTop);
   }, []);
 
   useLayoutEffect(() => {

@@ -33,6 +33,10 @@ python tests/check_all.py          # types, web, build, browser, Python (add --f
 - Web: `cd web && npm test`.
 - Use `.[server,dev]` for the public suite. The dev extra includes the same pydub version as the
   GPU stack, so the model-input precision and FFmpeg bypass regression can run on CPU.
+- For a wheel check, build the web app and a wheel. Install the wheel with its `[server]` extra in a
+  clean CPU environment. From the repository root, run that environment's `python -I tests/check_install.py`.
+  It checks import paths, the installed CLI, a Unicode preset and files, then serves the built UI on
+  loopback and exercises a fresh local example through export and deletion.
 - For an optional offline long session, run `python -m tests.check_long_mix --minutes 60`.
   Allow 16 GB free on the temporary volume (31 GB for 120 minutes). This checks timing estimates,
   preview samples against the full mix, file headers, ZIP integrity, range reads and cleanup.

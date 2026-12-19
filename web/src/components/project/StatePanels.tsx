@@ -24,7 +24,8 @@ export function ScanCard({ project }: { project: Project }) {
 export function DetectionSummary({ project, modules, compact }: { project: Project; modules: ModuleInfo[]; compact?: boolean }) {
   const { t, lang } = useT();
   const entries = Object.values(project.scan ?? {}).sort((a, b) => rank(a.module) - rank(b.module));
-  const checked = entries.filter((s) => s.module !== "denoise" && s.module !== "speech");
+  const checked = entries.filter((s) => s.module !== "denoise" && s.module !== "speech"
+    && !s.summary.min_rate_hz && !s.summary.min_duration_s);
   const nothing = checked.length > 0 && !checked.some((s) => s.detected);
   const options = modules.filter((m) => m.state === "installed" && m.device === "cpu"
     && checked.some((s) => s.module === m.id && s.detected));

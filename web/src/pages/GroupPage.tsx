@@ -35,9 +35,12 @@ export function mergedProject(tracks: Project[]): Project {
       const cur = scan[k];
       if (!cur) { scan[k] = { ...s, summary: { ...s.summary } }; continue; }
       const floor = (x: ScanEntry) => Number(x.summary.noise_floor_dbfs ?? -Infinity);
+      const skipped = (x: ScanEntry) => !!(x.summary.min_duration_s || x.summary.min_rate_hz);
+      const useNext = (skipped(cur) && !skipped(s)) || (s.detected && !cur.detected && k !== "denoise")
+        || floor(s) > floor(cur);
       scan[k] = {
         ...cur, detected: cur.detected || s.detected, count: cur.count + s.count,
-        summary: floor(s) > floor(cur) ? { ...s.summary } : cur.summary,
+        summary: useNext ? { ...s.summary } : cur.summary,
       };
     }
   }

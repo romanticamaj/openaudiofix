@@ -440,7 +440,7 @@
   "export.details": "{sr} Hz · {channels} ch · Gain {gain} dB",
   "export.exact": "Original bytes preserved outside repaired regions.",
   "export.encoded": "WAV rewritten. Original bytes are not guaranteed.",
-  "export.whole": "Processing affects the full recording.",
+  "export.whole": "Processing can affect the full recording on the channels it treats.",
   "export.byTrack": "Each track keeps its own length, sample rate and gain policy. Tracks are not aligned automatically.",
   "export.speechNote": "The removed track complements the speech step only. Combine both to hear the input to that step at export gain.",
   "output.clip": "With no gain reduction, peaks above 0 dBFS can clip in an integer WAV.",
@@ -657,5 +657,7 @@
   "export.ready": "Ready to download",
   "export.openWork": "Open working folder",
   "scan.decode": "Reading the recording…",
-  "detect.all": "All scan results"
+  "detect.all": "All scan results",
+  "module.tooShort": "Needs at least {seconds} s",
+  "module.lowRate": "Requires at least {rate} kHz"
 }

@@ -989,6 +989,8 @@ def create_app(data_dir=None, gpu=None):
         speech = "speech" in mods
         name = f"{stem}_afix{'_speech' if speech else ''}{fl}.wav"
         info = aio.export(final, p["sr"], ex / name, src, float_out=float_out, reduce_gain=reduce, gain_db=gain_db)
+        if p["result"].get("whole_file") or chain.whole_file(mods):
+            info["byte_exact"] = False
         add("speech" if speech else "repaired", name)
         if master_only:
             return out, info

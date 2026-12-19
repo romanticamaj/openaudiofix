@@ -57,7 +57,7 @@ Rebuilt peaks are often above 0 dBFS. That is correct: they were above it before
 
 ## Optional voice repairs
 
-- **Mains hum.** Analyze short, spaced windows for a 50 or 60 Hz fundamental and stable harmonics. Require an overtone for automatic detection and reject strong sidebands or a changing envelope. Manual 50/60 Hz can pick a single line. A narrow forward/backward notch at each detected frequency operates on that channel, with the strength control blending the filtered signal into the input. Shorter than 1.5 seconds is insufficient. Sustained low instruments can resemble hum.
+- **Mains hum.** Analyze short, spaced windows for a 50 or 60 Hz fundamental and stable harmonics. Automatic detection needs at least 1.5 seconds and an overtone. It rejects strong sidebands and changing envelopes. Given enough windows, check whether the overtone phase tracks the fundamental to distinguish a masked harmonic from independently sustained notes. Manual 50/60 Hz can pick a single line. A narrow forward/backward notch at each detected frequency operates on that channel, with the strength control blending the filtered signal into the input. Shorter than 1.5 seconds is insufficient. Sustained low instruments can resemble hum.
 - **Mouth clicks.** Compare local curvature against both neighboring windows. Reject sustained attacks and use a short slope-matched interpolation for isolated clicks.
 - **Plosives.** Within speech, look for low-frequency bursts with a rising and falling envelope. Attenuate the low band with tapered edges.
 - **Sibilance.** Test the high-frequency band for sustained broadband energy. A detected patch retains part of the frication even at maximum strength. Processing requires at least 12 kHz.

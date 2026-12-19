@@ -71,7 +71,7 @@
 
 重新混音會保留最近一次成功的檔案。請在更換修復版本或刪除輸入前下載需要的成果。若輸入版本已變更，必須還原原版本或重新混音才能下載對應成果。
 
-本機原始碼含以上功能。下列已發布的 0.2.0 映像保留當時的功能。新版請依 [從原始碼啟動](README.md#quick-start) 操作。各階段的測試與限制見[版本驗收](docs/verification.zh-TW.md)。
+本機原始碼含以上功能。下列已發布的 0.2.0 映像保留當時的功能。新版請依[本機啟動](#windows-本機啟動)操作。各階段的測試與限制見[版本驗收](docs/verification.zh-TW.md)。
 
 ## 快速開始
 
@@ -79,7 +79,39 @@
 
 桌面按「檔案與步驟」可展開細節。手機從「⋯」重新處理。匯出後依用途挑選檔案，點儲存筆數可查看實際路徑和同名檔案的編號。僅用瀏覽器下載時，請另外保存需要的檔案。刪除專案時工作檔也會一併移除。
 
-要使用本次原始碼的最新功能，可執行 `docker compose up --build`。下方是已發行的基準版本。
+### Windows 本機啟動
+
+需要 Python 3.10 至 3.12、Node.js 和 npm，且命令列能直接執行 `ffmpeg` 與 `ffprobe`。在專案根目錄用 PowerShell 操作。初次安裝或更新相依套件時執行以下步驟。若已建立虛擬環境，可以略過第一行。
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[server]"
+npm --prefix web ci
+npm --prefix web run build
+```
+
+啟動本機伺服器後打開 <http://127.0.0.1:8765/>，用 Ctrl+C 結束。修改網頁程式後先重新建置。若已有舊版專案，首次升級前請關閉舊伺服器，一併備份資料庫與整個工作目錄。
+
+```powershell
+$env:AFIX_WEB_DIST = (Resolve-Path web/dist).Path
+.venv/Scripts/python -m server.launcher
+```
+
+已安裝獨立 GPU 環境時，改用該環境的 Python 啟動。若測試用的模型快取和預設位置不同，請先指定模型目錄。[隔離 GPU 測試](docs/verification.zh-TW.md#隔離-gpu-實機檢查)列出實測用的環境變數。
+
+### 命令列
+
+```powershell
+.venv/Scripts/python -m openaudiofix scan interview.wav
+.venv/Scripts/python -m openaudiofix repair interview.wav --preset studio.json -o interview_fixed.wav
+.venv/Scripts/python -m openaudiofix speech host.wav guest.wav --out-dir edit
+```
+
+掃描會標示需要在修復時判斷的項目、太短的片段與取樣率限制。請選擇新的輸出名稱。同一次操作若會覆蓋輸入、預設、模型或另一份輸出，程式會先停止。重新使用舊的輸出名稱仍可能覆寫先前的成果。
+
+### Docker
+
+要用本版原始碼建置可執行 `docker compose up --build`。下方是已發行的基準版本。
 
 用 Docker 啟動，然後打開 <http://127.0.0.1:8765/>：
 
@@ -89,7 +121,7 @@ docker run -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticama
 
 丟進檔案，選要修的項目，試聽，匯出。ffmpeg 讀得了的格式都能用，匯出是 WAV。
 
-有 NVIDIA GPU、不用 Docker、命令列的用法，請看[英文版 README](README.md#quick-start)。
+容器版的 GPU 設定請看[英文版 README](README.md#quick-start)。
 
 ## 參與貢獻
 

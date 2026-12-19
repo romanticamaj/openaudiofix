@@ -4,6 +4,11 @@ import { useT } from "../../i18n";
 
 export const DEPTH: Record<string, string> = { PCM_16: "16-bit", PCM_24: "24-bit", PCM_32: "32-bit", FLOAT: "32-bit float", DOUBLE: "64-bit float", PCM_U8: "8-bit" };
 
+/** Older reports predate the whole_file flag. */
+export function wholeFilePass(p: Project) {
+  return p.result?.whole_file ?? p.modules?.some((id) => id === "denoise" || id === "hum") ?? false;
+}
+
 /** True when the repaired audio peaks over full scale, the one case where the export has a real choice. */
 export function peaksOver(p: Project) {
   if (p.state !== "done") return false;
@@ -21,7 +26,7 @@ export function OutputChoice({ project: p, float, onFloat }: {
   const { t } = useT();
   const group = useId(); // this choice shows in two places at once; each needs its own radio group
   const depth = DEPTH[p.subtype ?? ""] ?? "24-bit";
-  const whole = (p.modules ?? []).includes("denoise");
+  const whole = wholeFilePass(p);
   const peak = p.result?.final_peak ?? 0;
   const amount = peak > 1 ? 20 * Math.log10(peak) : Math.abs(p.result?.export_gain_db ?? 0);
   const db = amount < 0.05 ? "<0.05" : amount.toFixed(1);

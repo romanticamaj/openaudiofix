@@ -1,6 +1,6 @@
 import type { ExportResult, Project } from "../../api";
 import { useT } from "../../i18n";
-import { DEPTH } from "./OutputChoice";
+import { DEPTH, wholeFilePass } from "./OutputChoice";
 
 export function OutputInfo({ project, float, result }: {
   project: Project; float: boolean; result?: Pick<ExportResult, "subtype" | "byte_exact" | "gain_db"> | null;
@@ -8,7 +8,7 @@ export function OutputInfo({ project, float, result }: {
   const { t } = useT();
   const format = result?.subtype ?? (float ? "FLOAT" : project.subtype ?? "PCM_24");
   const gain = result?.gain_db ?? (float ? 0 : project.result?.export_gain_db ?? 0);
-  const whole = project.modules?.includes("denoise");
+  const whole = wholeFilePass(project);
   return (
     <div className="output-info">
       <strong>WAV · {DEPTH[format] ?? format}</strong>

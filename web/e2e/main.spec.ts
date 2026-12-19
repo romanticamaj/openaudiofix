@@ -70,7 +70,14 @@ test("upload → repair → listen → export → rename → narrow → language
     await page.setViewportSize({ width, height: 820 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator(".ws-play")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator(".ws-toolbar .ws-seg")).toBeInViewport({ ratio: 1 });
+    if (width === 320) {
+      // A selection below the fold must only scroll the nested list, never the page.
+      const section = await counter.textContent();
+      await page.keyboard.press("ArrowRight");
+      await expect(counter).not.toHaveText(section!);
+      await expect(page.locator(".fx-body [aria-current=true]")).toHaveCount(1);
+    }
+    await expect(page.locator(".ws-toolbar .ws-seg"), `source controls at ${width}px`).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Loop section" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Auto A/B" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

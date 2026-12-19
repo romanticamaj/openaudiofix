@@ -440,7 +440,7 @@
   "export.details": "{sr} Hz · {channels} 聲道 · 增益 {gain} dB",
   "export.exact": "修復範圍以外保留原始位元組。",
   "export.encoded": "重新寫入 WAV，未保證保留原始位元組。",
-  "export.whole": "處理會影響整段錄音。",
+  "export.whole": "有套用這個模組的聲道可能整段變動。",
   "export.byTrack": "每軌保留原長與取樣率，分別計算增益。匯出不會自動對齊。",
   "export.speechNote": "移除軌只包含保留語音這一步移除的聲音。兩軌相加可聽到該步輸入套用匯出增益後的結果。",
   "output.clip": "不降低增益時，整數 WAV 超過 0 dBFS 的峰值可能被削平。",
@@ -657,5 +657,7 @@
   "export.ready": "檔案已備妥，請下載",
   "export.openWork": "開啟工作資料夾",
   "scan.decode": "正在讀取錄音…",
-  "detect.all": "全部偵測結果"
+  "detect.all": "全部偵測結果",
+  "module.tooShort": "至少需要 {seconds} 秒",
+  "module.lowRate": "需至少 {rate} kHz"
 }

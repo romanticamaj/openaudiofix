@@ -6,10 +6,14 @@ from ..presets import check_params
 from .base import Fix, RepairModule, RepairResult, ScanResult
 
 
+MIN_RATE = 2000
+MIN_DURATION = 1.5
+
+
 def _spectrum(x, sr):
     """Sample up to eight independent sections, including the start and end."""
     length = min(len(x), 2 * sr)
-    if length < round(1.5 * sr) or sr < 2000:
+    if length < round(MIN_DURATION * sr) or sr < MIN_RATE:
         return None
     starts = np.linspace(0, len(x) - length, min(8, 1 + (len(x) - length) // (sr // 2)), dtype=int)
     stride = max(1, sr // 2000)
@@ -112,6 +116,8 @@ class HumModule(RepairModule):
     default_order = 23
     opt_in = True
     whole_file = True
+    min_rate = MIN_RATE
+    min_duration = MIN_DURATION
     params = {"type": "object", "properties": {
         "frequency": {"type": "string", "enum": ["auto", "50", "60"], "default": "auto"},
         "harmonics": {"type": "integer", "minimum": 1, "maximum": 8, "default": 5},
@@ -122,7 +128,8 @@ class HumModule(RepairModule):
         hits = [_detect(ch, sr, "auto", 5) for ch in audio.T]
         found = [h for h in hits if h]
         return ScanResult(self.id, bool(found), len(found),
-                          {"mains_hz": round(found[0][0]) if found else None, "lines_hz": hits})
+                          {**self.scan_limit(audio, sr),
+                           "mains_hz": round(found[0][0]) if found else None, "lines_hz": hits})
 
     def repair(self, audio, sr, params, progress):
         settings = check_params(self, params or {})

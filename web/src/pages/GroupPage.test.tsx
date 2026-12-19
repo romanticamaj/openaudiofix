@@ -251,3 +251,14 @@ test("a running mix can be cancelled independently and stale previous files are 
   expect(cancel).toHaveBeenCalledWith("g1", "running");
   expect(apiMod.api.cancelGroup).not.toHaveBeenCalled();
 });
+
+test("one track too short for hum cannot hide a detection on another", () => {
+  const short = mk({ scan: { hum: { module: "hum", detected: false, count: 0, summary: { min_duration_s: 1.5 } } } });
+  const full = mk({ scan: { hum: { module: "hum", detected: true, count: 1, summary: { mains_hz: 60 } } } });
+  for (const pair of [[short, full], [full, short]]) {
+    const entry = mergedProject(pair).scan!.hum;
+    expect(entry.detected).toBe(true);
+    expect(entry.summary.min_duration_s).toBeUndefined();
+    expect(entry.summary.mains_hz).toBe(60);
+  }
+});

@@ -143,13 +143,16 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build   #
 ## Command line
 
 ```bash
-pip install openaudiofix
+pip install -e "."                            # run in this checkout for the current features
 afix scan interview.wav                       # report what was found, change nothing
 afix repair interview.wav -m glitch,declip    # repaired file, difference file and a CSV of every fix
 afix repair interview.wav -m declip --float   # 32-bit float, no gain reduction
+afix repair host.wav --preset studio.json -o host_fixed.wav
 afix speech episode.wav                       # episode_speech.wav, episode_removed.wav, episode_removed.txt
 afix speech host.wav guest.wav --out-dir edit # tracks of one session are split together
 ```
+
+A scan labels deferred or unsupported checks. Use fresh output names. The CLI checks for collisions with inputs, the preset, the model and other outputs in the same run. Existing results from previous runs can still be overwritten.
 
 You need ffmpeg on `PATH`. `afix --help` lists every option. The web app runs from Docker or a clone.
 

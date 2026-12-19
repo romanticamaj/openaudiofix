@@ -1,7 +1,7 @@
 """afix: command-line audio repair.
 
     afix scan INPUT
-    afix repair INPUT [-m glitch,declip] [-o OUT.wav] [--float] [--no-diff] [-q]
+    afix repair INPUT [-m glitch,declip | --preset FILE] [-o OUT.wav] [--float] [--no-diff] [-q]
     afix speech INPUT [INPUT ...] [--out-dir DIR] [--sensitivity low|mid|high] [--pad-before S] [--pad-after S]
     afix gpu status | install | test | remove      (background repair's GPU stack, in this environment)
 
@@ -37,7 +37,18 @@ def _scan(a):
         print(json.dumps(res, ensure_ascii=False, default=float))
     else:
         for mid, r in res.items():
-            print(f"{mid:8s} {'detected' if r['detected'] else 'clean':9s} {r['count']:>7d}  {r['summary']}")
+            summary = r["summary"]
+            if summary.get("deferred"):
+                status = "analyzed during repair"
+            elif "min_duration_s" in summary:
+                status = f"skipped (needs at least {summary['min_duration_s']} s)"
+            elif "min_rate_hz" in summary:
+                status = f"skipped (needs at least {summary['min_rate_hz']} Hz)"
+            elif "noise_floor_dbfs" in summary:
+                status = f"estimated noise floor {summary['noise_floor_dbfs']} dBFS"
+            else:
+                status = f"{'detected' if r['detected'] else 'clean':9s} {r['count']:>7d}  {summary}"
+            print(f"{mid:9s} {status}")
     return 0
 
 
@@ -45,6 +56,27 @@ def _outputs(a):
     out = os.path.abspath(a.output) if a.output else os.path.splitext(os.path.abspath(a.input))[0] + "_afix.wav"
     stem = os.path.splitext(out)[0]
     return out, stem + "_diff.wav", stem + "_fixes.csv"
+
+
+def _check_destinations(ap, inputs, outputs):
+    """Check the complete plan before creating files, including filesystem aliases."""
+    def keys(path):
+        yield os.path.normcase(os.path.realpath(path))
+        try:
+            stat = os.stat(path)
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            raise InputError(f"Cannot check file {path}: {exc}") from exc
+        if stat.st_ino:  # distinct hard links to the same file
+            yield stat.st_dev, stat.st_ino
+
+    occupied = {key: path for path in inputs for key in keys(path)}
+    for path in outputs:
+        for key in keys(path):
+            if key in occupied:
+                ap.error(f"the output {path} conflicts with {occupied[key]}. Use distinct names or folders.")
+            occupied[key] = path
 
 
 def _repair(a, ap):
@@ -55,10 +87,8 @@ def _repair(a, ap):
     if unknown or not ids:
         ap.error(f"unknown module(s): {', '.join(unknown) or '(none given)'}; available: {', '.join(sorted(known))}")
     out, diff_path, csv_path = _outputs(a)
-    same = os.path.normcase(os.path.abspath(a.input))
-    for path in (out, diff_path, csv_path):
-        if os.path.normcase(path) == same:
-            ap.error(f"the output {path} would overwrite the input")
+    protected = [a.input, a.preset] if a.preset else [a.input]
+    _check_destinations(ap, protected, [out, csv_path] if a.no_diff else [out, diff_path, csv_path])
     t0 = time.time()
     src = aio.decode(a.input, a.stream)
     if src.lossy:
@@ -77,12 +107,17 @@ def _repair(a, ap):
     stages = chain.run_chain(src.audio, src.sr, ids, params=doc["params"] if doc else None, progress=prog)
     final = stages[-1].audio
     info = aio.export(final, src.sr, out, src, float_out=a.float_out, reduce_gain=chain.reduce_gain_for(ids))
-    _say(a.quiet, f"wrote {out}  ({info['subtype']}, gain {info['gain_db']:+.2f} dB"
-                  f"{', byte-exact outside fixes' if info['byte_exact'] else ''})")
+    detail = ""
+    if chain.whole_file(ids):
+        detail = ", full-track processing"
+    elif info["byte_exact"]:
+        detail = ", byte-exact outside fixes"
+    _say(a.quiet, f"wrote {out}  ({info['subtype']}, gain {info['gain_db']:+.2f} dB{detail})")
     if not a.no_diff:
         g = aio.write_diff(diff_path, src.audio, final, src.sr)
         if g is not None:
-            _say(a.quiet, f"wrote {diff_path}  (diff, +{g:.1f} dB to peak -1 dBFS)")
+            gain = f", {g:+.2f} dB" if g else ""
+            _say(a.quiet, f"wrote {diff_path}  (diff{gain} to peak -1 dBFS)")
     report.write_fixes_csv(csv_path, stages, src.sr)
     _say(a.quiet, f"wrote {csv_path}")
     for s in stages:
@@ -120,6 +155,8 @@ def _speech(a, ap):
         d = os.path.abspath(a.out_dir) if a.out_dir else os.path.dirname(os.path.abspath(t.path))
         stem = os.path.join(d, os.path.splitext(os.path.basename(t.path))[0])
         outs.append((stem + "_speech.wav", stem + "_removed.wav", stem + "_removed.txt"))
+    protected = [*a.inputs, a.model] if a.model else a.inputs
+    _check_destinations(ap, protected, (path for group in outs for path in group))
     last = [0.0]
 
     def prog(pct, msg):

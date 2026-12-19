@@ -20,7 +20,7 @@ export type SourceRef = { id: string; module?: string | null; gain_db?: number |
 export type Result = {
   preview_gain_db: number; export_gain_db: number; sources: SourceRef[]; diffs: SourceRef[];
   counts: Record<string, number>; notes: Record<string, Record<string, unknown>>; byte_exact_possible: boolean;
-  final_peak?: number; cleaned?: boolean; timings?: Record<string, number>;
+  final_peak?: number; whole_file?: boolean; cleaned?: boolean; timings?: Record<string, number>;
   /** Changes with every run: re-processing reuses file names, so URLs carry this to get past any cache. */
   rev?: number;
 };

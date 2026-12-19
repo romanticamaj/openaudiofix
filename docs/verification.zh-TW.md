@@ -8,6 +8,18 @@
 
 整套包含 TypeScript、Vitest、正式建置、Chromium、Python。Docker 與私人素材另列。所有專案都使用隔離測試目錄，清理與刪除測試不可指向正式工作資料。公開的語音鏈測試使用可重現的能量偵測替身。若 AFIX_MODELS 內有雜湊符合版本的 Silero，再跑真實錄音整合測試。
 
+## 安裝包驗證
+
+[安裝後檢查](../tests/check_install.py)使用全新 CPU 環境，檢查程式集位置、版本、模組及 GPU 依賴清單。透過安裝得到的 `afix` 執行含中文檔名與預設的分析及修復，確認音檔、差異檔及 CSV。再把網頁正式建置結果掛到本機測試伺服器，實際透過 HTTP 建立範例、執行 CPU 工作、讀回 ZIP 內雙聲道 480,000 幀 WAV，最後刪除。前端靜態資產須另行建置。可從原始碼根目錄重跑，例如在有 uv、Python、FFmpeg 與前端依賴的 PowerShell 環境中執行以下指令。
+
+```powershell
+npm --prefix web run build
+uv build --wheel --out-dir .venv/dist
+python -m venv .venv/wheel-test
+.venv/wheel-test/Scripts/python -m pip install ".venv/dist/openaudiofix-0.5.0-py3-none-any.whl[server]"
+.venv/wheel-test/Scripts/python -I tests/check_install.py
+```
+
 ## 跨版本實測
 
 用 [升級檢查](../tests/check_upgrade.py) 從 v0.2.0 建立雙軌專案。依序在各版原始碼開啟同一個暫存資料庫，驗證清理後重匯、標為待確認、重新修復、還原、命名預設、試修和混音。每階段都從群組 ZIP 讀回兩個 WAV，分別比對 v0.2.0 的 SHA-256，檢查匯出內容有無變動。這裡驗證沿用相同成果時的相容性。啟用新模組後聲音可能改變。

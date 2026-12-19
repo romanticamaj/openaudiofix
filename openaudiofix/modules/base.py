@@ -38,8 +38,18 @@ class RepairModule:
     default_order = 0
     whole_file = False
     opt_in = False
+    min_rate = 0
+    min_duration = 0.0
     uses_source = False  # True: repair() also takes source=, the chain's untouched input
     params: dict = {"type": "object", "properties": {}}
+
+    def scan_limit(self, audio, sr):
+        """Explain a scan that cannot run on this source. Empty means supported."""
+        if sr < self.min_rate:
+            return {"min_rate_hz": self.min_rate}
+        if len(audio) < round(self.min_duration * sr):
+            return {"min_duration_s": self.min_duration}
+        return {}
 
     def scan(self, audio, sr) -> ScanResult:
         raise NotImplementedError

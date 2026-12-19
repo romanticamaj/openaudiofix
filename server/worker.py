@@ -350,7 +350,8 @@ class Worker:
         src = st.load(st.source_path(pid))
         stages = [st.load(st.stage_path(pid, k, m)) for k, m in enumerate(mods)]
         fx = [st.load_fixes(pid, k, m) for k, m in enumerate(mods)]
-        if not any(_module(m).whole_file for m in mods):
+        whole_file = any(_module(m).whole_file for m in mods)
+        if not whole_file:
             prog(pct=1.0, message="verify")
             chain.verify_unchanged(np.asarray(src), np.asarray(stages[-1]), [f for fixes, _ in fx for f in fixes])
         n = len(src)
@@ -407,8 +408,9 @@ class Worker:
                       sources=[{"id": "original"}] + [{"id": f"s{k}", "module": m} for k, m in enumerate(mods)],
                       diffs=diff_meta, counts={m: len(f) for m, (f, _) in zip(mods, fx)},
                       notes={m: notes for m, (_, notes) in zip(mods, fx)}, timings=timings,
-                      byte_exact_possible=bool(p.get("wav_original")) and p.get("subtype") in aio.PATCHABLE_SUBTYPES
-                      and export_gain_db == 0.0)
+                      whole_file=whole_file,
+                      byte_exact_possible=not whole_file and bool(p.get("wav_original"))
+                      and p.get("subtype") in aio.PATCHABLE_SUBTYPES and export_gain_db == 0.0)
         write_text_atomic(st.out_dir(pid) / "report.json",
                           json.dumps(dict(result, project=pid, modules=mods, params=p.get("params") or {}),
                                      ensure_ascii=False, indent=1))

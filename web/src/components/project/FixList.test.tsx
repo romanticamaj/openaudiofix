@@ -112,10 +112,15 @@ describe("selection scrolling", () => {
     try {
       const { rerender } = render(<FixList fixes={FIXES} selected={null} onPick={() => {}} sr={SR} duration={20} />);
       rerender(<FixList fixes={FIXES} selected={FIXES[2]} onPick={() => {}} sr={SR} duration={20} />);
+      const body = document.querySelector(".fx-body") as HTMLElement;
+      expect(body.scrollTop).toBe(0);
+      resize(64);
+      expect(body.scrollTop).toBe(32);
+      expect(body.querySelector('[aria-current="true"]')?.textContent).toMatch(/0:12\.0/);
+      rerender(<FixList fixes={FIXES} selected={FIXES[0]} onPick={() => {}} sr={SR} duration={20} />);
+      expect(body.scrollTop).toBe(0);
+      // The parent document (and its player) must not follow the row.
       expect(spy).not.toHaveBeenCalled();
-      resize(300);
-      expect(spy).toHaveBeenCalledWith({ block: "nearest" });
-      expect((spy.mock.contexts[0] as HTMLElement).textContent).toMatch(/0:12\.0/);
     } finally {
       delete (HTMLElement.prototype as any).scrollIntoView;
     }

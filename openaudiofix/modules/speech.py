@@ -49,7 +49,7 @@ class SpeechModule(RepairModule):
 
     def scan(self, audio, sr):
         # running the model on every upload would cost about a minute an hour of audio; it runs on repair
-        return ScanResult(self.id, False, 0, {})
+        return ScanResult(self.id, False, 0, {"deferred": True})
 
     def repair(self, audio, sr, params, progress, *, floor_db=None):
         s, used = settings_from_params(params)

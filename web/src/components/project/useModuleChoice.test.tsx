@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import * as apiMod from "../../api";
 import type { Project } from "../../api";
-import { useModuleChoice } from "./useModuleChoice";
+import { translate } from "../../i18n";
+import { foundText, useModuleChoice } from "./useModuleChoice";
 
 const scan = {
   glitch: { module: "glitch", detected: false, count: 0, summary: {} },
@@ -73,4 +74,14 @@ test("optional DSP never auto-enables on a detection, and enabling it respects t
   expect(result.current.chosen).toEqual(["hum", "mouth", "plosive", "denoise", "sibilance"]);
   expect(result.current.params.hum).toEqual({ strength: 32 });
   localStorage.removeItem("afix.moduleSettings");
+});
+
+test("a skipped check gives its minimum length or sample rate instead of a clean result", () => {
+  const t = translate.bind(null, "en");
+  const project = proj({ scan: {
+    hum: { module: "hum", detected: false, count: 0, summary: { min_duration_s: 1.5 } },
+    mouth: { module: "mouth", detected: false, count: 0, summary: { min_rate_hz: 8000 } },
+  } });
+  expect(foundText(t, project, "hum")).toMatch(/1.5 s/);
+  expect(foundText(t, project, "mouth")).toMatch(/8 kHz/);
 });

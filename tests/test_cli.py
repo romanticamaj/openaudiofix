@@ -92,3 +92,56 @@ def test_refuses_when_any_output_is_the_input(tmp_path):
     # the CSV path (t_fixes.csv) would be the input
     assert cli.main(["repair", str(q), "-o", str(tmp_path / "t.wav"), "-q", "-m", "glitch"]) == 2
     assert q.read_bytes() == before and not (tmp_path / "t.wav").exists()
+
+
+def test_scan_reports_unavailable_checks_and_noise_floor_without_calling_them_clean(tmp_path, capsys):
+    import numpy as np
+    path = tmp_path / "short.wav"
+    sf.write(path, np.zeros(8000), 8000, subtype="PCM_16")
+    assert cli.main(["scan", str(path)]) == 0
+    rows = {line.split()[0]: line for line in capsys.readouterr().out.splitlines()}
+    assert "during repair" in rows["speech"]
+    assert "1.5 s" in rows["hum"] and "12000 Hz" in rows["sibilance"]
+    assert "dBFS" in rows["denoise"]
+    assert "clean" in rows["glitch"]
+    assert cli.main(["scan", str(path), "--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["speech"]["summary"]["deferred"] is True
+    assert doc["sibilance"]["summary"]["min_rate_hz"] == 12000
+    assert doc["hum"]["summary"]["min_duration_s"] == 1.5
+    assert not doc["hum"]["detected"] and doc["hum"]["count"] == 0
+
+
+def test_hum_has_one_diff_gain_sign_and_no_promise_outside_whole_track(tmp_path, capsys):
+    import numpy as np
+    sr = 16000
+    t = np.arange(sr * 6) / sr
+    signal = .808 * np.sin(2*np.pi*60*t) + .148 * np.sin(2*np.pi*120*t - np.pi/2)
+    path = tmp_path / "強嗡聲.wav"
+    sf.write(path, signal, sr, subtype="PCM_24")
+    preset = tmp_path / "preset.json"
+    preset.write_text(json.dumps({"name": "Interview", "modules": ["hum"], "params": {"hum": {"strength": 100}}}))
+    assert cli.main(["repair", str(path), "--preset", str(preset)]) == 0
+    out = capsys.readouterr().out
+    assert "+-" not in out and "diff, -" in out
+    assert "byte-exact" not in out and "full" in out
+    assert sf.info(tmp_path / "強嗡聲_afix_diff.wav").frames == len(signal)
+
+
+def test_cli_refuses_an_output_hard_linked_to_the_input(tmp_path):
+    path = _clipped(tmp_path)
+    alias = tmp_path / "output.wav"
+    alias.hardlink_to(path)
+    before = path.read_bytes()
+    assert cli.main(["repair", str(path), "-o", str(alias), "-m", "glitch", "-q"]) == 2
+    assert path.read_bytes() == before and not (tmp_path / "output_fixes.csv").exists()
+
+
+def test_preset_is_also_protected_from_output_aliases(tmp_path):
+    recording = _clipped(tmp_path)
+    preset = tmp_path / "take_fixes.csv"  # valid JSON, regardless of file extension
+    raw = json.dumps({"name": "Glitch only", "modules": ["glitch"]})
+    preset.write_text(raw, encoding="utf-8")
+    out = tmp_path / "take.wav"
+    assert cli.main(["repair", str(recording), "--preset", str(preset), "-o", str(out), "-q"]) == 2
+    assert not out.exists() and preset.read_text(encoding="utf-8") == raw

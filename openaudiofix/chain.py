@@ -16,6 +16,13 @@ class StageOutput:
     notes: dict
 
 
+def whole_file(module_ids):
+    """A full-track pass rules out a guarantee about samples outside local edits."""
+    # A saved version can outlive the module that created it.
+    local = {m.id for m in modules.all_modules() if not m.whole_file}
+    return any(mid not in local for mid in module_ids)
+
+
 def reduce_gain_for(module_ids):
     """Export gain policy (spec 4.3): only glitch-only chains keep 0 dB and the v5 byte patch (v5 _run_declick).
 

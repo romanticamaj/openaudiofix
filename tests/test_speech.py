@@ -330,3 +330,20 @@ def test_cli_reports_no_speech(tmp_path, fake_vad):
     sf.write(p, np.zeros(SR * 3), SR, subtype="PCM_16")
     assert cli.main(["speech", str(p), "--model", str(fake_vad), "-q"]) == 4
     assert not (tmp_path / "quiet_speech.wav").exists() and not (tmp_path / "quiet_removed.wav").exists()
+
+
+def test_speech_refuses_to_overwrite_another_input_before_processing(tmp_path, fake_vad):
+    first, second = _session(tmp_path)
+    other = second.rename(tmp_path / "a_speech.wav")
+    before = other.read_bytes()
+    assert cli.main(["speech", str(first), str(other), "--model", str(fake_vad), "-q"]) == 2
+    assert other.read_bytes() == before and not (tmp_path / "a_removed.wav").exists()
+
+
+def test_speech_refuses_colliding_file_names_in_shared_destination(tmp_path, fake_vad):
+    first, second = _session(tmp_path)
+    (tmp_path / "other").mkdir()
+    other = second.rename(tmp_path / "other" / first.name)
+    out = tmp_path / "out"
+    assert cli.main(["speech", str(first), str(other), "--out-dir", str(out), "--model", str(fake_vad), "-q"]) == 2
+    assert not out.exists()
