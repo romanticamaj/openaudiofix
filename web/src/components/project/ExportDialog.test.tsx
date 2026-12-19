@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import * as apiMod from "../../api";
 import type { Project } from "../../api";
 import { ExportDialog } from "./ExportDialog";
@@ -42,7 +42,7 @@ test("a project's own folder wins and can be reset; exporting reports where the 
   expect(screen.getByText(/This project's folder/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Export" })); });
   expect(screen.getByText(/Original bytes preserved/)).toBeTruthy();
-  expect(screen.getByText("Saved 1 files to F:\\Own")).toBeTruthy();
+  expect(screen.getByText("Saved 1 file to F:\\Own")).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "download only" })); });
   expect(setDir).toHaveBeenCalledWith("p1", null);
   expect(onProject).toHaveBeenCalled();
@@ -72,4 +72,28 @@ test("Esc in the folder picker closes the picker and leaves the export window op
   expect(onClose).not.toHaveBeenCalled();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).toHaveBeenCalled();
+});
+
+test("exports separate masters, difference, reversible tracks and reports even when a folder save fails", async () => {
+  vi.spyOn(apiMod.api, "settings").mockResolvedValue(settings("F:\\Own"));
+  const files = ["report", "speech", "removed", "labels", "diff", "csv"].map((kind) => ({ kind, name: "a_" + kind, url: "/" + kind }));
+  vi.spyOn(apiMod.api, "exportFiles").mockResolvedValueOnce({
+    files, gain_db: 0, subtype: "PCM_24", byte_exact: false, zip_url: "/z", can_open_folder: false,
+    folder: null, target: "F:\\Own", target_from: "default", saved: ["F:\\Own\\a_speech"], save_error: "Folder full",
+  }).mockRejectedValueOnce(new Error("Try later"));
+  show(proj());
+  await screen.findByText("F:\\Own");
+  const run = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Export" })); });
+  await run();
+  expect(screen.getByText("Folder full")).toBeTruthy();
+  expect(screen.getByText("F:\\Own\\a_speech")).toBeTruthy();
+  expect(screen.getByText("Downloads ready · Folder save incomplete")).toBeTruthy();
+  const links = (name: string) => within(screen.getByRole("list", { name })).getAllByRole("link").map((el) => el.getAttribute("href"));
+  expect(links("Main audio")).toEqual(["/speech"]);
+  expect(links("Listening only")).toEqual(["/diff"]);
+  expect(links("Recovery and editing")).toEqual(["/removed", "/labels"]);
+  expect(links("Repair records")).toEqual(["/report", "/csv"]);
+  await run();
+  expect(screen.getByRole("link", { name: "Download all (zip)" }).getAttribute("href")).toBe("/z");
+  expect(links("Main audio")).toEqual(["/speech"]);
 });

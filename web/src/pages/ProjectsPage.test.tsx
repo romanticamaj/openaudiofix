@@ -258,3 +258,19 @@ test("the modules a project used show as their icons with names, not plain dots"
   expect(cell.querySelectorAll(".mod-ic svg")).toHaveLength(2);
   expect(cell.querySelector(".dot")).toBeNull();
 });
+
+test("the first project can be a disposable ten-second example, with an error and retry path", async () => {
+  vi.mocked(apiMod.api.projects).mockResolvedValue({ projects: [], total_bytes: 0, free_bytes: 5000 });
+  const example = vi.spyOn(apiMod.api, "example")
+    .mockRejectedValueOnce(new apiMod.ApiError(507, "example_full", "Need space"))
+    .mockResolvedValueOnce({ id: "demo1" } as apiMod.Project);
+  renderPage();
+  const button = await screen.findByRole("button", { name: "Try a 10-second example" });
+  fireEvent.click(button);
+  expect(await screen.findByText("Need space")).toBeTruthy();
+  expect(location.hash).toBe("#/");
+  fireEvent.click(button);
+  await waitFor(() => expect(location.hash).toBe("#/p/demo1"));
+  expect(example).toHaveBeenCalledTimes(2);
+  expect(apiMod.upload).not.toHaveBeenCalled();
+});

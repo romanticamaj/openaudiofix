@@ -50,7 +50,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 test("ready: detection summary, default toggles, GPU gated with an Install link, Start runs the defaults", async () => {
   renderPage();
-  expect(await screen.findByText("Choose modules on the left, then Start repair.")).toBeTruthy();
+  expect(await screen.findByText("Try Glitch repair first. You can preview a section before repairing the full recording.")).toBeTruthy();
   await waitFor(() => expect(sw(/Glitch repair/).checked).toBe(true));
   expect(sw(/Declip/).checked).toBe(false); // not detected
   expect(sw(/Background repair/).checked).toBe(false); // GPU, never on by default
@@ -115,6 +115,7 @@ test("Start is disabled with nothing chosen; the lossy warning and the nothing-f
   await waitFor(() => expect(sw(/Glitch repair/).disabled).toBe(false));
   expect((bar().getByRole("button", { name: "Start repair" }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText("Lossy format")).toBeTruthy();
+  expect(screen.queryByText(/preview a section before repairing/)).toBeNull();
 });
 
 test("done: Reprocess makes the toggles editable and asks before starting", async () => {
@@ -122,11 +123,16 @@ test("done: Reprocess makes the toggles editable and asks before starting", asyn
   renderPage();
   await screen.findByTestId("workspace-slot");
   await waitFor(() => expect(sw(/Glitch repair/).checked).toBe(true));
+  const details = bar().getByRole("button", { name: "File and steps" });
+  expect(details.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(details);
+  expect(details.getAttribute("aria-expanded")).toBe("true");
+  expect(document.querySelector(".project-grid.details-open > #project-inspector")).toBeTruthy();
   expect(sw(/Glitch repair/).disabled).toBe(true); // read-only, shows what was used
   expect(sw(/Declip/).checked).toBe(false);
   fireEvent.click(bar().getByRole("button", { name: "Reprocess" }));
   expect(sw(/Glitch repair/).disabled).toBe(false);
-  expect(screen.getByText("Choose modules on the left, then Start repair.")).toBeTruthy();
+  expect(screen.getByText("Try Glitch repair first. You can preview a section before repairing the full recording.")).toBeTruthy();
   fireEvent.click(bar().getByRole("button", { name: "Start repair" }));
   expect(screen.getByText("The current version will remain available. Start a new repair?")).toBeTruthy();
   fireEvent.click(within(document.querySelector(".popover") as HTMLElement).getByRole("button", { name: "Cancel" }));
@@ -389,7 +395,9 @@ test("export window: a zip download link, and open-folder only when the server i
   expect(pop().queryByRole("button", { name: "Open export folder" })).toBeNull();
   exp.mockResolvedValue({ ...exportRes, can_open_folder: true, folder: "C:/d/exports" } as any);
   fireEvent.click(pop().getByRole("button", { name: "Export" }));
-  fireEvent.click(await pop().findByRole("button", { name: "Open export folder" }));
+  fireEvent.click(await pop().findByRole("button", { name: "Open working folder" }));
+  expect(pop().getByText("Ready to download")).toBeTruthy();
+  expect(pop().getByText(/deleted with this project/)).toBeTruthy();
   await waitFor(() => expect(open).toHaveBeenCalledWith("p1"));
   expect(pop().getByText(/C:\/d\/exports/)).toBeTruthy();
 });
@@ -434,7 +442,7 @@ test("done: three columns with the fix list; the narrow tabs switch panels", asy
 
 test("not done: no fix list column and no narrow tabs", async () => {
   renderPage();
-  await screen.findByText("Choose modules on the left, then Start repair.");
+  await screen.findByText("Try Glitch repair first. You can preview a section before repairing the full recording.");
   expect(document.querySelector(".project-grid")!.classList.contains("with-list")).toBe(false);
   expect(screen.queryByRole("tablist")).toBeNull();
 });
@@ -575,6 +583,7 @@ test("a suggested click trial takes context on both sides and only enables the r
   renderPage();
   fireEvent.click(await screen.findByText("Try a section"));
   await waitFor(() => expect(sw(/Mouth clicks/).checked).toBe(false));
+  expect(screen.getByText(/Preview suspected spots before enabling optional repairs/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Choose a suspected spot and enable its module"), { target: { value: "0" } });
   expect(sw(/Mouth clicks/).checked).toBe(true);
   expect(sw(/Glitch repair/).checked).toBe(false);

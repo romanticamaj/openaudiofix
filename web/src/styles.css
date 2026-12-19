@@ -159,6 +159,7 @@ td { color: var(--text-muted); }
 .toast-action:hover, .toast-action:focus-visible { text-decoration: underline; }
 
 .topbar { display: flex; align-items: center; gap: 10px; height: 48px; border-bottom: 1px solid var(--border-1); margin: 0 calc(-1 * var(--gap)) var(--gap); padding: 0 var(--gap); }
+.project-back { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-left: -8px; color: var(--text); }
 .hamburger { display: none; padding: 2px 8px; border: 0; font-size: 16px; }
 .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-muted); }
 .crumbs a { color: var(--text-muted); text-decoration: none; }
@@ -342,6 +343,17 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
 .with-list > .project-centre { grid-column: 2; grid-row: 1; }
 .with-list > .fix-col { grid-column: 3; grid-row: 1; }
 .with-list > .inspector { grid-column: 1; grid-row: 1; }
+.inspector-toggle { display: none; }
+.mod-text small.mod-count { color: var(--text); font-variant-numeric: tabular-nums; }
+.detect-hint { line-height: 1.5; }
+@media (min-width: 1350px) {
+  .inspector-toggle { display: inline-flex; align-items: center; gap: 6px; }
+  .inspector-toggle[aria-expanded="true"] { border-color: var(--accent); }
+  .project-grid.with-list:not(.details-open) { grid-template-columns: minmax(0, 1fr) 300px; }
+  .with-list:not(.details-open) > .inspector { display: none; }
+  .with-list:not(.details-open) > .project-centre { grid-column: 1; }
+  .with-list:not(.details-open) > .fix-col { grid-column: 2; }
+}
 .step-number { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: 5px;
   color: var(--text); background: color-mix(in srgb, var(--accent) 30%, transparent); font: 11px monospace; }
 .fx-row.in-segment { background: color-mix(in srgb, var(--accent) 11%, transparent); }
@@ -385,6 +397,8 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
 .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .export-actions a.btn { padding: 6px 12px; border-radius: 8px; border-color: var(--border-2); }
 .export-actions a.btn:hover { background: var(--bg-card); border-color: var(--border-3); }
+details.export-folder summary { cursor: pointer; }
+details.export-folder ul { margin: 6px 0 0; padding-inline-start: 16px; }
 .export-folder { font-size: 12px; margin: 8px 0 0; word-break: break-all; }
 
 /* Finished-run summary above the workspace */
@@ -497,7 +511,9 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
 .exm-done-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
 .exm-done-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .exm-done-text strong { font-size: 15px; }
-.exm-files { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; }
+.exm-result:has(.err) .exm-done-ic { background: none; color: var(--text); border: 1px solid currentColor; }
+.exm-group h4 { font-size: 13px; font-weight: 600; margin: 16px 0 5px; }
+.exm-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .exm-files li { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--border-2); font-size: 13px; }
 .exm-files a { overflow-wrap: anywhere; }
 .exm-kind { font-size: 12px; }
@@ -727,3 +743,13 @@ button.newp-remove:hover, button.newp-remove:focus-visible { color: var(--text);
   .detect-list li { grid-template-columns: auto minmax(0,1fr); gap: 3px 8px; }
   .detect-list .muted { grid-column: 2; text-align: start; }
 }
+
+.demo-launch { display: grid; gap: 6px; justify-items: center; text-align: center; line-height: 1.55; }
+.empty-drop .demo-launch { margin-top: 14px; }
+.demo-launch button { display: inline-flex; gap: 8px; align-items: center; white-space: normal; }
+.demo-launch svg { color: var(--run); flex-shrink: 0; }
+.demo-launch small { max-width: 38em; font-size: 12px; }
+.demo-positions p { margin: 10px 0; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
+.demo-spots { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 5px; }
+.demo-spots button { font-size: 12px; min-height: 34px; padding-inline: 3px; }
+.demo-spots button[aria-pressed=true] { border-color: var(--run); color: var(--run); }

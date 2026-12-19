@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, notifyProjectsChanged, type Group, type ModuleInfo, type Project } from "../api";
+import { TryExample } from "../components/projects/Example";
 import { DropOverlay } from "../components/projects/DropOverlay";
 import { ProjectTable } from "../components/projects/ProjectTable";
 import { RenameDialog } from "../components/projects/RenameDialog";
@@ -141,6 +142,7 @@ export function ProjectsPage() {
           <p className="empty-title">{t("projects.emptyTitle")}</p>
           <p>{t("projects.emptyHint")}</p>
           <button type="button" className="primary" onClick={() => startNew()}>{t("projects.new")}</button>
+          <TryExample />
         </div>
       ) : (
         <ProjectTable projects={shown} groups={groups} noMatch={list.length > 0 && shown.length === 0} onRename={setRenaming} onDelete={remove}

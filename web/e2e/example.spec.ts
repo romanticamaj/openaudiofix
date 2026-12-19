@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ locale: "zh-TW", viewport: { width: 390, height: 820 } });
+
+test("first launch in Traditional Chinese → repair a synthetic example → navigate a known seam → delete", async ({ page }) => {
+  await page.goto("/#/new");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+  await page.getByRole("button", { name: "用 10 秒範例試修" }).click();
+  await expect(page.locator(".ws-play")).toBeInViewport({ timeout: 90_000 });
+  const pid = page.url().split("/").at(-1);
+  const marks = page.locator(".demo-positions");
+  await marks.locator("summary").click();
+  const spots = marks.getByRole("button");
+  await expect(spots).toHaveCount(32);
+  await spots.nth(16).click();
+  await expect(spots.nth(16)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ws-tc")).toHaveText("0:04.9 / 0:10.0");
+  await expect(page.locator(".ws-play")).toBeInViewport();
+  await expect(page.locator(".mini-win")).toHaveCSS("width", /px/);
+  await expect.poll(() => page.locator(".mini-win").evaluate((el) => parseFloat((el as HTMLElement).style.width))).toBeCloseTo(5);
+  await page.locator(".ws-play").click();
+  await expect(page.locator(".ws-tc")).not.toHaveText("0:04.9 / 0:10.0");
+  await page.locator(".ws-play").click();
+  await page.reload();
+  await expect(page.locator(".demo-positions")).toBeVisible();
+  await expect(page.locator("#project-inspector")).toBeVisible();
+  const bar = page.getByRole("banner");
+  await expect(bar.getByRole("link", { name: "所有專案" })).toHaveAttribute("href", "#/");
+  await expect(bar.getByRole("button", { name: "重新處理" })).toBeHidden();
+  await bar.getByRole("button", { name: "專案操作" }).click();
+  await page.getByRole("menuitem", { name: "重新處理" }).click();
+  await expect(bar.getByRole("button", { name: "開始修復" })).toBeEnabled();
+  await bar.getByRole("button", { name: "取消" }).click();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  const details = page.getByRole("button", { name: "檔案與步驟" });
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#project-inspector")).toBeHidden();
+  const width = () => page.locator("#panel-wave").evaluate((el) => el.clientWidth);
+  const full = await width();
+  await details.click();
+  await expect(page.locator("#project-inspector")).toBeVisible();
+  expect(full - await width()).toBeGreaterThan(240);
+  await details.click();
+  expect(await width()).toBe(full);
+  expect((await page.request.delete("/api/projects/" + pid)).ok()).toBe(true);
+  expect((await page.request.get("/api/projects/" + pid)).status()).toBe(404);
+});

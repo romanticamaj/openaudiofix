@@ -65,3 +65,8 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | Restoring a saved repair renewed the review token but did not re-enable its matching mix | `test_processed_mix_overload_and_stale_version_guard` |
 | Overlapping fade margins could skip a second plosive or sibilant | `test_adjacent_bursts_share_fade_space_without_skipping_the_second_edit` |
 | A rounded timestamp could read 0:60.0 just before a minute | `web/src/format.test.ts` (including hour rollover) |
+| First launch ignored the browser's preferred supported language | `web/src/i18n/i18n.test.ts` |
+| Starting the app and a worker together could both add the same database column | `tests/server/test_db.py::test_simultaneous_startup_migrates_a_legacy_database_once` |
+| Initial WAL setup could return a transient lock before the busy timeout | `tests/server/test_db.py::test_simultaneous_first_wal_setup_retries_only_a_transient_lock` |
+| A failed folder copy looked like a completed save, with no distinction between listening files and deliverables | `web/src/components/project/ExportDialog.test.tsx` |
+| Partial disk errors dropped already saved paths. Concurrent saves shared a predictable .part name | `test_save_error_reports_already_saved_files_and_keeps_downloads` (single and group), `test_concurrent_exports_do_not_replace_other_files_or_an_existing_part` |

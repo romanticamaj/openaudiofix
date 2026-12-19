@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## 0.5.0
 
+- Start with a disposable 10-second example, jump to known dropouts, and use the browser language until you select one in Settings. Expand file details on desktop or use the compact mobile header.
+- Group export links by use, distinguish working files from saved copies, retain partial saves and avoid overwriting files on concurrent saves.
+- Serialize first-run schema upgrades across workers. Exercise a real project through all five versions from 0.2.0.
+
 - Check microphone timing against the first track. Inspect shared sound matches, offset, clock drift and polarity before applying estimates. Use manual controls when evidence is insufficient.
 - Compare original or repaired tracks on a shared waveform with mute, solo, gain, polarity and optional bleed reduction. Save the controls, audition up to 30 seconds and render a separate stereo mix, aligned stems and manifest.
 - Opt into mains hum, mouth click, plosive and sibilance repairs. Try suggested voice edits locally, set strength and keep individual edits you prefer untreated.

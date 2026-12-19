@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import en from "./en.json";
 import zh from "./zh-TW.json";
-import { translate } from "./index";
+import { initialLang, translate } from "./index";
 
 test("both languages have exactly the same keys", () => {
   expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort());
@@ -31,4 +31,25 @@ test("placeholders are filled and unknown keys fall back", () => {
   expect(translate("en", "results.fixCounter", { k: 3, n: 10 })).toBe("Segment 3 / 10");
   expect(translate("zh-TW", "results.fixCounter", { k: 3, n: 10 })).toBe("試聽段 3 / 10");
   expect(translate("zh-TW", "no.such.key")).toBe("no.such.key");
+});
+
+test("first launch chooses the first supported browser language, manual choice always wins", () => {
+  const languages = vi.spyOn(navigator, "languages", "get");
+  const old = localStorage.getItem("afix.lang");
+  try {
+    localStorage.removeItem("afix.lang");
+    languages.mockReturnValue(["ja-JP", "zh-Hant-TW", "en-US"]);
+    expect(initialLang()).toBe("zh-TW");
+    localStorage.setItem("afix.lang", "en");
+    expect(initialLang()).toBe("en");
+    languages.mockReturnValue(["en-GB", "zh-TW"]);
+    localStorage.removeItem("afix.lang");
+    expect(initialLang()).toBe("en");
+    localStorage.setItem("afix.lang", "zh-TW");
+    expect(initialLang()).toBe("zh-TW");
+  } finally {
+    languages.mockRestore();
+    if (old == null) localStorage.removeItem("afix.lang");
+    else localStorage.setItem("afix.lang", old);
+  }
 });

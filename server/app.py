@@ -652,6 +652,36 @@ def create_app(data_dir=None, gpu=None):
                 "groups": [dict(g, mix_bytes=mix_bytes.get(g["id"], 0)) for g in db.list_groups(cx())],
                 "total_bytes": total, "free_bytes": st.free_bytes()}
 
+    @app.post("/api/examples/glitch")
+    def example():
+        """A deterministic, disposable recording. It needs neither a browser upload nor a model."""
+        from openaudiofix import synth
+
+        sr, seconds, channels, gap = 48000, 10, 2, 64
+        positions = synth.dropout_positions(sr, seconds, 32)
+        need = estimate_bytes(seconds, sr, channels, 2) + seconds * sr * channels * 3
+        if need > st.free_bytes():
+            raise disk_full(need)
+        audio = synth.speech_like(sr=sr, seconds=seconds + len(positions) * gap / sr + .01,
+                                  seed=12, channels=channels)
+        damaged = synth.quantise24(synth.inject_dropouts(audio, positions, gap)[:seconds * sr])
+        pid = st.create()
+        name = "OpenAudioFix Demo.wav"
+        dst = st.original_path(pid, name)
+        try:
+            sf.write(dst, damaged, sr, subtype="PCM_24")
+            stream = dict(index=0, codec="pcm_s24le", sr=sr, channels=channels)
+            conn = cx()
+            with db.immediate(conn):
+                db.create_project(conn, pid, name, state="scanning", original_file=dst.name,
+                                  streams=[stream], stream=0, duration_s=seconds, codec=stream["codec"],
+                                  example=dict(positions=positions, gap=gap))
+                db.enqueue(conn, pid, "scan", "cpu")
+        except BaseException:
+            st.delete(pid)
+            raise
+        return project_out(pid)
+
     @app.post("/api/projects")
     async def create_project(request: Request):
         # spec 4.1: refuse before reading the body when the upload alone cannot fit
@@ -991,12 +1021,7 @@ def create_app(data_dir=None, gpu=None):
         out, info = write_exports(p, body.float)
         local = can_open_folder(request)
         target, origin = export_target(p)
-        saved, save_error = [], None
-        if target:
-            try:
-                saved = fsbrowse.copy_into([ex / f["name"] for f in out], target)
-            except OSError as e:
-                save_error = f"Could not save into {target}: {e}"
+        saved, save_error = fsbrowse.save_exports([ex / f["name"] for f in out], target)
         folder = target if saved else (str(ex.resolve()) if local else None)
         return {"files": out, **info, "zip_url": f"/api/projects/{pid}/exports.zip?"
                 + "&".join(f"name={quote(f['name'])}" for f in out),
@@ -1170,12 +1195,7 @@ def create_app(data_dir=None, gpu=None):
             summary.parent.mkdir(exist_ok=True)
             write_text_atomic(summary, json.dumps(creator.summary(g, all_members), ensure_ascii=False, indent=2))
             paths.append(summary)
-        saved, save_error = [], None
-        if target:
-            try:
-                saved = fsbrowse.copy_into(paths, target)
-            except OSError as e:
-                save_error = f"Could not save into {target}: {e}"
+        saved, save_error = fsbrowse.save_exports(paths, target)
         names = [f"{t['id']}/{f['name']}" for t in tracks for f in t["files"]]
         return {"tracks": tracks, "float": body.float, "skipped": [m["id"] for m in waiting],
                 "zip_url": f"/api/groups/{gid}/exports.zip?" + "&".join(f"f={quote(n)}" for n in names),

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api, type AppSettings, type GroupDetail, type GroupExportResult } from "../../api";
 import { useT } from "../../i18n";
 import { href } from "../../router";
+import { ExportFiles, ExportReceipt } from "../project/ExportReceipt";
 import { OutputInfo } from "../project/OutputInfo";
 import { OutputChoice, peaksOver } from "../project/OutputChoice";
 import { useToast } from "../ui/Toast";
@@ -66,7 +67,6 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
     try {
       const r = await api.exportGroup(group.id, useFloat, extras);
       setRes(r);
-      if (r.save_error) toast.error(new Error(r.save_error));
     } catch (e) {
       toast.error(e);
     } finally {
@@ -116,11 +116,7 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
 
           {res ? (
             <section className="exm-result" aria-live="polite">
-              <div className="exm-done-text">
-                <strong>{t("export.done")}</strong>
-                {res.saved.length ? <span className="export-folder">{t("export.savedTo", { n: res.saved.length, folder: res.target ?? "" })}</span> : null}
-              </div>
-              {res.save_error ? <p className="export-folder err">{res.save_error}</p> : null}
+              <ExportReceipt result={res} />
               {batch && !!res.skipped?.length && <p role="status">{t("batch.skipped", { n: res.skipped.length })}</p>}
               {res.tracks.map((tr) => (
                 <div key={tr.id} className="exm-track">
@@ -128,14 +124,7 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
                     {tr.gain_db < 0 ? <span className="muted exm-track-gain"> · {t("group.export.trackGain", { db: Math.abs(tr.gain_db).toFixed(1) })}</span> : null}
                   </div>
                   <OutputInfo project={group.tracks.find((p) => p.id === tr.id)!} float={useFloat} result={tr} />
-                  <ul className="exm-files">
-                    {tr.files.map((f) => (
-                      <li key={f.url}>
-                        <span className="exm-kind muted">{t(`export.${f.kind}`)}</span>
-                        <a href={f.url} download={f.name}>{f.name}</a>
-                      </li>
-                    ))}
-                  </ul>
+                  <ExportFiles files={tr.files} />
                 </div>
               ))}
             </section>

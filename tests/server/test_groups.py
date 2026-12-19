@@ -81,6 +81,29 @@ def test_length_spread_uses_decoded_samples(client, tmp_path):
     assert client.get(f"/api/groups/{gid}").json()["checks"]["length_spread_s"] == 0.25
 
 
+def test_group_export_of_10_and_12_second_mics_preserves_each_sample_clock(client, tmp_path):
+    gid = None
+    specs = [(10, 48000), (12, 44100)]
+    for sec, sr in specs:
+        path = tmp_path / f"mic-{sec}.wav"
+        t = np.arange(sec * sr) / sr
+        sf.write(path, .4 * np.sin(2 * np.pi * 312 * t), sr, subtype="PCM_24")
+        response = up(client, path, **({"group": gid} if gid else {"group_name": "Two clocks"}))
+        gid = response.json()["group_id"]
+    drain(client)
+    url = f"/api/groups/{gid}"
+    checks = client.get(url).json()["checks"]
+    assert checks["length_spread_s"] == 2 and set(checks["sample_rates"]) == {44100, 48000}
+    assert client.post(url + "/run", json={"modules": ["glitch"]}).is_success
+    drain(client)
+    export = client.post(url + "/export", json={}).json()
+    assert len(export["tracks"]) == len(specs)
+    for tr, (sec, sr) in zip(export["tracks"], specs):
+        audio = client.get(tr["files"][0]["url"])
+        meta = sf.info(io.BytesIO(audio.content))
+        assert (meta.frames, meta.samplerate, meta.subtype) == (sec * sr, sr, "PCM_24")
+
+
 def test_upload_into_a_missing_group_keeps_nothing(client, tmp_path):
     p = wav(tmp_path, "a.wav", 0.5)
     r = up(client, p, group="0123456789ab")

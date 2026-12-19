@@ -22,6 +22,14 @@ export function initialLang(): Lang {
   } catch {
     /* storage unavailable */
   }
+  if (typeof navigator !== "undefined") {
+    const preferred = navigator.languages?.length ? navigator.languages : [navigator.language];
+    for (const tag of preferred) {
+      const language = tag?.toLowerCase().split("-")[0];
+      if (language === "zh") return "zh-TW";
+      if (language === "en") return "en";
+    }
+  }
   return "en";
 }
 

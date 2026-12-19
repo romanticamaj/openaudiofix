@@ -56,6 +56,7 @@ test("ready: one choice for all tracks, on when any track found it, Start all ru
   expect(await screen.findByText("host.wav")).toBeTruthy();
   await waitFor(() => expect(sw(/Glitch repair/).checked).toBe(true)); // only the guest track found glitches
   expect(sw(/Declip/).checked).toBe(false);
+  expect(screen.getByText("Detected on 1 of 2 tracks")).toBeTruthy();
   const cards = screen.getAllByRole("listitem").filter((li) => li.classList.contains("track-card"));
   expect(cards.map((c) => c.querySelector(".track-name")?.textContent)).toEqual(["host.wav", "guest.wav"]);
   expect(within(cards[0]).getByText("No problems found")).toBeTruthy();
@@ -63,6 +64,13 @@ test("ready: one choice for all tracks, on when any track found it, Start all ru
   fireEvent.click(bar().getByRole("button", { name: "Start all" }));
   await waitFor(() => expect(apiMod.api.runGroup).toHaveBeenCalledWith("g1", ["glitch"], {}));
   expect(await bar().findByRole("button", { name: "Cancel all" })).toBeTruthy();
+});
+
+test("batch findings count files with a scan, independently from event counts", async () => {
+  current = { ...grp(two()), kind: "batch" };
+  renderPage();
+  expect(await screen.findByText("Detected in 1 of 2 files")).toBeTruthy();
+  expect(screen.queryByText(/Detected on .* tracks/)).toBeNull();
 });
 
 test("lengths and sample rates that differ are mentioned, calmly", async () => {
@@ -137,6 +145,7 @@ test("export all: one call for the group; files per track, each track's own leve
   await waitFor(() => expect(apiMod.api.exportGroup).toHaveBeenCalledWith("g1", false, false));
   expect(await dlg.findByText("host_afix.wav")).toBeTruthy();
   expect(dlg.getByText("guest_afix.wav")).toBeTruthy();
+  expect(dlg.getAllByRole("list", { name: "Main audio" })).toHaveLength(2);
   expect(dlg.getAllByText(/lowered 1.2 dB/)).toHaveLength(1); // only the track that needed it
   expect(dlg.getByText("guest_afix.wav").closest(".exm-track")!.textContent).not.toMatch(/lowered/);
   expect(dlg.getByRole("link", { name: "Download all (zip)" }).getAttribute("href")).toBe("/zip");

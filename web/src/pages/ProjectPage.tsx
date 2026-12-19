@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, notifyProjectsChanged, type FixRow, type GroupDetail, type Project } from "../api";
 import { ErrorBox } from "../components/ErrorBox";
 import { ProgressView } from "../components/ProgressView";
@@ -10,6 +10,7 @@ import { FixList } from "../components/project/FixList";
 import { peaksOver } from "../components/project/OutputChoice";
 import { Inspector } from "../components/project/Inspector";
 import { RenameInline } from "../components/project/RenameInline";
+import { ExamplePositions } from "../components/projects/Example";
 import { DoneSummary } from "../components/project/DoneSummary";
 import { DetectionSummary, FailedCard, ScanCard } from "../components/project/StatePanels";
 import { useModuleChoice } from "../components/project/useModuleChoice";
@@ -17,6 +18,7 @@ import { useResultsTransport } from "../components/project/useResultsTransport";
 import { DeliveryPanel } from "../components/project/DeliveryPanel";
 import { TrialPanel } from "../components/project/TrialPanel";
 import { Workspace } from "../components/project/Workspace";
+import { ShellContext } from "../components/shell/ShellContext";
 import { Topbar } from "../components/shell/Topbar";
 import { Badge } from "../components/ui/Badge";
 import { Menu } from "../components/ui/Menu";
@@ -87,6 +89,19 @@ function ProjectPageInner({ id }: { id: string }) {
   );
 }
 
+function useCompactHeader() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.("(max-width: 759.98px)");
+    if (!media) return;
+    const resize = () => setNarrow(media.matches);
+    resize();
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  return narrow;
+}
+
 function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloat, back }: {
   p: Project; setP: (p: Project) => void; err: ApiError | null; load: () => Promise<void>;
   rechoose: boolean; setRechoose: (v: boolean) => void; float: boolean; setFloat: (v: boolean) => void;
@@ -94,10 +109,13 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
 }) {
   const { t } = useT();
   const toast = useToast();
+  const narrow = useCompactHeader();
+  const { openNav } = useContext(ShellContext);
   const choosing = p.state === "ready" || rechoose;
   const choice = useModuleChoice(p, choosing);
   const [busy, setBusy] = useState(false);
   const [confirmRun, setConfirmRun] = useState(false);
+  const [details, setDetails] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [menuConfirm, setMenuConfirm] = useState<"clean" | "delete" | null>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -172,7 +190,9 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
     const cleaned = !!p.result?.cleaned;
     actions = (
       <>
-        <button type="button" onClick={() => setRechoose(true)}>{t("project.reprocess")}</button>
+        <button type="button" className="inspector-toggle" aria-expanded={details} aria-controls="project-inspector"
+                onClick={() => setDetails((v) => !v)}>{t("inspector.toggle")}</button>
+        {!narrow && <button type="button" onClick={() => setRechoose(true)}>{t("project.reprocess")}</button>}
         <span className="pop-anchor">
           <button ref={exportRef} type="button" className="primary" aria-expanded={exportOpen} onClick={() => setExportOpen((o) => !o)}>
             {t("export.go")}
@@ -183,6 +203,10 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
           label={t("projects.actions")}
           onOpenChange={(open) => { if (!open) setMenuConfirm(null); }}
           items={[
+            ...(narrow ? [
+              { label: t("project.reprocess"), onSelect: () => setRechoose(true) },
+              { label: t("nav.open"), onSelect: openNav },
+            ] : []),
             { label: t("project.rename"), onSelect: () => setRenaming(true) },
             {
               label: menuConfirm === "clean" ? t("project.cleanConfirm") + (p.cleanable_bytes == null ? "" : " · " + fmtBytes(p.cleanable_bytes)) : t("project.clean"),
@@ -208,7 +232,7 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
   let centre: JSX.Element | null = null;
   if (p.state === "needs_stream") centre = <StreamPicker project={p} onChoose={chooseStream} busy={busy} />;
   else if (p.state === "scanning") centre = <ScanCard project={p} onCancel={cancel} busy={busy} />;
-  else if (choosing) centre = <><DetectionSummary project={p} /><TrialPanel project={p} choice={choice} /></>;
+  else if (choosing) centre = <><DetectionSummary project={p} modules={choice.mods} /><TrialPanel project={p} choice={choice} /></>;
   else if (p.state === "processing") centre = <ProgressView project={p} />;
   else if (!done) centre = <FailedCard project={p} />;
 
@@ -217,11 +241,14 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
       <Topbar
         crumbs={[back, ...(gid && group ? [<a key="group" href={href({ name: "group", id: gid })}>{group.name}</a>] : []),
                  <RenameInline key="name" name={p.name} onSave={rename} editing={renaming} onEditingChange={setRenaming} />]}
+        backLink={narrow && done ? (gid && group
+          ? { url: href({ name: "group", id: gid }), label: group.name }
+          : { url: href({ name: "home" }), label: t("common.back") }) : undefined}
         badge={<Badge state={p.state} />}
         actions={actions}
       />
       {group && group.kind !== "batch" && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
-      <div className={done ? "project-grid with-list" : "project-grid"}>
+      <div className={done ? "project-grid with-list" + (details ? " details-open" : "") : "project-grid"}>
         {done && <DoneArea key={p.result?.rev} project={p} err={err} update={setP} shared={group?.kind === "multitrack"} />}
         <Inspector project={p} choice={choice} editable={choosing} float={float} onFloat={setFloat} />
         {!done && (
@@ -272,6 +299,12 @@ function DoneArea({ project, err, update, shared }: { shared: boolean; project: 
         <ErrorBox error={err} />
         <DoneSummary project={project} />
         <Workspace project={project} rt={rt} view={view} onView={setView} />
+        <ExamplePositions project={project} seek={(at) => {
+          setSelected(null);
+          tp.setLoop(null);
+          tp.seek(Math.max(0, at-.2));
+          setView({ t0: Math.max(0, at-.25), t1: Math.min(duration, at+.25) });
+        }} />
         <DeliveryPanel project={project} />
         <VersionHistory project={project} update={update} transport={tp} />
       </div>

@@ -4,10 +4,12 @@ Only folders are listed, never files. The browser is offered to a browser on the
 (see app.can_browse). In a container the listing is confined to AFIX_BROWSE_ROOTS (default: the work-data
 folder), the folders mounted from the host.
 """
+import errno
 import os
 import shutil
 import string
 import sys
+import tempfile
 from pathlib import Path
 
 from openaudiofix import paths
@@ -74,27 +76,67 @@ def list_dirs(path):
 def unique_name(folder, name):
     """`name`, or "stem (2).ext", "stem (3).ext"... when the folder already has a file of that name."""
     target = Path(folder) / name
-    if not target.exists():
+    if not os.path.lexists(target):
         return target
     stem, ext = os.path.splitext(name)
     n = 2
-    while (Path(folder) / f"{stem} ({n}){ext}").exists():
+    while os.path.lexists(Path(folder) / f"{stem} ({n}){ext}"):
         n += 1
     return Path(folder) / f"{stem} ({n}){ext}"
 
 
-def copy_into(files, folder):
-    """Copy each file into `folder` without overwriting anything there; returns the paths written."""
+def _publish_new(tmp, dst):
+    """Publish a completed file without replacing an existing name, even under contention."""
+    if os.name == "nt":
+        os.rename(tmp, dst)  # Windows refuses to replace an existing destination
+        return
+    try:
+        os.link(tmp, dst)
+    except OSError as exc:
+        if exc.errno not in (errno.EPERM, errno.ENOTSUP, errno.ENOSYS, errno.EXDEV):
+            raise
+        # Filesystems without links (e.g. removable FAT volumes).
+        with tmp.open("rb") as source:
+            target = dst.open("xb")
+            try:
+                with target:
+                    shutil.copyfileobj(source, target)
+            except BaseException:
+                dst.unlink(missing_ok=True)
+                raise
+
+
+def _copies(files, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    out = []
     for f in files:
-        dst = unique_name(folder, Path(f).name)
-        tmp = dst.with_name(dst.name + ".part")
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".afix-", suffix=".part", delete=False) as stream:
+            tmp = Path(stream.name)
         try:
             shutil.copyfile(f, tmp)
-            os.replace(tmp, dst)
+            while True:
+                dst = unique_name(folder, Path(f).name)
+                try:
+                    _publish_new(tmp, dst)
+                except FileExistsError:
+                    continue  # another exporter took the name after the lookup
+                break
         finally:
             tmp.unlink(missing_ok=True)
-        out.append(str(dst))
-    return out
+        yield str(dst)
+
+
+def copy_into(files, folder):
+    """Copy each file into the chosen folder without overwriting existing files."""
+    return list(_copies(files, folder))
+
+
+def save_exports(files, folder):
+    """Report the actual names already saved if a later copy runs out of space."""
+    saved = []
+    if folder:
+        try:
+            saved.extend(_copies(files, folder))
+        except OSError as exc:
+            return saved, f"Could not save into {folder}: {exc}"
+    return saved, None

@@ -1,7 +1,10 @@
 import ast
 import pathlib
+import sqlite3
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import pytest
 
@@ -12,6 +15,61 @@ from server import db, errors
 @pytest.fixture
 def conn(tmp_path):
     return db.connect(tmp_path / "afix.db")
+
+
+def test_simultaneous_startup_migrates_a_legacy_database_once(tmp_path, monkeypatch):
+    path = tmp_path / "afix.db"
+    with closing(sqlite3.connect(path, isolation_level=None)) as old:
+        old.execute("PRAGMA journal_mode=WAL")
+        old.executescript(db.SCHEMA)
+        old.execute("INSERT INTO groups(id,name,created) VALUES ('g','interview',1)")
+
+    # Both the launcher and worker can observe the same pre-upgrade columns.
+    before_upgrade = threading.Barrier(2)
+
+    class RacingConnection(sqlite3.Connection):
+        synchronized = False
+
+        def execute(self, sql, *args, **kwargs):
+            cur = super().execute(sql, *args, **kwargs)
+            if sql == "PRAGMA table_info(groups)" and not self.in_transaction and not self.synchronized:
+                self.synchronized = True
+                snapshot = cur.fetchall()
+                before_upgrade.wait(timeout=10)
+                return iter(snapshot)
+            return cur
+
+    connect = sqlite3.connect
+    monkeypatch.setattr(db.sqlite3, "connect", lambda *a, **kw: connect(*a, factory=RacingConnection, **kw))
+
+    def boot():
+        with closing(db.connect(path)) as conn:
+            assert set(db.ADDED_COLS) <= {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
+            assert set(db.JOB_ADDED_COLS) <= {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
+            assert tuple(conn.execute("SELECT name, kind FROM groups").fetchone()) == ("interview", "multitrack")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(boot) for _ in range(2)]
+        for job in jobs:
+            job.result(timeout=20)
+
+
+def test_simultaneous_first_wal_setup_retries_only_a_transient_lock(tmp_path, monkeypatch):
+    failures = ["database is locked", "database is locked"]
+
+    class LockedConnection(sqlite3.Connection):
+        def execute(self, sql, *args, **kwargs):
+            if sql == "PRAGMA journal_mode=WAL" and failures:
+                raise sqlite3.OperationalError(failures.pop())
+            return super().execute(sql, *args, **kwargs)
+
+    connect = sqlite3.connect
+    monkeypatch.setattr(db.sqlite3, "connect", lambda *a, **kw: connect(*a, factory=LockedConnection, **kw))
+    with closing(db.connect(tmp_path / "store.db")) as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    failures.append("disk I/O error")
+    with pytest.raises(sqlite3.OperationalError, match="disk I/O error"):
+        db.connect(tmp_path / "broken.db")
 
 
 def test_project_roundtrip_with_json_fields(conn):

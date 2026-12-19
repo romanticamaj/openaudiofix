@@ -293,7 +293,14 @@ class Worker:
         fields = dict(sr=s.sr, channels=int(s.audio.shape[1]), subtype=s.subtype, wav_original=s.wav_path is not None,
                       lossy=s.lossy, codec=s.codec, duration_s=round(len(s.audio) / s.sr, 3), samples=len(s.audio),
                       has_video=pr.has_video, scan=scans, state="ready", error=None)
-        return {"modules": list(scans)}, lambda: db.update_project(self.conn, pid, **fields)
+
+        def after():
+            if p.get("example"):
+                # The example button explicitly requests a scan and one CPU Glitch repair.
+                fields.update(state="processing", modules=["glitch"], params={})
+                db.enqueue(self.conn, pid, "repair", "cpu", "glitch", 0)
+            db.update_project(self.conn, pid, **fields)
+        return {"modules": list(scans)}, after
 
     def _repair(self, job):
         pid, seq, mid = job["project_id"], int(job["seq"]), job["module"]

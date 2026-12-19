@@ -1,13 +1,16 @@
 """Settings, the folder browser, export folders and moving the work data (phase 1 of the voicebox-style rework)."""
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
 
 import server.app as appmod
 from openaudiofix import paths
-from server import locations
+from server import fsbrowse, locations
 from server.app import create_app
 from server.worker import Worker
 
@@ -262,3 +265,68 @@ def test_windows_keeps_models_already_in_the_old_cache_folder(monkeypatch, tmp_p
 
 def test_the_test_suite_itself_never_saves_exports_into_the_real_documents_folder():
     assert os.environ["AFIX_DEFAULT_EXPORT"] == "" and locations.default_export() is None
+
+
+@pytest.mark.parametrize("group", [False, True], ids=["single", "multitrack"])
+def test_save_error_reports_already_saved_files_and_keeps_downloads(local, tmp_path, monkeypatch, group):
+    if group:
+        ids = [upload(local, _clipped(tmp_path)).json()["id"] for _ in range(2)]
+        drain(local)
+        g = local.post("/api/groups", json={"name": "Pair", "projects": ids}).json()
+        path = "/api/groups/" + g["id"]
+        assert local.post(path + "/run", json={"modules": ["glitch"]}).is_success
+        drain(local)
+    else:
+        path = "/api/projects/" + _done_project(local, tmp_path)
+    folder = tmp_path / "delivery"
+    folder.mkdir()
+    assert local.put("/api/settings", json={"export_dir": str(folder)}).is_success
+    copy = fsbrowse.shutil.copyfile
+    copied = []
+
+    def full_disk(source, dest, *args, **kw):
+        if folder in Path(dest).parents:
+            if copied:
+                raise OSError("test disk full")
+            copied.append(Path(source).read_bytes())
+        return copy(source, dest, *args, **kw)
+
+    monkeypatch.setattr(fsbrowse.shutil, "copyfile", full_disk)
+    result = local.post(path + "/export", json={}).json()
+    assert "test disk full" in result["save_error"]
+    assert len(result["saved"]) == 1
+    saved = Path(result["saved"][0])
+    assert saved.read_bytes() == copied[0] and list(saved.parent.iterdir()) == [saved]
+    assert result["folder"] == str(saved.parent)
+    assert local.get(result["zip_url"]).content.startswith(b"PK")
+    files = [f for tr in result["tracks"] for f in tr["files"]] if group else result["files"]
+    assert all(local.get(f["url"]).is_success for f in files)
+
+
+def test_concurrent_exports_do_not_replace_other_files_or_an_existing_part(tmp_path, monkeypatch):
+    folder = tmp_path / "delivered"
+    folder.mkdir()
+    owned = folder / "show.wav.part"
+    owned.write_bytes(b"unrelated")
+    sources = []
+    for number in range(4):
+        source = tmp_path / str(number) / "show.wav"
+        source.parent.mkdir()
+        source.write_bytes(bytes([number]) * 1024)
+        sources.append(source)
+    ready = Barrier(len(sources))
+    original = fsbrowse.unique_name
+
+    def overlap(directory, name):
+        dst = original(directory, name)
+        if dst.name == "show.wav":
+            ready.wait(timeout=10)
+        return dst
+
+    monkeypatch.setattr(fsbrowse, "unique_name", overlap)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        paths = list(pool.map(lambda f: Path(fsbrowse.copy_into([f], folder)[0]), sources))
+    assert len(set(paths)) == len(sources)
+    assert [p.read_bytes() for p in paths] == [p.read_bytes() for p in sources]
+    assert owned.read_bytes() == b"unrelated"
+    assert set(folder.iterdir()) == {*paths, owned}

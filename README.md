@@ -86,6 +86,10 @@ These features are in the source checkout. The published 0.2.0 images below cont
 
 ## Quick start
 
+In the current checkout, open **New project → Try a 10-second example**. The app generates a stereo recording locally, inserts 32 dropouts and runs Glitch repair on CPU. Open **Example recording** below the waveform and select a time. Press **1** for Original, **2** for Processed or **3** for the gain-adjusted difference. Some dropouts in quiet passages need no repair. Delete the example like any other project.
+
+For an export you want to keep, select a folder or download a copy. The results window groups files by use. Expand the saved count to check the actual paths, including numbered duplicates. Deleting a project also removes its working downloads.
+
 For the current checkout use `docker compose up --build` or the local install below. The example image is a
 published baseline and may lack newer features.
 

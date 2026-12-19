@@ -30,6 +30,7 @@ export type VersionInfo = {
 };
 export type Decision = "listened" | "flag" | "clear" | "keep" | "apply";
 export type Project = {
+  example?: { positions: number[]; gap: number } | null;
   trial_preview?: Trial;
   versions?: VersionInfo[]; run_id?: string | null;
   id: string; name: string; created: number; state: string; sr: number | null; channels: number | null;
@@ -161,6 +162,7 @@ const G = (id: string) => `/api/groups/${id}`;
 
 export const api = {
   health: () => req<Health>("GET", "/api/health"),
+  example: () => req<Project>("POST", "/api/examples/glitch"),
   projects: () => req<{ projects: Project[]; groups?: Group[]; total_bytes: number; free_bytes: number }>("GET", "/api/projects"),
   group: (id: string) => req<GroupDetail>("GET", G(id)),
   renameGroup: (id: string, name: string) => req<GroupDetail>("PATCH", G(id), { name }),

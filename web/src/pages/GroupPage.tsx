@@ -263,7 +263,7 @@ function GroupView({ g, setG, err, load, back }: {
           <section className="insp-sec">
             <h6>{t("inspector.modules")} <span>{t(batch ? "batch.settings" : "group.sameForAll")}</span></h6>
             {choosing && <Presets choice={choice} />}
-            <ModuleCards project={merged} choice={choice} editable={choosing} />
+            <ModuleCards project={merged} choice={choice} editable={choosing} group={g} />
           </section>
         </aside>
         <div className="project-centre">

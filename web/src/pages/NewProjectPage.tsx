@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, notifyProjectsChanged, upload, type Project } from "../api";
+import { TryExample } from "../components/projects/Example";
 import { DropOverlay } from "../components/projects/DropOverlay";
 import { Topbar } from "../components/shell/Topbar";
 import { useToast } from "../components/ui/Toast";
@@ -107,17 +108,20 @@ export function NewProjectPage() {
       <DropOverlay onFiles={add} />
       <div className="newp">
         {rows.length === 0 ? (
-          <button type="button" className="newp-zone" onClick={choose}>
-            <span className="newp-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-              </svg>
-            </span>
-            <strong className="newp-zone-title">{t("newp.drop")}</strong>
-            <span className="newp-zone-sub">{t("newp.dropSub")}</span>
-            <span className="newp-choose">{t("newp.choose")}</span>
-            <span className="newp-formats">{t("newp.formats")}</span>
-          </button>
+          <>
+            <button type="button" className="newp-zone" onClick={choose}>
+              <span className="newp-ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                </svg>
+              </span>
+              <strong className="newp-zone-title">{t("newp.drop")}</strong>
+              <span className="newp-zone-sub">{t("newp.dropSub")}</span>
+              <span className="newp-choose">{t("newp.choose")}</span>
+              <span className="newp-formats">{t("newp.formats")}</span>
+            </button>
+            <TryExample />
+          </>
         ) : (
           <>
             {multi && <div className="ws-seg import-mode" role="group" aria-label={t("batch.mode")}>

@@ -8,6 +8,21 @@
 
 整套包含 TypeScript、Vitest、正式建置、Chromium、Python。Docker 與私人素材另列。所有專案都使用隔離測試目錄，清理與刪除測試不可指向正式工作資料。公開的語音鏈測試使用可重現的能量偵測替身。若 AFIX_MODELS 內有雜湊符合版本的 Silero，再跑真實錄音整合測試。
 
+## 跨版本實測
+
+用 [升級檢查](../tests/check_upgrade.py) 從 v0.2.0 建立雙軌專案。依序在各版原始碼開啟同一個暫存資料庫，驗證清理後重匯、標為待確認、重新修復、還原、命名預設、試修和混音。每階段都從群組 ZIP 讀回兩個 WAV，分別比對 v0.2.0 的 SHA-256，檢查匯出內容有無變動。這裡驗證沿用相同成果時的相容性。啟用新模組後聲音可能改變。
+
+提供前面四個版本的原始碼根目錄，最後一個預設為目前版本。每個目錄必須包含該版的 tests、server、openaudiofix。可用 Git archive 將各版取到獨立暫存資料夾。
+
+```powershell
+.venv/Scripts/python -m tests.check_upgrade .venv/verify020 .venv/verify021 .venv/verify030 .venv/verify040
+```
+
+- [範例 API](../tests/server/test_example.py) 與 [繁中瀏覽器操作](../web/e2e/example.spec.ts) 驗證首次語言、免上傳試修、已知位置、播放、重整、手機返回與重跑、桌面收合、刪除及磁碟不足。
+- [資料庫](../tests/server/test_db.py) 令兩個連線同時讀取舊欄位，再競爭升級。另測 WAL 初始化鎖定，只重試短暫鎖定，其他 I/O 錯誤直接回報。
+- [分軌匯出](../tests/server/test_groups.py) 實測 10 秒 48 kHz 與 12 秒 44.1 kHz，保留各自的取樣率、PCM24 與樣本數。另以 [四份同名檔案](../tests/server/test_settings_api.py) 同時匯出，檢查內容不互蓋、保留原有 .part、磁碟寫滿仍顯示先前成功路徑並能下載 ZIP。
+- 實際介面可見[桌面審聽](screenshots/v050-review-zh-TW.png)、[手機審聽](screenshots/v050-mobile-zh-TW.png)及[同步與混聽](screenshots/v050-mix-zh-TW.png)。畫面來自合成錄音與 CPU 測試環境。
+
 ## 0.2.1　匯出與介面修補
 
 | 功能 | 驗收標準 | 自動化測試 |

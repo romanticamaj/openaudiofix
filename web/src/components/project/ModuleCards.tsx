@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ModuleInfo, ParamValue, Project } from "../../api";
+import type { GroupDetail, ModuleInfo, ParamValue, Project } from "../../api";
 import { useT } from "../../i18n";
 import { href } from "../../router";
 import { foundText, type ModuleChoice } from "./useModuleChoice";
@@ -27,7 +27,9 @@ export function ModuleIcon({ id, small }: { id: string; small?: boolean }) {
   );
 }
 
-export function ModuleCards({ project, choice, editable }: { project: Project; choice: ModuleChoice; editable: boolean }) {
+export function ModuleCards({ project, choice, editable, group }: {
+  project: Project; choice: ModuleChoice; editable: boolean; group?: GroupDetail;
+}) {
   const { t } = useT();
   // settings stay folded until asked for: the card stays one glance, with a summary of the current values
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -38,6 +40,9 @@ export function ModuleCards({ project, choice, editable }: { project: Project; c
         const name = t(`module.${m.id}`);
         const step = (editable ? choice.chosen : project.modules ?? []).indexOf(m.id);
         const found = foundText(t, project, m.id);
+        const scans = group && m.id !== "denoise" && m.id !== "speech"
+          ? group.tracks.map((p) => p.scan?.[m.id]).filter(Boolean) : [];
+        const affected = scans.filter((s) => s?.detected).length;
         const values = editable ? choice.settings[m.id] : project.params?.[m.id];
         const showSettings = !!choice.on[m.id] && usable && !!values && Object.keys(values).length > 0;
         return (
@@ -47,6 +52,8 @@ export function ModuleCards({ project, choice, editable }: { project: Project; c
             <div className="mod-text">
               <b>{step >= 0 && <span className="step-number" aria-hidden="true">{step + 1}</span>}{name}</b>
               {found ? <small>{found}</small> : null}
+              {affected > 0 && <small className="mod-count">{t(group?.kind === "batch" ? "batch.affected" : "group.affected",
+                { n: affected, total: scans.length })}</small>}
               {t(`module.${m.id}.effect`) !== `module.${m.id}.effect` ? <small className="mod-effect">{t(`module.${m.id}.effect`)}</small> : null}
               {!usable && m.device === "gpu" ? (
                 <small><a href={href({ name: "modules" })}>{t("module.install")}</a></small>

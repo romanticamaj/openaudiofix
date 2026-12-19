@@ -26,7 +26,7 @@ export function Inspector({ project: p, choice, editable, float, onFloat }: {
   const timing = run.steps.map((r) => ({ label: r.module ? t(`module.${r.module}`) : t("progress.finalize"), secs: r.secs }));
   const total = run.total;
   return (
-    <aside className="inspector">
+    <aside id="project-inspector" className="inspector">
       <section className="insp-sec">
         <h6>{t("inspector.file")}</h6>
         <dl className="kv">
