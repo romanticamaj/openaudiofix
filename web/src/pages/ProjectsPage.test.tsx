@@ -274,3 +274,26 @@ test("the first project can be a disposable ten-second example, with an error an
   expect(example).toHaveBeenCalledTimes(2);
   expect(apiMod.upload).not.toHaveBeenCalled();
 });
+
+test("an earlier background refresh cannot put a deleted project back in the table", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    renderPage();
+    await screen.findByText("訪談.wav");
+    type List = Awaited<ReturnType<typeof apiMod.api.projects>>;
+    let release!: (value: List) => void;
+    const delayed = new Promise<List>((resolve) => { release = resolve; });
+    vi.mocked(apiMod.api.projects).mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce({ ...listing, projects: listing.projects.slice(1), total_bytes: 0 } as unknown as List);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3050); });
+    expect(apiMod.api.projects).toHaveBeenCalledTimes(2);
+    openMenu("訪談.wav");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete for good?" }));
+    await waitFor(() => expect(screen.queryByText("訪談.wav")).toBeNull());
+    await act(async () => { release(listing as unknown as List); });
+    expect(screen.queryByText("訪談.wav")).toBeNull();
+    expect(rows()).toHaveLength(3);
+    expect(screen.queryByText(/2.0 KB used by projects/)).toBeNull();
+  } finally { vi.useRealTimers(); }
+});

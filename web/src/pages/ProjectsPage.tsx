@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, notifyProjectsChanged, type Group, type ModuleInfo, type Project } from "../api";
+import { useProjectList } from "../components/projects/useProjectList";
 import { TryExample } from "../components/projects/Example";
 import { DropOverlay } from "../components/projects/DropOverlay";
 import { ProjectTable } from "../components/projects/ProjectTable";
@@ -28,10 +29,7 @@ function loadSort(): Sort {
 export function ProjectsPage() {
   const { t } = useT();
   const toast = useToast();
-  const [list, setList] = useState<Project[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [usage, setUsage] = useState({ total: 0, free: 0 });
+  const { projects: list, groups, loaded, usage, refresh } = useProjectList();
   const [gpu, setGpu] = useState<ModuleInfo | undefined>();
   const [q, setQ] = useState("");
   const [group, setGroup] = useState<GroupFilter>("all");
@@ -44,15 +42,8 @@ export function ProjectsPage() {
   const [renamingGroup, setRenamingGroup] = useState<Group | null>(null);
 
   // silent: background polling never toasts, so a down server cannot stack errors every 3 s.
-  const load = useCallback(async (silent = false) => {
-    try {
-      const r = await api.projects();
-      setList(r.projects);
-      setGroups(r.groups ?? []);
-      setUsage({ total: r.total_bytes, free: r.free_bytes });
-      setLoaded(true);
-    } catch (e) { if (!silent) toast.error(e); }
-  }, [toast]);
+  const load = useCallback((silent = false) =>
+    refresh().catch((e) => { if (!silent) toast.error(e); }), [refresh, toast]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     api.modules().then((r) => setGpu(r.modules.find((m) => m.device === "gpu"))).catch(() => {});

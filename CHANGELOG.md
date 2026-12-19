@@ -8,7 +8,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Group export links by use, distinguish working files from saved copies, retain partial saves and avoid overwriting files on concurrent saves.
 - Serialize first-run schema upgrades across workers. Exercise a real project through all five versions from 0.2.0.
 - Show progress and the suggested repair first on phones and tablets.
-- Keep the active project or group in view during imports. Ignore late inventory responses after a rename.
+- Keep the active project or group in view during imports. Ignore late inventory responses after renaming or deleting projects.
 - Serve the spectrogram even if a simultaneous viewer, cleanup or a full disk prevents caching the PNG.
 - Report blocked or failed playback and slow starts. Retry a broken preview without running the repair again.
 - Identify deferred and unsupported checks, show the correct difference gain and reserve local byte-preservation claims for local repairs.

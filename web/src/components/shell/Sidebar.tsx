@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, MODULES_CHANGED, PROJECTS_CHANGED, type Group, type ModuleInfo, type Project } from "../../api";
+import { useCallback, useEffect, useState } from "react";
+import { api, MODULES_CHANGED, PROJECTS_CHANGED, type ModuleInfo } from "../../api";
+import { useProjectList } from "../projects/useProjectList";
 import { useT } from "../../i18n";
 import { href, type Route } from "../../router";
 import { groupState, stateGroup, TONE } from "../../status";
@@ -9,22 +10,10 @@ const BUSY = new Set(["scanning", "processing"]);
 
 export function Sidebar({ route, open, onClose }: { route: Route; open: boolean; onClose: () => void }) {
   const { t } = useT();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
+  const { projects, groups, refresh } = useProjectList();
   const [modules, setModules] = useState<ModuleInfo[]>([]);
 
-  // Polling and user actions can overlap. Apply completed responses in order,
-  // even on disks where a full inventory takes longer than the poll interval.
-  const inventory = useRef({ sent: 0, shown: 0 });
-  const loadProjects = useCallback(() => {
-    const request = ++inventory.current.sent;
-    api.projects().then((r) => {
-      if (request <= inventory.current.shown) return;
-      inventory.current.shown = request;
-      setProjects(r.projects);
-      setGroups(r.groups ?? []);
-    }).catch(() => {});
-  }, []);
+  const loadProjects = useCallback(() => { refresh().catch(() => {}); }, [refresh]);
   const loadModules = useCallback(() => { api.modules().then((r) => setModules(r.modules)).catch(() => {}); }, []);
 
   useEffect(() => {

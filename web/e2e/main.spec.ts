@@ -116,7 +116,14 @@ test("upload → repair → listen → export → rename → narrow → language
   // its own row: other test files share this server and their projects may be listed first
   await page.locator("tr.prow", { hasText: "e2e renamed" }).getByRole("button", { name: "專案操作" }).click();
   await page.getByRole("menuitem", { name: "刪除", exact: true }).click();
-  await page.getByRole("menuitem", { name: "確定永久刪除？" }).click();
+  const resource = "/api/projects/" + repairedPage.split("/").at(-1);
+  const [removed] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "DELETE" && new URL(r.url()).pathname === resource,
+      { timeout: 30_000 }),
+    page.getByRole("menuitem", { name: "確定永久刪除？" }).click(),
+  ]);
+  expect(removed.status()).toBe(200);
+  expect((await page.request.get(resource)).status()).toBe(404);
   await expect(page.getByText("e2e renamed")).toHaveCount(0);
 });
 

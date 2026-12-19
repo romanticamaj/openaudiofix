@@ -57,7 +57,13 @@ sf.write(sys.argv[2], .18*sample(x, 16000, 48000, -.120, 118), 48000, subtype="P
   await expect(guest.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "true");
   await guest.getByRole("button", { name: "Mute" }).click();
   await guest.getByLabel("Gain (dB)").fill("-3");
-  await panel.getByRole("button", { name: "Save controls" }).click();
+  const [saved] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/mix/settings"),
+      { timeout: 30_000 }),
+    panel.getByRole("button", { name: "Save controls" }).click(),
+  ]);
+  expect(saved.status()).toBe(200);
+  expect((await saved.json()).tracks[1]).toMatchObject({ gain_db: -3, mute: false, solo: false, bleed_db: 9 });
   await expect(page.getByText("Mix settings saved")).toBeVisible();
   await fit(page);
   await page.reload();
