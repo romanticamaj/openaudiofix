@@ -101,22 +101,27 @@ def mount(app, cx, st, project_or_404, check_chain, disk_full):
             raise ApiError(409, "invalid_state", "Wait for scanning or processing to finish.")
         ordered, params = check_chain(body)
         sr = p["sr"]
-        src = st.load(st.source_path(pid))
-        if not (0 <= body.start < body.end <= len(src) / sr + 0.0005 and body.end - body.start <= LIMIT + 1e-9):
+        # An API error may retain this frame. Do not hold source memory maps in
+        # the request frame, so a rejected trial cannot lock the upload on Windows.
+        length = p.get("samples") or len(st.load(st.source_path(pid)))
+        if not (0 <= body.start < body.end <= length / sr + 0.0005 and body.end - body.start <= LIMIT + 1e-9):
             raise ApiError(400, "bad_request", "Choose a section within the recording, up to 30 seconds.")
-        a, b = round(sr * body.start), min(len(src), round(sr * body.end))
+        a, b = round(sr * body.start), min(length, round(sr * body.end))
         if a >= b:
             raise ApiError(400, "bad_request", "The selection contains no samples.")
-        lo, hi = max(0, a - CONTEXT * sr), min(len(src), b + CONTEXT * sr)
+        lo, hi = max(0, a - CONTEXT * sr), min(length, b + CONTEXT * sr)
         need = estimate_bytes((hi - lo) / sr, sr, p["channels"], len(ordered))
         if need > st.free_bytes():
             raise disk_full(need)
         conn = cx()
+        active = child(conn, pid)
+        if active and active["state"] == "processing":
+            raise ApiError(409, "busy", "Another trial is running.")
         spec = dict(first=a, samples=b - a, start=a / sr, end=b / sr, offset=lo, context_frames=hi - lo)
         tid = st.create()
         previous = None
         try:
-            st.save_source(tid, src[lo:hi])
+            st.save_source(tid, st.load(st.source_path(pid))[lo:hi])
             with db.immediate(conn):
                 if project_or_404(pid)["state"] not in ("ready", "done"):
                     raise ApiError(409, "invalid_state", "The project has changed.")

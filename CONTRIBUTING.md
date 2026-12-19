@@ -31,6 +31,13 @@ python tests/check_all.py          # types, web, build, browser, Python (add --f
   daemon; the `private` tests need maintainer-only regression audio and are skipped elsewhere; `slow`
   tests take more than 30 s (add `and not slow` for a quick run).
 - Web: `cd web && npm test`.
+- Use `.[server,dev]` for the public suite. The dev extra includes the same pydub version as the
+  GPU stack, so the model-input precision and FFmpeg bypass regression can run on CPU.
+- Native GPU checks are opt-in. Set `AFIX_PYTHON` to the absolute path of an isolated Python with
+  the GPU stack, server and dev dependencies. Use that interpreter to run `python -m tests.check_gpu`
+  from the root. In `web`, run `npm run build` and `npm run e2e:gpu` with the same model cache.
+  This tests startup, the self-test button, a real GPU job on the public demo, playback and download.
+  It does not install or uninstall packages. See [the verification guide](docs/verification.zh-TW.md).
 - End-to-end: `cd web && npm run build && npx playwright test` (set `AFIX_PYTHON` to the Python that has
   `.[server]` installed if it is not `.venv`).
 

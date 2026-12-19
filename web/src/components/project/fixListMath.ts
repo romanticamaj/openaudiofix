@@ -11,7 +11,7 @@ export function filterFixes(fixes: FixRow[], kind: string | "all"): FixRow[] {
   return kind === "all" ? fixes : fixes.filter((f) => f.module === kind);
 }
 
-/** The modules present, declip → glitch → denoise → speech first, then anything unknown in first-seen order. */
+/** The modules present, in engine order, then anything unknown in first-seen order. */
 export function fixKinds(fixes: FixRow[]): string[] {
   const seen = new Set(fixes.map((f) => f.module));
   return [...ORDER.filter((m) => seen.has(m)), ...[...seen].filter((m) => !ORDER.includes(m))];

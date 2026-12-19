@@ -9,6 +9,7 @@
   --accent: #7c6cff;
   --ok: #4ade80; --run: #a99dff; --wait: #facc15; --fail: #f87171;
   --fix-glitch: #fb923c; --fix-declip: #eab308; --fix-denoise: #2dd4bf; --fix-speech: #f472b6;
+  --fix-hum: #60a5fa; --fix-mouth: #c084fc; --fix-plosive: #f87171; --fix-sibilance: #84cc16;
 }
 [data-theme="light"] {
   color-scheme: light;
@@ -18,6 +19,7 @@
   --accent: #0070f3;
   --ok: #067a3e; --run: #0062d1; --wait: #a35c00; --fail: #c5221f;
   --fix-glitch: #ea580c; --fix-declip: #ca8a04; --fix-denoise: #0d9488; --fix-speech: #db2777;
+  --fix-hum: #2563eb; --fix-mouth: #9333ea; --fix-plosive: #dc2626; --fix-sibilance: #4d7c0f;
 }
 @media (prefers-color-scheme: light) {
   [data-theme="system"] {
@@ -28,6 +30,7 @@
     --accent: #0070f3;
     --ok: #067a3e; --run: #0062d1; --wait: #a35c00; --fail: #c5221f;
     --fix-glitch: #ea580c; --fix-declip: #ca8a04; --fix-denoise: #0d9488; --fix-speech: #db2777;
+  --fix-hum: #2563eb; --fix-mouth: #9333ea; --fix-plosive: #dc2626; --fix-sibilance: #4d7c0f;
   }
 }
 
@@ -644,9 +647,83 @@ button.newp-remove:hover, button.newp-remove:focus-visible { color: var(--text);
 .creator-panel p { margin: 0; }
 .trial-range { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .trial-range label { flex: 1; min-width: 94px; }
-.trial-range input { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-2); }
+.trial-range input { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-2); }
 
 .meters { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: fixed; }
 .meters :is(th,td) { padding: 7px 4px; text-align: right; font-size: 12px; border-bottom: 1px solid var(--border-2); overflow-wrap: anywhere; }
 .meters th:first-child { width: 38%; text-align: left; }
 .delivery-link { overflow-wrap: anywhere; padding: 8px; background: var(--bg-card); border-radius: 6px; }
+
+/* Shared microphone timeline */
+.mix-panel { margin-top: 0; container-type: inline-size; }
+.mix-panel > summary { line-height: 1.6; }
+.mix-panel > summary span { margin-inline-start: 6px; font-size: 12px; font-weight: 400; }
+.mix-body, .mix-status, .mix-preview { display: grid; gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.mix-body { padding-top: 14px; line-height: 1.5; }
+.mix-body h4 { font-size: 13px; margin: 5px 0 0; }
+.mix-line, .mix-files, .mix-estimate { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.mix-files, .mix-estimate { justify-content: flex-start; }
+.mix-body label { font-size: 12px; color: var(--text-muted); min-width: 0; }
+.mix-body button { white-space: normal; overflow-wrap: anywhere; }
+.mix-mics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 10px; }
+.mix-mic { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--border-3); background: var(--bg-card); border-radius: 9px; min-inline-size: 0; }
+.mix-mic legend { max-width: 100%; padding-inline: 6px; overflow-wrap: anywhere; line-height: 1.3; font-weight: 600; }
+.mix-mic legend span, .mix-ref { color: var(--run); }
+.mix-estimate, .mix-ref { font-size: 12px; }
+.mix-estimate details { flex-basis: 100%; }
+.mix-estimate summary { cursor: pointer; }
+.mix-mic .review-buttons { margin-top: 9px; }
+.mix-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 10px; margin-top: 4px; }
+.mix-fields input, .mix-line select, .creator-fields select {
+  display: block; min-width: 0; max-width: 100%; padding: 6px 8px; font-size: 13px; color: var(--text);
+  margin-top: 3px; border: 1px solid var(--border-3); background: var(--bg); border-radius: 6px;
+}
+.mix-fields input, .creator-fields select { width: 100%; }
+.mix-fields input { font-variant-numeric: tabular-nums; }
+.mix-fields input[aria-invalid=true] { border-color: var(--fail); }
+.mix-preview, .mix-status { border-top: 1px solid var(--border-2); padding-block: 12px; }
+.mix-preview audio { width: 100%; min-width: 0; max-height: 42px; }
+.mix-lanes { display: grid; gap: 4px; position: relative; isolation: isolate; border-radius: 4px; }
+@container (min-width: 600px) {
+  .mix-timing { min-height: 48px; }
+}
+.mix-lane { position: relative; height: 34px; border-radius: 4px; overflow: hidden; background: var(--bg); color: var(--run); }
+.mix-lane:nth-child(even) { color: var(--fix-denoise); }
+.mix-lane div {
+  position: absolute; height: 100%; border-inline-start: 2px solid;
+  background: color-mix(in srgb, currentColor 10%, var(--bg-card));
+}
+.mix-lane svg { display: block; height: 100%; width: 100%; }
+.mix-lane b {
+  position: absolute; left: 4px; top: 50%; transform: translateY(-50%); padding: 1px 4px;
+  font-size: 11px; font-variant-numeric: tabular-nums; border-radius: 3px; background: var(--bg);
+}
+.mix-window {
+  position: absolute; inset-block: -1px; background: color-mix(in srgb, var(--run) 10%, transparent);
+  border: 1px solid var(--run); border-radius: 3px; min-width: 1px;
+}
+.mix-ruler { display: flex; justify-content: space-between; align-items: start; gap: 12px; font-size: 11px; text-align: center; }
+.mix-ruler span:first-child, .mix-ruler span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mix-playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+.mix-lanes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mix-lanes:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.mix-status progress { width: 100%; accent-color: var(--accent); }
+@container (max-width: 390px) {
+  .mix-panel > summary span { display: block; margin: 5px 0 0; }
+  .mix-fields { gap: 4px; }
+  .mix-line > * { max-width: 100%; }
+  .mix-preview .trial-range label { flex-basis: 40%; }
+}
+
+/* Keep enough room for time fields and the microphone strip next to the fixed desktop sidebar. */
+@media (max-width: 939.98px) {
+  .project-grid:not(.with-list) { grid-template-columns: minmax(0,1fr); }
+  .group-grid .project-centre { order: -1; }
+  .project-grid:not(.with-list) .mod-cards {
+    display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 234px), 1fr)); align-items: start;
+  }
+}
+@media (max-width: 420px) {
+  .detect-list li { grid-template-columns: auto minmax(0,1fr); gap: 3px 8px; }
+  .detect-list .muted { grid-column: 2; text-align: start; }
+}

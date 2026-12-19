@@ -164,7 +164,7 @@ export function ProjectTable({ projects, groups = [], noMatch, onRename, onDelet
     const allDone = state === "done";
     const dur = g.kind === "batch" ? tracks.reduce((n, p) => n + (p.duration_s ?? 0), 0) : Math.max(...tracks.map((p) => p.duration_s ?? 0));
     const run = tracks.reduce((a, p) => a + (p.run_s ?? 0), 0);
-    const size = tracks.reduce((a, p) => a + (p.size_bytes ?? 0), 0);
+    const size = tracks.reduce((a, p) => a + (p.size_bytes ?? 0), g.mix_bytes ?? 0);
     const expanded = !!open[g.id];
     return (
       <Fragment key={`g-${g.id}`}>

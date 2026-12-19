@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from openaudiofix import modules, synth
 from openaudiofix.algorithms import declick as DK
@@ -56,3 +57,15 @@ def test_glitch_clean_input_is_untouched():
     x = synth.speech_like(seconds=3.0, seed=9)
     res = modules.get("glitch").repair(x, 48000, {}, lambda **k: None)
     assert res.fixes == [] and np.array_equal(res.audio, x)
+
+
+@pytest.mark.parametrize("sr", [8000, 11025, 12000, 16000])
+def test_glitch_low_sample_rate_click_has_finite_output_and_keeps_surroundings(sr):
+    # A transient in silence selects the ensemble fallback, whose upper band used to exceed Nyquist.
+    audio = np.zeros((sr * 2, 2))
+    audio[sr] = [.875, -.875]
+    result = modules.get("glitch").repair(audio, sr, {}, lambda **k: None)
+    assert result.fixes
+    assert np.max(np.abs(result.audio)) < .875
+    assert np.array_equal(result.audio[:sr // 2], audio[:sr // 2])
+    assert np.array_equal(result.audio[-sr // 2:], audio[-sr // 2:])

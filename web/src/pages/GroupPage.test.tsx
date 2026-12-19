@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
+import { controlsFor, mixApi, type PanelState } from "../mixApi";
 import * as apiMod from "../api";
 import { ApiError, type GroupDetail, type Project } from "../api";
 import { ToastProvider } from "../components/ui/Toast";
@@ -164,6 +165,7 @@ test("independent batches start pending files without replacing completed versio
   const pending = vi.spyOn(apiMod.api, "runPending").mockResolvedValue(current);
   renderPage();
   expect(await screen.findByText("1 / 2 files completed")).toBeTruthy();
+  expect(screen.queryByText("Sync and mix")).toBeNull();
   expect(screen.queryByText(/different sample rates/)).toBeNull();
   await waitFor(() => expect(sw(/Glitch repair/).checked).toBe(true));
   expect(screen.getByRole("link", { name: "Download summary and errors" }).getAttribute("href")).toBe("/api/groups/g1/summary.json");
@@ -180,4 +182,63 @@ test("retry and partial export are both offered for a batch with one failure", a
   expect(await screen.findByRole("button", { name: "Export completed files" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retry failed or cancelled files" }));
   await waitFor(() => expect(apiMod.api.retryGroup).toHaveBeenCalledWith("g1"));
+});
+
+const mixerState = (): PanelState => ({ settings: null, render: null, previous: null, analysis: null });
+async function mixer(state = mixerState()) {
+  const load = vi.spyOn(mixApi, "load").mockResolvedValue(state);
+  vi.spyOn(mixApi, "waveforms").mockResolvedValue({ tracks: [] });
+  renderPage();
+  const summary = await screen.findByText("Sync and mix");
+  expect(load).not.toHaveBeenCalled();
+  fireEvent.click(summary);
+  return within(await screen.findByRole("group", { name: "guest.wav" }));
+}
+
+test("an ambiguous recording keeps manually set timing and cannot apply a false result", async () => {
+  vi.spyOn(mixApi, "analyze").mockResolvedValue({ search_s: 30, tracks: [
+    { id: "t1", status: "reference", offset_s: 0, drift_ppm: 0, correlation: 1, anchors: [], inverted: false },
+    { id: "t2", status: "unknown", offset_s: null, drift_ppm: null, correlation: null, anchors: [], inverted: false },
+  ] });
+  const save = vi.spyOn(mixApi, "save").mockResolvedValue(controlsFor(current));
+  const guest = await mixer();
+  fireEvent.change(guest.getByLabelText("Offset (ms)"), { target: { value: "-41.25" } });
+  fireEvent.click(screen.getByText("Check sync"));
+  expect(await guest.findByText(/No distinct shared sound/)).toBeTruthy();
+  expect(screen.getByText("Apply estimates").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByText("Save controls"));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][1].tracks[1].offset_s).toBe(-.04125);
+});
+
+test("a saved mix that has lost its processed input reopens with the original and all-muted controls block playback and export", async () => {
+  const settings = controlsFor(current);
+  settings.source = "processed";
+  settings.tracks[1].gain_db = -5;
+  const guest = await mixer({ ...mixerState(), settings });
+  expect((screen.getByLabelText("Use audio from") as HTMLSelectElement).value).toBe("original");
+  expect((guest.getByLabelText("Gain (dB)") as HTMLInputElement).value).toBe("-5");
+  for (const button of screen.getAllByText("Mute")) fireEvent.click(button);
+  expect(screen.getByText(/Unmute a microphone/)).toBeTruthy();
+  for (const text of ["Save controls", "Preview mix", "Export mix and stems"]) {
+    expect(screen.getByText(text).hasAttribute("disabled")).toBe(true);
+  }
+  fireEvent.click(guest.getByText("Mute"));
+  expect(screen.getByText("Preview mix").hasAttribute("disabled")).toBe(false);
+});
+
+test("a running mix can be cancelled independently and stale previous files are hidden", async () => {
+  const job = { id: "running", state: "processing", settings: controlsFor(current), created: 0, pct: 12, stale: false, files: [] };
+  const cancel = vi.spyOn(mixApi, "cancel").mockResolvedValue({ ...job, state: "cancelled" });
+  await mixer({ ...mixerState(), render: job, previous: {
+    ...job, id: "earlier", state: "done", stale: true, files: [{ name: "mix.wav", url: "/wrong" }],
+  } });
+  expect(screen.queryByText("mix.wav")).toBeNull();
+  expect(screen.getByText(/The tracks or their repairs have changed/)).toBeTruthy();
+  expect(screen.getByText("Export mix and stems").hasAttribute("disabled")).toBe(true);
+  vi.mocked(mixApi.load).mockResolvedValue({ ...mixerState(), render: { ...job, state: "cancelled" } });
+  fireEvent.click(screen.getByText("Cancel mix"));
+  expect(await screen.findByText("Mix cancelled")).toBeTruthy();
+  expect(cancel).toHaveBeenCalledWith("g1", "running");
+  expect(apiMod.api.cancelGroup).not.toHaveBeenCalled();
 });

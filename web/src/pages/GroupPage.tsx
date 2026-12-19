@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, notifyProjectsChanged, type GroupDetail, type Project, type ScanEntry } from "../api";
 import { ErrorBox } from "../components/ErrorBox";
 import { StreamPicker } from "../components/StreamPicker";
+import { MixPanel } from "../components/group/MixPanel";
 import { GroupExportDialog } from "../components/group/GroupExportDialog";
 import { Presets } from "../components/project/Presets";
 import { ModuleCards } from "../components/project/ModuleCards";
@@ -248,7 +249,7 @@ function GroupView({ g, setG, err, load, back }: {
              accept="audio/*,video/*,.wav,.flac,.mp3,.m4a,.mp4,.mkv,.mov"
              onChange={(e) => { void addTracks(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <DropOverlay onFiles={(f) => void addTracks(f)} label={t(batch ? "batch.add" : "group.dropToAdd")} />
-      <div className="project-grid">
+      <div className="project-grid group-grid">
         <aside className="inspector">
           <section className="insp-sec">
             <h6>{t(batch ? "batch.title" : "group.title")}</h6>
@@ -279,6 +280,7 @@ function GroupView({ g, setG, err, load, back }: {
           </div>}
           {!batch && spread > 0.05 ? <p className="group-note" role="note">{t("group.lengthsDiffer", { s: spread.toFixed(1) })}</p> : null}
           {!batch && g.checks.sample_rates.length > 1 ? <p className="group-note" role="note">{t("group.ratesDiffer")}</p> : null}
+          <MixPanel group={g} />
           <ol className="track-list" aria-label={t(batch ? "batch.count" : "group.tracksLabel")}>
             {g.tracks.map((p) => (
               <TrackCard key={p.id} p={p} differs={!!usual && !!p.modules?.length && chainKey(p) !== usual}

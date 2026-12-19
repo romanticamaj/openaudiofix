@@ -42,3 +42,15 @@ register(DenoiseModule())
 from .speech import SpeechModule  # noqa: E402
 
 register(SpeechModule())
+
+from .hum import HumModule  # noqa: E402
+
+register(HumModule())
+
+from .mouth import MouthModule  # noqa: E402
+from .plosive import PlosiveModule  # noqa: E402
+from .sibilance import SibilanceModule  # noqa: E402
+
+register(MouthModule())
+register(PlosiveModule())
+register(SibilanceModule())

@@ -28,14 +28,17 @@ CREATE TABLE IF NOT EXISTS versions (
   PRIMARY KEY(project_id, vid)
 );
 CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS mixers (gid TEXT PRIMARY KEY, settings TEXT, analysis TEXT);
+CREATE TRIGGER IF NOT EXISTS forget_mixer AFTER DELETE ON groups
+BEGIN DELETE FROM mixers WHERE gid = old.id; END;
 """
-JSON_COLS = {"trial", "review", "streams", "modules", "params", "scan", "result", "error", "info", "detail"}
+JSON_COLS = {"mix_request", "trial", "review", "streams", "modules", "params", "scan", "result", "error", "info", "detail"}
 BOOL_COLS = {"lossy", "has_video", "wav_original"}
 PROJECT_COLS = {"id", "name", "created", "state", "sr", "channels", "duration_s", "codec", "lossy", "has_video",
                 "subtype", "wav_original", "original_file", "streams", "stream", "modules", "scan", "result", "error", "params",
-                "export_dir", "group_id", "track", "samples", "run_id", "review", "trial_parent", "trial"}
+                "export_dir", "group_id", "track", "samples", "run_id", "review", "trial_parent", "trial", "mix_group", "mix_request"}
 # columns added after the first release: stores made before them get them on open
-ADDED_COLS = {"trial_parent": "TEXT", "trial": "TEXT", "run_id": "TEXT", "review": "TEXT", "params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
+ADDED_COLS = {"mix_group": "TEXT", "mix_request": "TEXT", "trial_parent": "TEXT", "trial": "TEXT", "run_id": "TEXT", "review": "TEXT", "params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
 # jobs: cpu_s = CPU seconds of the worker and its children during the job; moved = last time work was seen
 # (CPU used since the previous sample, or a new percentage). The heartbeat alone only says a thread is alive.
 JOB_ADDED_COLS = {"cpu_s": "REAL", "moved": "REAL"}
@@ -72,6 +75,7 @@ def connect(path):
     for col, typ in ADDED_COLS.items():
         if col not in cols:
             conn.execute(f"ALTER TABLE projects ADD COLUMN {col} {typ}")
+    conn.execute("CREATE INDEX IF NOT EXISTS group_mix ON projects(mix_group) WHERE mix_group IS NOT NULL")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS project_trial ON projects(trial_parent) WHERE trial_parent IS NOT NULL")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
     for col, typ in JOB_ADDED_COLS.items():

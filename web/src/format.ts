@@ -1,7 +1,7 @@
 // web/src/format.ts
 export function fmtTime(t: number): string {
-  const s = Math.max(0, t);
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s - h * 3600 - m * 60;
+  const ticks = Math.round(Math.max(0, t) * 10);
+  const h = Math.floor(ticks / 36000), m = Math.floor((ticks % 36000) / 600), sec = (ticks % 600) / 10;
   const ss = sec.toFixed(1).padStart(4, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }

@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 
-from . import __version__, modules
+from . import __version__
 from .errors import InputError
 
 
@@ -21,8 +21,9 @@ def check_params(module, given):
         if spec is None:
             raise invalid(f"{module.id}: unknown setting {k!r}.")
         t = spec.get("type")
-        ok = {"integer": isinstance(v, int) and not isinstance(v, bool),
-              "number": isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v),
+        integer = isinstance(v, int) and not isinstance(v, bool)
+        ok = {"integer": integer,
+              "number": integer or (isinstance(v, float) and math.isfinite(v)),
               "string": isinstance(v, str), "boolean": isinstance(v, bool)}.get(t, False)
         if ok and "enum" in spec:
             ok = v in spec["enum"]
@@ -35,6 +36,7 @@ def check_params(module, given):
 
 
 def normalize(doc):
+    from . import modules
     if not isinstance(doc, dict) or type(doc.get("schema_version", 1)) is not int or doc.get("schema_version", 1) != 1:
         raise invalid("Unsupported preset schema. Expected schema_version 1.")
     name = doc.get("name")

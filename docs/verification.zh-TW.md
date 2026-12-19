@@ -1,6 +1,6 @@
 # OpenAudioFix 版本驗收
 
-執行完整公開套件（含長時間測試）時使用已安裝開發及伺服器依賴的 Python，先在 web 執行 npm ci，並安裝相符的 Chromium。
+執行完整公開套件（含長時間測試）時使用已安裝開發及伺服器依賴的 Python，先在 web 執行 `npm ci` 與 `npx playwright install chromium`。專案的 Python 3.10–3.12 測試環境需有 `.[server,dev]` 及可用的 FFmpeg／ffprobe。
 
 ```powershell
 .venv/Scripts/python tests/check_all.py --full
@@ -67,7 +67,7 @@ npm --prefix web test -- src/transport.test.ts src/components/project/fixListMat
 
 [實際操作](../web/e2e/creator.spec.ts) 從匯入接到下載。檢查重整後套用預設、批次清單、ZIP、另存響度副本、局部試修、切換、範圍過期、整檔執行、影片下載和窄版排版。對應元件回歸在 NewProjectPage、GroupPage、ProjectPage。
 
-## 0.5.0　進階處理驗收設計
+## 0.5.0　進階處理
 
 | 情境 | 驗收條件 |
 |---|---|
@@ -76,3 +76,42 @@ npm --prefix web test -- src/transport.test.ts src/components/project/fixListMat
 | 串音 | 同一人被兩麥收錄時降低弱軌漏音。兩人同時發聲須保留各自聲音，訊號不足時不得整段靜音 |
 | 電流聲 | 50 Hz、60 Hz 與諧波，乾淨對照、持續低音、短檔、不同取樣率和強度 |
 | 嘴音、噴麥與齒音 | 每種都要有陽性、陰性、強度和旁通案例。確認局部修改有紀錄，保護未標記樣本、聲道、長度與有限數值 |
+
+### 對應測試
+
+- [同步估算](../tests/test_sync.py) 驗證正負位移、不同取樣率、時鐘漂移、單次拍手、單樣本拍板、極性相反、局部錯配與長度超過快取門檻的錄音。靜音、週期音、超出搜尋範圍與無關音軌應回報無法判斷。
+- [混音運算](../tests/test_mix.py) 驗證首尾相關性、抗混疊、聲道、補零、靜音優先、獨聽、反相、播放片段和全段對齊。串音測試含兩人同講、笑聲、遠端延遲、近距離弱副本與可量測的衰減量。
+- [混音 API](../tests/server/test_mixing.py) 透過真正的工作佇列驗證重新開啟、變更及還原輸入版本、音軌順序、磁碟不足、過期混音、串流範圍、雙重提交、處理途中和提交前取消、跨群組下載、刪除及檔案鎖。透過 soundfile 重讀 ZIP 內 WAV，核對 JSON、聲道、長度、取樣率、樣本峰值及同增益下與預覽逐樣本一致。
+- [嗡聲](../tests/test_hum_module.py)、[人聲修復](../tests/test_voice_repairs.py) 涵蓋持續低音、顫音、低聲線、鼓擊、短子音、語音與靜音對照，另外測試兩個緊鄰事件和跨處理區塊的事件。全段嗡聲濾波會改變偵測到的聲道，其他三種修復應只改動標注範圍。
+- [實際工作流程](../tests/server/test_voice_workflow.py) 對同一份立體聲檔比較網頁與 CLI 預設，跑短段試修、完整處理、指定聲道保留原音、清理中間檔，再回讀 WAV、CSV 及 JSON。另有 [Glitch 回歸](../tests/test_glitch_module.py) 保護 8、11.025、12、16 kHz。
+- [瀏覽器](../web/e2e/advanced.spec.ts) 測 320、390、760、990、1200、1440 px。從上傳開始檢查時間估計、真實波形、獨聽時接續播放、串音建議、保存、重整與匯出。新模組先確認預設關閉，再測建議位置、試修、設定失效、正式修復及 CSV 和 WAV。
+- [前端資料處理](../web/src/mixApi.test.ts) 和[群組頁](../web/src/pages/GroupPage.test.tsx) 檢查無解時的控制項、單一拍板保留手動漂移、取樣數進位、靜音、取消及過期檔案。獨立批次不可誤開混音。
+
+### 隔離 GPU 實機檢查
+
+本次使用既有公開示範音檔 `docs/demo/before.mp3`。以下從專案根目錄執行，假設 `.venv/gpu` 是已安裝 GPU 套件和測試依賴的獨立環境，兩個測試快取也已有模型。環境變數僅需套用在測試程序。
+
+```powershell
+$env:AFIX_PYTHON = (Resolve-Path .venv/gpu/Scripts/python.exe).Path
+$env:AFIX_MODELS = (Resolve-Path .venv/ci-models).Path
+$env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
+$env:HF_HUB_OFFLINE = '1'
+& $env:AFIX_PYTHON -m openaudiofix gpu status
+& $env:AFIX_PYTHON -m tests.check_gpu
+npm --prefix web run build
+npm --prefix web run e2e:gpu
+```
+
+[專用 Chromium 測試](../web/e2e-gpu/native.spec.ts) 在新的資料與設定目錄啟動。確認自動辨識、模組頁重新自測、實際 GPU 佇列、播放時間前進、匯出 WAV 標頭及長度。測試不下載或移除套件。這次透過命令列在隔離環境安裝 GPU 套件，沒有從網頁重新下載整套依賴。Docker 維持關閉，私人錄音及遠端 CI 均不在本次本機驗證內。
+
+### 專案列表效能
+
+以 [python -m tests.benchmark_projects](../tests/benchmark_projects.py) 產生暫存 SQLite 與每份專案七個小檔。暖機後各取五次中位數。兩次走訪指總量和各專案分別統計，單次走訪在同一輪完成兩項統計。API 時間含本機 TestClient、查詢、統計與回應序列化。
+
+| 專案數 | 兩次走訪 | 單次走訪 | 列表 API |
+|---:|---:|---:|---:|
+| 10 | 4.33 ms | 2.47 ms | 5.21 ms |
+| 100 | 46.38 ms | 24.38 ms | 30.98 ms |
+| 500 | 354.31 ms | 162.30 ms | 201.32 ms |
+
+這是本機 Windows 在其他測試執行中的抽樣。檔案數、目錄層數、資料庫大小及硬碟快取都會影響結果。未量測網路磁碟或大型專案畫面繪製時間。

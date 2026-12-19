@@ -6,7 +6,8 @@ import { follow, isWholeFile, pan, sliceOverview, timeToX, xToTime, zoomAround, 
 
 const WAVE_H = 96, MARK_H = 8, SPEC_H = 160;
 const MAX_API_SPAN = 120; // server MAX_PEAK_SPAN_S: wider views use the overview peaks
-const COLORS: Record<string, string> = { glitch: "--fix-glitch", declip: "--fix-declip", denoise: "--fix-denoise", speech: "--fix-speech" };
+const COLORS: Record<string, string> = { glitch: "--fix-glitch", declip: "--fix-declip", denoise: "--fix-denoise", speech: "--fix-speech",
+  hum: "--fix-hum", mouth: "--fix-mouth", plosive: "--fix-plosive", sibilance: "--fix-sibilance" };
 const TICKS = 6;
 const overviewCache = new Map<string, Promise<number[]>>();
 

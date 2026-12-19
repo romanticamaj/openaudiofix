@@ -171,6 +171,7 @@ def mount(app, cx, st, project_or_404, project_out, check_run, apply_run, write_
             db.drop_version(conn, pid, vid)
             db.restore_jobs(conn, pid, p["jobs"])
             res = dict(p["result"], rev=time.time())
+            res.setdefault("completed", p["result"].get("rev", 0))
             db.update_project(conn, pid, state="done", error=None, run_id=p["run_id"], modules=p["modules"],
                               params=p["params"], review=p["review"], result=res)
         if current["state"] != "done" and current.get("run_id"):

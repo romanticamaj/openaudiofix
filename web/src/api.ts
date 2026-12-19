@@ -54,6 +54,7 @@ export type Project = {
   gpu_speed?: { speed_x: number; load_s: number } | null;
 };
 export type ModuleInfo = {
+  opt_in?: boolean;
   id: string; name: string; device: "cpu" | "gpu"; state: string; step: string | null; detail: Record<string, any>; updated?: number | null;
   params?: { properties?: Record<string, ParamSpec> };
 };
@@ -87,7 +88,7 @@ export type Preset = {
   id: string; name: string; schema_version: number; engine: string;
   modules: string[]; params: ModuleParams; compatible: boolean; missing: string[];
 };
-export type Group = { kind?: "batch" | "multitrack"; id: string; name: string; created: number };
+export type Group = { mix_bytes?: number; kind?: "batch" | "multitrack"; id: string; name: string; created: number };
 export type GroupDetail = Group & {
   tracks: Project[];
   /** length_spread_s: longest minus shortest decoded track; sample_rates: the distinct rates. */
@@ -119,7 +120,7 @@ export type AppSettings = {
   in_temp: { data: boolean; models: boolean };
 };
 
-async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
+export async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
     r = await fetch(url, {

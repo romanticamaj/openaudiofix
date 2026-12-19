@@ -2,6 +2,14 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.5.0
+
+- Check microphone timing against the first track. Inspect shared sound matches, offset, clock drift and polarity before applying estimates. Use manual controls when evidence is insufficient.
+- Compare original or repaired tracks on a shared waveform with mute, solo, gain, polarity and optional bleed reduction. Save the controls, audition up to 30 seconds and render a separate stereo mix, aligned stems and manifest.
+- Opt into mains hum, mouth click, plosive and sibilance repairs. Try suggested voice edits locally, set strength and keep individual edits you prefer untreated.
+- Fix Glitch repair on low-rate speech recordings, include mix exports in project storage and release Windows source files after rejected requests. Discard unfinished mix files even when a cancellation arrives during the last write.
+- Add cross-version preset, review and export tests, six-width browser workflows and an optional real NVIDIA browser test.
+
 ## 0.4.0
 
 - Choose independent files on import to batch unrelated recordings. Retry failures, process new files, and download completed results with a per-file summary.

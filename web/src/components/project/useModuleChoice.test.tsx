@@ -57,3 +57,20 @@ test("defaults follow a scan that finishes after the modules loaded", async () =
   rerender({ p: proj() });
   expect(result.current.chosen).toEqual(["declip"]);
 });
+
+test("optional DSP never auto-enables on a detection, and enabling it respects the worker order", async () => {
+  const extra = ["hum", "mouth", "plosive", "sibilance"].map((id) => ({
+    id, opt_in: true, device: "cpu", state: "installed", params: { properties: {
+      strength: { type: "integer", default: 65, minimum: 0, maximum: 100 },
+    } },
+  }));
+  vi.spyOn(apiMod.api, "modules").mockResolvedValue({ modules: [...extra, ...mods("installed").modules] } as any);
+  const optional = Object.fromEntries(extra.map((m) => [m.id, { module: m.id, detected: true, count: 2, summary: {} }]));
+  const { result } = renderHook(() => useModuleChoice(proj({ scan: { ...scan, ...optional } }), true));
+  await waitFor(() => expect(result.current.mods).toHaveLength(7));
+  expect(result.current.chosen).toEqual(["declip"]);
+  act(() => result.current.applyPreset(["denoise", "mouth", "hum", "sibilance", "plosive"], { hum: { strength: 32 } }));
+  expect(result.current.chosen).toEqual(["hum", "mouth", "plosive", "denoise", "sibilance"]);
+  expect(result.current.params.hum).toEqual({ strength: 32 });
+  localStorage.removeItem("afix.moduleSettings");
+});

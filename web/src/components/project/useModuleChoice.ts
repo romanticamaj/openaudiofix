@@ -9,6 +9,10 @@ export { rank };
 export function foundText(t: T, project: Project, id: string): string {
   const s = project.scan?.[id];
   if (!s) return "";
+  if (id === "hum" && s.detected && s.summary.mains_hz && !project.group_id) {
+    return t("module.hum.hz", { hz: String(s.summary.mains_hz) });
+  }
+  if (id === "sibilance" && project.sr && project.sr < 12000 && !project.group_id) return t("module.sibilance.unsupported");
   if (id === "speech") return t("module.speech.found");
   if (id === "denoise") return t("module.denoise.found", { db: String(s.summary.noise_floor_dbfs ?? "?") });
   return s.detected ? t(`module.${id}.found`, { count: s.count }) : t("module.clean");
@@ -72,7 +76,7 @@ export function useModuleChoice(project: Project, editable: boolean): ModuleChoi
   useEffect(() => { reload(); }, [reload]);
 
   // Default on only for a CPU module whose scan found something.
-  const dflt = (m: ModuleInfo) => m.device === "cpu" && !!project.scan?.[m.id]?.detected;
+  const dflt = (m: ModuleInfo) => !m.opt_in && m.device === "cpu" && !!project.scan?.[m.id]?.detected;
   const used = project.modules ?? [];
   // Read-only: show the modules this run actually used.
   const on: Record<string, boolean> = Object.fromEntries(

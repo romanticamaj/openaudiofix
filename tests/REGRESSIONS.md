@@ -53,3 +53,15 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | Loop playback near file edges and in long clean gaps, and priority jumps | `transport.test.ts`, `web/e2e/main.spec.ts` |
 | Mapping only the new video's selected audio metadata cleared languages on the other streams | `tests/server/test_delivery.py::test_replace_selected_audio_preserves_packets_timestamps_languages_and_rotation` (MP4, MOV) |
 | The project list omitted trial storage and walked project directories twice | `test_project_list_accounts_for_trial_storage_once`, `test_project_usage_only_visits_each_directory_once` |
+| A float32 intermediate changed the least significant PCM24 bit between mix preview and download | `test_sync_mix_preview_and_mixdown_restart_roundtrip` |
+| A 760px desktop viewport showed 8–13 extra pixels on trial and mixer screens | `web/e2e/advanced.spec.ts` checks six widths including the sidebar breakpoint |
+| Cancel in the gap between finishing the mix ZIP and committing the job left hidden files | `test_mix_cancel_after_last_progress_does_not_leave_hidden_exports` |
+| Group disk usage excluded hidden mixed stems | `test_sync_mix_preview_and_mixdown_restart_roundtrip` |
+| Glitch failed on low-rate recordings with a click when the ensemble high band reached Nyquist | `test_glitch_low_sample_rate_click_has_finite_output_and_keeps_surroundings` (8, 11.025, 12, 16 kHz), `test_waveforms_show_true_input_peaks_even_with_opposite_stereo_phase` |
+| Millisecond subsampling skipped a narrow slate in long recordings | `test_lone_sample_between_millisecond_boundaries_can_anchor_a_long_recording` |
+| A busy or invalid trial request could retain the source array and prevent deletion on Windows | `test_invalid_or_busy_trial_releases_parent_before_windows_delete` (before cyclic GC) |
+| Rejected mix requests kept source files mapped during later group deletion on Windows | `test_rejected_mix_requests_do_not_lock_sources_on_windows` |
+| Oversized JSON integers caused an overflow while validating a preset | `test_large_integer_in_preset_is_a_validation_error` |
+| Restoring a saved repair renewed the review token but did not re-enable its matching mix | `test_processed_mix_overload_and_stale_version_guard` |
+| Overlapping fade margins could skip a second plosive or sibilant | `test_adjacent_bursts_share_fade_space_without_skipping_the_second_edit` |
+| A rounded timestamp could read 0:60.0 just before a minute | `web/src/format.test.ts` (including hour rollover) |

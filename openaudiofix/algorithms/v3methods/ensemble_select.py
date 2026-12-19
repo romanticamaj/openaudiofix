@@ -38,7 +38,11 @@ def fill(ctx, a, b, sr):
     x = ctx.copy(); x[a:b] = 0.0
     left = x[a - Ln:a]; right = x[b:b + Ln]
     nb_rms = (rms(left) + rms(right)) / 2
-    s_mid, s_hf = sos(sr, 300, 2000), sos(sr, 2000, 8000)
+    # The original 8 kHz edge sits at or above Nyquist on phone and speech recordings.
+    # Keep both scoring bands valid without changing coefficients at higher rates.
+    split = min(2000, sr * .25)
+    s_mid = sos(sr, min(300, split / 2), split)
+    s_hf = sos(sr, split, 8000 if sr > 16000 else sr * .475)
     nb_mid = (be_cf(left, s_mid) + be_cf(right, s_mid)) / 2; nb_hf = (be_cf(left, s_hf) + be_cf(right, s_hf)) / 2
     nb_peak = max(np.abs(left).max(), np.abs(right).max()) + 1e-12
     ZL = side_spec(x[a - Ls:a], sr); ZR = side_spec(x[b:b + Ls], sr)
@@ -58,7 +62,7 @@ def fill(ctx, a, b, sr):
         e_db = 20 * np.log10(rms(y) / nb_rms)
         mid = 10 * np.log10(be_cf(y, s_mid) / nb_mid); hf = 10 * np.log10(be_cf(y, s_hf) / nb_hf)
         peak = 20 * np.log10((np.abs(y).max() + 1e-12) / nb_peak)
-        A = frames(xf, a, b, sr); floor = max(A.max(), ZL.max(), ZR.max()) * 1e-4
+        A = frames(xf, a, b, sr); floor = max(A.max(), ZL.max(), ZR.max()) * 1e-4 or np.finfo(float).tiny
         ref = (logmag(ZL, floor).mean(axis=1) + logmag(ZR, floor).mean(axis=1)) / 2
         spec = float(np.sqrt(np.mean((logmag(A, floor).mean(axis=1) - ref) ** 2)))
         d2 = np.abs(xf[2:] - 2 * xf[1:-1] + xf[:-2])

@@ -37,6 +37,7 @@ class RepairModule:
     device = "cpu"
     default_order = 0
     whole_file = False
+    opt_in = False
     uses_source = False  # True: repair() also takes source=, the chain's untouched input
     params: dict = {"type": "object", "properties": {}}
 
@@ -47,8 +48,11 @@ class RepairModule:
         raise NotImplementedError
 
     def describe(self) -> dict:
-        return dict(id=self.id, name=self.name, device=self.device, default_order=self.default_order,
+        info = dict(id=self.id, name=self.name, device=self.device, default_order=self.default_order,
                     whole_file=self.whole_file, params=self.params)
+        if self.opt_in:
+            info["opt_in"] = True
+        return info
 
 
 def run_repair(module, audio, sr, params, progress, source):

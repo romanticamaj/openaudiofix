@@ -7,7 +7,7 @@ CODES = (
     "cancelled", "nvidia_missing", "install_disabled", "not_enough_space", "install_failed", "uninstall_failed",
     "start_failed", "selftest_failed", "busy", "bad_request", "interrupted", "packages_missing",
     "gpu_worker_offline", "forbidden_origin", "not_local",
-    "not_allowed", "folder_not_found", "folder_read_only", "folder_not_empty", "set_by_env", "download_failed", "missing_speech_input", "stale_review", "duplicate_preset", "media_export_failed", "video_unsupported", "no_loudness",
+    "not_allowed", "folder_not_found", "folder_read_only", "folder_not_empty", "set_by_env", "download_failed", "missing_speech_input", "stale_review", "mix_stale", "mix_muted", "duplicate_preset", "media_export_failed", "video_unsupported", "no_loudness",
 )
 
 

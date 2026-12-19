@@ -27,7 +27,7 @@ from openaudiofix.errors import AfixError, Cancelled
 from openaudiofix.modules.base import check_output, run_repair
 
 from . import locations
-from . import db, previews, trials, visual
+from . import db, mixing, previews, trials, visual
 from .storage import Storage, write_text_atomic
 
 log = logging.getLogger("openaudiofix.worker")
@@ -191,7 +191,7 @@ class Worker:
         threading.Thread(target=self._keepalive, args=(job["id"], stop), daemon=True).start()
         pid = job["project_id"]
         try:
-            handler = {"scan": self._scan, "repair": self._repair, "finalize": self._finalize}[job["kind"]]
+            handler = {"scan": self._scan, "repair": self._repair, "finalize": self._finalize, "mix": self._mix}[job["kind"]]
             result, after = handler(job)
             self._commit(job, "done", after, result=result)
         except Cancelled:
@@ -228,6 +228,10 @@ class Worker:
         except BaseException:
             self.conn.execute("ROLLBACK")
             raise
+        # A late cancel can win after every file has been closed. Only the worker that
+        # committed cancellation may discard the job's dedicated (unpublished) directory.
+        if ok and state == "cancelled" and job["kind"] == "mix":
+            self.st.delete(job["project_id"])
         return ok
 
     def _fail(self, job, err):
@@ -264,6 +268,13 @@ class Worker:
 
     # ------------------------------------------------------------ handlers
     # Each handler returns (job result, after) where after() applies the project side effects inside _commit.
+    def _mix(self, job):
+        pid = job["project_id"]
+        p = db.get_project(self.conn, pid)
+        result = mixing.render(self.conn, self.st, p, self._progress(job["id"]))
+        return {"frames": result["frames"]}, lambda: db.update_project(
+            self.conn, pid, state="done", result=result, error=None)
+
     def _scan(self, job):
         pid = job["project_id"]
         p = db.get_project(self.conn, pid)

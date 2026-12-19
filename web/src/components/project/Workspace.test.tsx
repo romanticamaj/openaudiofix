@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import type { Project } from "../../api";
 import type { View } from "../../timelineMath";
@@ -85,18 +85,18 @@ test("the step row: the result after a step, or what one step removed; each butt
   const upTo = within(screen.getByRole("group", { name: "Up to" }));
   expect(upTo.getAllByRole("button").map((b) => b.textContent)).toEqual(["Glitch repair", "Declip"]); // no duplicate "All steps"
   expect(upTo.getByRole("button", { name: "Declip" }).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(upTo.getByRole("button", { name: "Glitch repair" }));
+  await act(async () => { fireEvent.click(upTo.getByRole("button", { name: "Glitch repair" })); });
   expect(seg("Processed").getAttribute("aria-pressed")).toBe("true"); // still the Processed button
   expect(caption()).toBe("Playing the audio after Glitch repair, before the later steps.");
   expect(audio("/s0.webm").currentTime).toBe(0);
-  fireEvent.keyDown(document, { key: "3" });
+  await act(async () => { fireEvent.keyDown(document, { key: "3" }); });
   const removed = within(screen.getByRole("group", { name: "Difference by step" }));
   expect(removed.getAllByRole("button").map((b) => b.textContent)).toEqual(["All steps", "Glitch repair", "Declip"]);
-  fireEvent.click(removed.getByRole("button", { name: "Declip" }));
+  await act(async () => { fireEvent.click(removed.getByRole("button", { name: "Declip" })); });
   expect(caption()).toBe("Input minus output of Declip. Preview gain +22.0 dB. Watch your volume.");
-  fireEvent.keyDown(document, { key: "2" }); // back to the step chosen for Processed
+  await act(async () => { fireEvent.keyDown(document, { key: "2" }); }); // back to the step chosen for Processed
   expect(caption()).toBe("Playing the audio after Glitch repair, before the later steps.");
-  fireEvent.keyDown(document, { key: "3" }); // and to the step chosen for Difference
+  await act(async () => { fireEvent.keyDown(document, { key: "3" }); }); // and to the step chosen for Difference
   expect(caption()).toMatch(/output of Declip/);
 });
 
@@ -194,12 +194,12 @@ test("a step that removed nothing has no button; none left, no row", async () =>
   const { unmount } = render(<Harness project={{ ...project, result: { ...project.result!,
     diffs: [{ id: "d_chain", gain_db: 20 }, { id: "d0", module: "glitch", gain_db: null }, { id: "d1", module: "declip", gain_db: 22 }] } } as Project} />);
   await screen.findByText("Segment 0 / 2");
-  fireEvent.keyDown(document, { key: "3" });
+  await act(async () => { fireEvent.keyDown(document, { key: "3" }); });
   expect(within(screen.getByRole("group", { name: "Difference by step" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["All steps", "Declip"]);
   unmount();
   render(<Harness project={{ ...project, result: { ...project.result!, diffs: [{ id: "d_chain", gain_db: 20 }] } } as Project} />);
   await screen.findByText("Segment 0 / 2");
-  fireEvent.keyDown(document, { key: "3" });
+  await act(async () => { fireEvent.keyDown(document, { key: "3" }); });
   expect(screen.queryByRole("group", { name: "Difference by step" })).toBeNull();
 });
 
@@ -208,7 +208,7 @@ test("after cleanup only original, final and the chain difference remain", async
   await screen.findByText("Segment 0 / 2");
   expect(screen.queryByRole("group", { name: "Up to" })).toBeNull();
   expect(seg("Processed")).toBeTruthy();
-  fireEvent.keyDown(document, { key: "3" });
+  await act(async () => { fireEvent.keyDown(document, { key: "3" }); });
   expect(screen.queryByRole("group", { name: "Difference by step" })).toBeNull();
   expect(screen.getByText(/Intermediate files were removed/)).toBeTruthy();
 });
@@ -250,9 +250,9 @@ test("difference captions report negative gain as attenuation and omit zero", as
     { id: "d_chain", gain_db: -2.35 }, { id: "d0", module: "glitch", gain_db: 0 },
   ] } }} />);
   await screen.findByText("Segment 0 / 2");
-  fireEvent.keyDown(document, { key: "3" });
+  await act(async () => { fireEvent.keyDown(document, { key: "3" }); });
   expect(screen.getByTestId("listen-caption").textContent).toContain("−2.4 dB");
-  fireEvent.click(within(screen.getByRole("group", { name: "Difference by step" })).getByText("Glitch repair"));
+  await act(async () => { fireEvent.click(within(screen.getByRole("group", { name: "Difference by step" })).getByText("Glitch repair")); });
   expect(screen.getByTestId("listen-caption").textContent).not.toContain("dB");
 });
 

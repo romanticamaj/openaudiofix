@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import * as apiMod from "../api";
 import { ApiError, type Project } from "../api";
 import { ToastProvider } from "../components/ui/Toast";
@@ -141,7 +141,7 @@ test("done: Cancel in the top bar leaves reprocess mode", async () => {
   current = mk({ state: "done", modules: ["glitch"], result: doneResult });
   renderPage();
   fireEvent.click(await inBar("Reprocess"));
-  fireEvent.click(bar().getByRole("button", { name: "Cancel" }));
+  await act(async () => { fireEvent.click(bar().getByRole("button", { name: "Cancel" })); });
   expect(bar().getByRole("button", { name: "Reprocess" })).toBeTruthy();
   expect(sw(/Glitch repair/).disabled).toBe(true);
 });
@@ -565,4 +565,20 @@ test("peak-limited delivery shows measured levels and invalid edits remove the o
   expect(button().disabled).toBe(true);
   expect(screen.queryByText("delivery.wav")).toBeNull();
   expect(screen.queryByText("Save repaired video")).toBeNull();
+});
+
+test("a suggested click trial takes context on both sides and only enables the requested module", async () => {
+  current = mk({ scan: { mouth: { module: "mouth", detected: true, count: 1,
+    summary: { examples: [{ start: 0.055, end: 0.057, channel: 0 }] } } } });
+  vi.mocked(apiMod.api.modules).mockResolvedValue({ modules: [...modules.modules,
+    { id: "mouth", opt_in: true, device: "cpu", state: "installed" }] } as any);
+  renderPage();
+  fireEvent.click(await screen.findByText("Try a section"));
+  await waitFor(() => expect(sw(/Mouth clicks/).checked).toBe(false));
+  fireEvent.change(screen.getByLabelText("Choose a suspected spot and enable its module"), { target: { value: "0" } });
+  expect(sw(/Mouth clicks/).checked).toBe(true);
+  expect(sw(/Glitch repair/).checked).toBe(false);
+  expect((screen.getByLabelText("Start (s)") as HTMLInputElement).value).toBe("0");
+  expect((screen.getByLabelText("End (s)") as HTMLInputElement).value).toBe("1.057");
+  expect(apiMod.api.run).not.toHaveBeenCalled();
 });

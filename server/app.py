@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from openaudiofix import chain, io as aio, modules, paths, presets
 from openaudiofix.errors import InputError
 
-from . import creator, delivery, db, fsbrowse, locations, review, trials, visual
+from . import creator, delivery, db, fsbrowse, locations, mixing, review, trials, visual
 from .errors import ApiError, from_afix
 from .gpu_manager import ACTIONS, TERMINAL
 from .migrate import Copier, tree_size
@@ -418,7 +418,7 @@ def create_app(data_dir=None, gpu=None):
 
     def project_or_404(pid):
         p = db.get_project(cx(), pid) if isinstance(pid, str) and PID_RE.fullmatch(pid) else None
-        if p is None or p.get("trial_parent"):
+        if p is None or p.get("trial_parent") or p.get("mix_group"):
             raise ApiError(404, "project_not_found", f"Project {pid} does not exist.")
         return p
 
@@ -639,14 +639,17 @@ def create_app(data_dir=None, gpu=None):
         run = db.run_seconds(cx())
         projects = db.list_projects(cx())
         total, sizes = st.usage()
-        for trial in projects:
-            parent = trial.get("trial_parent")
-            if parent:
-                sizes[parent] = sizes.get(parent, 0) + sizes.get(trial["id"], 0)
+        mix_bytes = {}
+        for child in projects:
+            size = sizes.get(child["id"], 0)
+            if parent := child.get("trial_parent"):
+                sizes[parent] = sizes.get(parent, 0) + size
+            if gid := child.get("mix_group"):
+                mix_bytes[gid] = mix_bytes.get(gid, 0) + size
         return {"projects": [dict(with_size(p, jobs=False, size=sizes.get(p["id"], 0)),
                                   run_s=run.get(p["id"]) if p["state"] == "done" else None)
-                             for p in projects if not p.get("trial_parent")],
-                "groups": db.list_groups(cx()),
+                             for p in projects if not p.get("trial_parent") and not p.get("mix_group")],
+                "groups": [dict(g, mix_bytes=mix_bytes.get(g["id"], 0)) for g in db.list_groups(cx())],
                 "total_bytes": total, "free_bytes": st.free_bytes()}
 
     @app.post("/api/projects")
@@ -757,7 +760,7 @@ def create_app(data_dir=None, gpu=None):
         return project_out(pid)
 
     def runnable(p):
-        return p["state"] in RUNNABLE and bool(p.get("sr")) and not p.get("trial_parent")
+        return p["state"] in RUNNABLE and bool(p.get("sr")) and not p.get("trial_parent") and not p.get("mix_group")
 
     def check_chain(body):
         """The run request's modules in run order and their checked settings."""
@@ -1010,8 +1013,10 @@ def create_app(data_dir=None, gpu=None):
 
     @app.delete("/api/projects/{pid}")
     def delete(pid: str):
-        project_or_404(pid)
+        p = project_or_404(pid)
         conn = cx()
+        if p.get("group_id"):
+            mixing.discard(conn, st, p["group_id"])
         trials.discard(conn, st, pid)
         db.request_cancel(conn, pid)
         db.delete_project(conn, pid)
@@ -1056,7 +1061,7 @@ def create_app(data_dir=None, gpu=None):
         with db.immediate(conn):  # every check again here: another tab may have deleted, grouped or run one
             rows = [db.get_project(conn, p) for p in pids]
             for p, r in zip(pids, rows):
-                if r is None:
+                if r is None or r.get("mix_group") or r.get("trial_parent"):
                     raise ApiError(404, "project_not_found", f"Project {p} does not exist any more.")
                 if r.get("group_id"):
                     raise ApiError(409, "invalid_state", f"{r['name']} is already part of a multitrack project.")
@@ -1224,6 +1229,7 @@ def create_app(data_dir=None, gpu=None):
     def delete_group(gid: str):
         group_or_404(gid)
         conn = cx()
+        mixing.discard(conn, st, gid)
         for m in db.group_members(conn, gid):
             trials.discard(conn, st, m["id"])
             db.request_cancel(conn, m["id"])
@@ -1234,6 +1240,7 @@ def create_app(data_dir=None, gpu=None):
         shutil.rmtree(st.tmp_dir / f"batch-{gid}", ignore_errors=True)
         return {"ok": True}
 
+    mixing.mount(app, cx, st, group_or_404, disk_full)
     trials.mount(app, cx, st, project_or_404, check_chain, disk_full)
     delivery.mount(app, st, done_or_409, final_audio, export_stem, export_target, disk_full)
     creator.mount(app, cx)

@@ -50,6 +50,18 @@ export function TrialPanel({ project: p, choice }: { project: Project; choice: M
   const a = Number(start), b = Number(end);
   const valid = start !== "" && end !== "" && a >= 0 && b > a && b <= duration + 0.0005 && b-a <= 30;
   const active = trial?.state === "processing";
+  const spots = choice.mods.flatMap((m) => {
+    const list = p.scan?.[m.id]?.summary.examples;
+    if (!m.opt_in || m.state !== "installed" || !Array.isArray(list)) return [];
+    return list.map((e: { start: number; end: number; channel: number }) => ({ ...e, id: m.id }));
+  }).sort((x, y) => x.start - y.start);
+  function chooseSpot(index: string) {
+    const item = spots[Number(index)];
+    if (!index || !item) return;
+    setStart(String(Math.max(0, Math.floor((item.start-1)*1000)/1000)));
+    setEnd(String(Math.min(duration, Math.ceil((item.end+1)*1000)/1000)));
+    if (!choice.on[item.id]) choice.toggle(item.id);
+  }
   const current = trial && valid && Math.abs(trial.start-a) < 1/trial.sr && Math.abs(trial.end-b) < 1/trial.sr
     && signature(trial.modules, trial.params) === signature(choice.chosen, choice.params);
   useEffect(() => {
@@ -73,6 +85,17 @@ export function TrialPanel({ project: p, choice }: { project: Project; choice: M
       <summary>{t("trial.title")}</summary>
       <div className="creator-fields">
         <p className="muted">{t("trial.note")}</p>
+        {spots.length > 0 && <>
+          <label>{t("trial.spots")}
+            <select value="" onChange={(e) => chooseSpot(e.target.value)} disabled={active || sending}>
+              <option value="">{t("trial.spotHint")}</option>
+              {spots.map((s, i) => <option key={i} value={String(i)}>{t("trial.spotOption", {
+                module: t("module." + s.id), time: fmtTime(s.start), channel: s.channel + 1,
+              })}</option>)}
+            </select>
+          </label>
+          <small className="muted">{t("trial.spotNote")}</small>
+        </>}
         <div className="trial-range">
           <label>{t("trial.start")}<input type="number" value={start} min={0} max={duration} step="any" onChange={(e) => setStart(e.target.value)} /></label>
           <label>{t("trial.end")}<input type="number" value={end} min={0} max={duration} step="any" onChange={(e) => setEnd(e.target.value)} /></label>

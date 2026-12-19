@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from openaudiofix import cli, modules
 from server.app import create_app
+from server.storage import Storage
 from tests.server.test_api import BASE, client, drain, upload  # noqa: F401
 from tests.test_speech_module import fake_vad  # noqa: F401
 
@@ -174,7 +175,6 @@ def test_trial_cancel_and_boundary_do_not_change_completed_run(client, tmp_path)
 
 
 def test_project_list_accounts_for_trial_storage_once(client, tmp_path):
-    from server.storage import Storage
     pid = upload(client, audio(tmp_path)).json()["id"]
     drain(client)
     url = "/api/projects/" + pid
@@ -191,7 +191,6 @@ def test_project_list_accounts_for_trial_storage_once(client, tmp_path):
 
 def test_trial_preserves_source_noise_floor_and_actual_dropout_positions(client, tmp_path, monkeypatch, fake_vad):
     from openaudiofix import speech as sp
-    from server.storage import Storage
     from tests.regression.public_cases import write_case
     from tests.test_speech_module import _talk, SR
     st = Storage(tmp_path)
@@ -244,3 +243,39 @@ def test_trial_cannot_queue_a_missing_gpu(client, tmp_path):
     r = client.post(url + "/trial", json={"modules": ["denoise"], "start": .1, "end": .9})
     assert r.status_code == 409 and r.json()["code"] == "module_not_installed"
     assert "trial_preview" not in client.get(url).json()
+
+
+def test_invalid_or_busy_trial_releases_parent_before_windows_delete(client, tmp_path, monkeypatch):
+    """A rejected request can retain its traceback until cyclic GC. It must not pin the source."""
+    import gc
+    import weakref
+
+    source = audio(tmp_path, 16000, .75)
+    pid = upload(client, source).json()["id"]
+    drain(client)
+    url = "/api/projects/" + pid
+    body = dict(start=0, end=.5, modules=["glitch"])
+    parent = Storage(tmp_path).source_path(pid)
+    opened = []
+    load = Storage.load
+
+    def track(path):
+        value = load(path)
+        if path == parent:
+            opened.append(weakref.ref(value))
+        return value
+
+    monkeypatch.setattr(Storage, "load", staticmethod(track))
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        assert client.post(url + "/trial", json=body).status_code == 200
+        assert opened
+        assert client.post(url + "/trial", json=body).status_code == 409
+        assert client.post(url + "/trial", json=dict(body, end=1)).status_code == 400
+        assert client.delete(url).status_code == 200
+        assert not any(ref() is not None for ref in opened)
+        assert not parent.exists()
+    finally:
+        if was_enabled:
+            gc.enable()

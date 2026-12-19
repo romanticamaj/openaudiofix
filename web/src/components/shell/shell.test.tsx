@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, notifyModulesChanged, type ModuleInfo, type Project } from "../../api";
 import { GpuStatusCard } from "./GpuStatusCard";
@@ -58,13 +58,14 @@ describe("Sidebar", () => {
   it("updates the GPU card from a modules-changed event without refetching", async () => {
     render(<Sidebar route={{ name: "home" }} open={false} onClose={() => {}} />);
     await screen.findByText("GPU ready");
-    notifyModulesChanged({ ...gpu, state: "installing", step: "pull", detail: {} });
+    act(() => notifyModulesChanged({ ...gpu, state: "installing", step: "pull", detail: {} }));
     await waitFor(() => expect(screen.queryByText("GPU ready")).toBeNull());
     expect(api.modules).toHaveBeenCalledTimes(1);
   });
-  it("labels itself Main navigation", () => {
+  it("labels itself Main navigation", async () => {
     render(<Sidebar route={{ name: "home" }} open={false} onClose={() => {}} />);
-    expect(screen.getByRole("complementary", { name: "Main navigation" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "Main navigation" })).toBeTruthy();
+    expect(await screen.findByText("GPU ready")).toBeTruthy();
   });
   it("closes the drawer on any link click, even to the current hash", async () => {
     const onClose = vi.fn();

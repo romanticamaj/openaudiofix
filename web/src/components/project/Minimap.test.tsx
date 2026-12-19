@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Minimap } from "./Minimap";
 
 // jsdom has no PointerEvent, so fireEvent.pointer* would drop clientX; a MouseEvent-based stand-in keeps it.
@@ -16,9 +16,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-test("the window sits at the view; dragging it 50px of 500px pans by a tenth of the file", () => {
+test("the window sits at the view; dragging it 50px of 500px pans by a tenth of the file", async () => {
   const onView = vi.fn();
-  const { container } = render(<Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} />);
+  const { container } = await act(async () => render(<Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} />));
   expect(container.querySelectorAll("canvas")).toHaveLength(1);
   const win = container.querySelector(".mini-win") as HTMLElement;
   expect(win.style.left).toBe("0%");
@@ -31,9 +31,9 @@ test("the window sits at the view; dragging it 50px of 500px pans by a tenth of 
   expect(v.t1).toBeCloseTo(20);
 });
 
-test("a click outside the window centres the view there", () => {
+test("a click outside the window centres the view there", async () => {
   const onView = vi.fn();
-  const { container } = render(<Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} />);
+  const { container } = await act(async () => render(<Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} />));
   const box = container.querySelector(".minimap") as HTMLElement;
   fireEvent.pointerDown(box, { clientX: 250, pointerId: 1 });
   fireEvent.pointerUp(box, { clientX: 250, pointerId: 1 });
@@ -42,27 +42,27 @@ test("a click outside the window centres the view there", () => {
   expect(v.t1).toBeCloseTo(55);
 });
 
-test("a click moves the playhead to the clicked time even where the window cannot centre on it", () => {
+test("a click moves the playhead to the clicked time even where the window cannot centre on it", async () => {
   const onView = vi.fn(), onSeek = vi.fn();
   // the whole file is in view: the window cannot move, the playhead still goes where the click was
-  const { container } = render(
-    <Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 100 }} onView={onView} onSeek={onSeek} />);
+  const { container } = await act(async () => render(
+    <Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 100 }} onView={onView} onSeek={onSeek} />));
   const win = container.querySelector(".mini-win") as HTMLElement;
   fireEvent.pointerDown(win, { clientX: 100, pointerId: 1 });
   fireEvent.pointerUp(win, { clientX: 100, pointerId: 1 });
   expect(onSeek.mock.lastCall![0]).toBeCloseTo(20);
   cleanup();
   // near the end of the file the window stops at the end
-  const r = render(<Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} onSeek={onSeek} />);
+  const r = await act(async () => render(<Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} onSeek={onSeek} />));
   fireEvent.pointerDown(r.container.querySelector(".minimap")!, { clientX: 495, pointerId: 1 });
   expect(onSeek.mock.lastCall![0]).toBeCloseTo(99);
   expect(onView.mock.lastCall![0].t1).toBeCloseTo(100);
 });
 
-test("clicking or dragging the window moves the playhead", () => {
+test("clicking or dragging the window moves the playhead", async () => {
   const onView = vi.fn(), onSeek = vi.fn();
-  const { container } = render(
-    <Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} onSeek={onSeek} />);
+  const { container } = await act(async () => render(
+    <Minimap projectId="p" src="s0" duration={100} view={{ t0: 0, t1: 10 }} onView={onView} onSeek={onSeek} />));
   const win = container.querySelector(".mini-win") as HTMLElement;
   const box = container.querySelector(".minimap") as HTMLElement;
   // A click on the window itself (no drag) centres it on the click: 40px of 500 = 8 s.

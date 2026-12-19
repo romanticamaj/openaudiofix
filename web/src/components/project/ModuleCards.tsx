@@ -8,6 +8,10 @@ const ICON: Record<string, string> = {
   glitch: "M1 8h4l1.5-4 3 8L11 8h4",
   declip: "M1 12c2 0 2-8 4-8h6c2 0 2 8 4 8",
   denoise: "M2 8h1M5 5v6M8 3v10M11 6v4M14 8h0",
+  hum: "M1 8c2-10 5-10 7 0s5 10 7 0",
+  mouth: "M1 8h4l1-3 2 8 1-11 2 6h4",
+  plosive: "M1 8h3c1-7 3-7 4 0s3 7 4 0h3",
+  sibilance: "M1 8h2l1-4 2 7 2-8 2 10 2-7 1 2h2",
   speech: "M1 8h2M4 5v6M6 3v10M8 6v4M10 8h5",
 };
 
@@ -89,6 +93,7 @@ function settingsSummary(t: (k: string) => string, m: ModuleInfo, values: Record
     const v = values[k] ?? spec.default;
     if (spec.enum) words.push(t(`module.${m.id}.param.${k}.${v}`).replace(/\s*[（(].*$/, ""));
     else if (k.endsWith("_ms")) ms.push(String(v));
+    else if (k === "strength") words.push(String(v) + "%");
     else if (spec.type !== "boolean") words.push(String(v));
   }
   if (ms.length) words.push(`${ms.join(" / ")} ms`);

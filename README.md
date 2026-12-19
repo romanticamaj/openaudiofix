@@ -49,8 +49,14 @@ to the speech step at export gain, within output precision. They retain their or
 |---|---|---|
 | **Declip** | Peaks flattened by too much input gain | CPU |
 | **Glitch repair** | Ticks and skips from audio-interface buffer dropouts | CPU |
-| **Keep speech only** | Removes knocks, music and silence from a podcast track, and keeps what it removed on a second track | CPU |
+| **Mains hum** | Stable 50 or 60 Hz hum and its harmonics | CPU, opt in |
+| **Mouth clicks** | Brief isolated clicks between speech sounds | CPU, opt in |
+| **Plosives** | Low-frequency air blasts near speech | CPU, opt in |
 | **Background repair** | Noise and room sound, with MossFormer2 | NVIDIA GPU, optional |
+| **Sibilance** | Sustained high-frequency frication in recordings sampled at 12 kHz or above | CPU, opt in |
+| **Keep speech only** | Mutes gaps between detected speech intervals and saves the removed audio separately | CPU |
+
+The four opt-in modules start off, even when the scan suggests a problem. In **Try a section**, choose a suggested voice edit to enable its module and audition it. Set strength to zero for bypass. Automatic hum detection looks for a steady fundamental and an overtone. A manual frequency can also affect a sustained bass note. Check the recording before committing to the full track.
 
 ## Reviewing a repair
 
@@ -65,6 +71,16 @@ Keeping the original for one edit restores that step's input in the affected cha
 - Choose **Try a section** before starting or reprocessing. The first trial analyzes the original for clip thresholds, dropout grid and speech noise floor as needed. Up to 3 seconds on each side of a 30-second selection provide context. A/B playback uses a common gain. Only the latest trial is kept. Boundary effects and earlier steps can make a full repair sound different.
 - **Loudness and delivery copy** compares the original and master before export gain. Save a separate PCM24 WAV at a fixed gain. Peak protection takes precedence over target loudness. The copy is measured again. Silence and clips below 400 ms have no loudness target.
 - For compatible MP4 and MOV uploads, save another video with only the selected audio track encoded as AAC. Video, other audio and subtitles are copied. Use a WAV export if stream layout or timing cannot be preserved.
+
+## Sync and mix
+
+Open a multitrack project after at least two microphones have finished scanning. In **Sync and mix**, choose **Check sync**. The first microphone is the reference. Review timing and polarity, then use **Apply estimates**. A single clap can establish position. Measuring clock drift takes several shared sounds. An inconclusive match leaves that track's controls alone.
+
+1. Choose the original tracks or, after all repairs finish, the repaired tracks. A positive offset starts a mic later. Positive drift stretches it. The overview scales each track independently.
+2. Drag on the shared waveform, choose up to 30 seconds and use **Preview mix**. Try gain, solo, mute or polarity. If a weaker microphone carries a close copy of a louder one, try 9 dB of bleed reduction and check overlapping speech before increasing it. **Save controls** keeps your settings.
+3. Use **Export mix and stems** to create a new 48 kHz stereo mix (PCM24, −1 dBFS sample-peak ceiling), aligned float stems and a JSON manifest. Stems include polarity and bleed reduction before fader, mute and solo. Preview and full mix protection are measured separately. The group’s normal track exports retain their own rates and lengths.
+
+A new render keeps the last successful mix. Download from this panel before deleting an input or changing versions. A mix based on superseded inputs cannot be downloaded until those inputs are active again. See [how the algorithms work](docs/how-it-works.md).
 
 These features are in the source checkout. The published 0.2.0 images below contain the earlier feature set. Use the source installation to test this checkout.
 
