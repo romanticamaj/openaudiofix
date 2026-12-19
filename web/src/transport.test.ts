@@ -56,3 +56,15 @@ test("seek clamps to the duration", () => {
   tp.seek(500); expect(tp.t).toBe(100);
   tp.destroy();
 });
+
+test("first-second jumps have an explicit cursor even when their preroll is zero", () => {
+  const tp = make();
+  tp.setFixes([0.05, 0.1, 0.45, 0.94, 3]);
+  expect(tp.fixCount).toBe(4);
+  expect(tp.fixIndex()).toBe(1);
+  tp.next(); expect(tp.fixIndex()).toBe(2);
+  tp.next(); expect(tp.fixIndex()).toBe(3);
+  tp.prev(); expect(tp.fixIndex()).toBe(2);
+  tp.seek(2); expect(tp.fixIndex()).toBe(4);
+  tp.destroy();
+});

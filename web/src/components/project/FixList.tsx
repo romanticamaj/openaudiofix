@@ -13,7 +13,9 @@ export function spanText(seconds: number): string {
 }
 
 /** The right-hand fix list: kind chips, one button per fix, virtual window above VIRTUAL_THRESHOLD rows. */
-export function FixList({ fixes, selected, onPick, sr, duration }: {
+export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameSegment }: {
+  onFilter?: (kind: string) => void;
+  sameSegment?: (row: FixRow) => boolean;
   fixes: FixRow[];
   selected: FixRow | null;
   onPick: (seconds: number, row: FixRow) => void;
@@ -21,7 +23,8 @@ export function FixList({ fixes, selected, onPick, sr, duration }: {
   duration: number;
 }) {
   const { t } = useT();
-  const [kind, setKind] = useState("all");
+  const [kind, selectKind] = useState("all");
+  const setKind = (value: string) => { selectKind(value); onFilter?.(value); };
   const kinds = useMemo(() => fixKinds(fixes), [fixes]);
   const active = kind === "all" || kinds.includes(kind) ? kind : "all";
   const filtered = useMemo(() => filterFixes(fixes, active), [fixes, active]);
@@ -96,7 +99,7 @@ export function FixList({ fixes, selected, onPick, sr, duration }: {
       <button
         type="button"
         key={`${f.module}-${f.start}-${f.channel}-${i}`}
-        className="fx-row"
+        className={sameSegment?.(f) && !whole ? "fx-row in-segment" : "fx-row"}
         aria-current={f === selected ? "true" : undefined}
         style={virtual ? { position: "absolute", top: i * ROW_H, left: 0, right: 0 } : undefined}
         onClick={() => onPick(whole ? 0 : f.seconds, f)}

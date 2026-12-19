@@ -102,28 +102,41 @@ class Storage:
         for f in ("fixes.csv", "report.json"):
             (self.pdir(pid) / f).unlink(missing_ok=True)
 
-    def clean_intermediates(self, pid, modules):
+    def intermediates(self, pid, modules):
+        """Only data that can go away without breaking a later export."""
         last = len(modules) - 1
         for k, m in enumerate(modules[:-1]):
-            self.stage_path(pid, k, m).unlink(missing_ok=True)
+            if modules[k + 1] != "speech":  # removed audio = input to speech minus final
+                yield self.stage_path(pid, k, m)
         keep = {"original", f"s{last}", "d_chain"}
         for sub, ext in (("preview", ".webm"), ("peaks", ".json")):
             for p in (self.pdir(pid) / sub).glob(f"*{ext}"):
                 if p.stem not in keep:
-                    p.unlink()
+                    yield p
+
+    @staticmethod
+    def file_size(path):
+        try:
+            return path.stat().st_size
+        except FileNotFoundError:
+            return 0
+
+    def cleanable_bytes(self, pid, modules):
+        return (sum(self.file_size(p) for p in self.intermediates(pid, modules))
+                + self._tree_size(self.pdir(pid) / "cache"))
+
+    def clean_intermediates(self, pid, modules):
+        for path in self.intermediates(pid, modules):
+            path.unlink(missing_ok=True)
         shutil.rmtree(self.pdir(pid) / "cache", ignore_errors=True)
         (self.pdir(pid) / "cache").mkdir(exist_ok=True)
 
     @staticmethod
     def _tree_size(top):
-        total = 0
-        for f in top.rglob("*"):
-            try:
-                if f.is_file():
-                    total += f.stat().st_size
-            except FileNotFoundError:
-                pass
-        return total
+        # A concurrent run can reset a directory between enumeration and stat.
+        # os.walk also tolerates a missing subdirectory while descending.
+        return sum(Storage.file_size(Path(root) / name)
+                   for root, _, names in os.walk(top) for name in names)
 
     def size(self, pid):
         return self._tree_size(self.pdir(pid))

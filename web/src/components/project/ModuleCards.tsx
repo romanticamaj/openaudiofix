@@ -32,6 +32,7 @@ export function ModuleCards({ project, choice, editable }: { project: Project; c
       {choice.mods.map((m) => {
         const usable = m.state === "installed";
         const name = t(`module.${m.id}`);
+        const step = (editable ? choice.chosen : project.modules ?? []).indexOf(m.id);
         const found = foundText(t, project, m.id);
         const values = editable ? choice.settings[m.id] : project.params?.[m.id];
         const showSettings = !!choice.on[m.id] && usable && !!values && Object.keys(values).length > 0;
@@ -40,7 +41,7 @@ export function ModuleCards({ project, choice, editable }: { project: Project; c
           <div className="mod-card">
             <ModuleIcon id={m.id} />
             <div className="mod-text">
-              <b>{name}</b>
+              <b>{step >= 0 && <span className="step-number" aria-hidden="true">{step + 1}</span>}{name}</b>
               {found ? <small>{found}</small> : null}
               {t(`module.${m.id}.effect`) !== `module.${m.id}.effect` ? <small className="mod-effect">{t(`module.${m.id}.effect`)}</small> : null}
               {!usable && m.device === "gpu" ? (

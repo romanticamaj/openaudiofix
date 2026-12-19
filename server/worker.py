@@ -364,7 +364,7 @@ class Worker:
         # seconds each repair step ran (the finalize step's own time is in its job row)
         timings = {j["module"]: round(j["finished"] - j["started"], 2) for j in db.jobs_for(self.conn, pid)
                    if j["kind"] == "repair" and j["state"] == "done" and j["started"] and j["finished"]}
-        # final_peak (not rounded): a multitrack export takes one shared gain from its tracks' peaks
+        # Keep the raw peak for overload warnings, including cases where gain rounds to zero.
         result = dict(rev=round(time.time(), 3), preview_gain_db=preview_gain_db, export_gain_db=export_gain_db,
                       final_peak=float(peaks[-1]),
                       sources=[{"id": "original"}] + [{"id": f"s{k}", "module": m} for k, m in enumerate(mods)],

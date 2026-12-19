@@ -202,3 +202,77 @@ def test_web_export_labels_name_what_was_removed_like_the_command_line(fake_vad,
         url = next(f["url"] for f in ex["files"] if f["kind"] == "labels")
         names = [ln.split("\t")[2] for ln in c.get(url).text.splitlines()]
     assert "noise" in names and "removed" in names  # the gap with the burst, and the gaps of room only
+
+
+@pytest.mark.parametrize("steps", [["speech"], ["glitch", "speech"], ["declip", "glitch", "speech"]])
+def test_speech_cleanup_reexport_after_restart(fake_vad, tmp_path, steps):
+    """Keep the *immediate* input of speech, even across repeated cleanup and server restart."""
+    from server.storage import Storage
+    raw = io.BytesIO()
+    sf.write(raw, _talk(4.0), SR, format="WAV", subtype="PCM_24")
+    st = Storage(tmp_path)
+    base = "http://127.0.0.1:8765"
+    with TestClient(create_app(tmp_path), base_url=base) as c:
+        w = Worker(tmp_path, "cpu", "cleanup", poll=0)
+        ids = [c.post("/api/projects", files={"file": (name, raw.getvalue())}).json()["id"]
+               for name in ("a.wav", "b.wav")]
+        group = c.post("/api/groups", json={"projects": ids, "name": "pair"}).json()["id"]
+        url = f"/api/groups/{group}"
+        while w.run_once():
+            pass
+        assert c.post(url + "/run", json={"modules": steps}).status_code == 200
+        while w.run_once():
+            pass
+        before = c.post(url + "/export", json={"float": False, "extras": True}).json()
+        expected = {f["url"]: c.get(f["url"]).content for entry in before["tracks"] for f in entry["files"]}
+        for pid in ids:
+            path = f"/api/projects/{pid}"
+            for _ in range(2):
+                assert c.post(path + "/clean").status_code == 200
+            if len(steps) > 2:
+                assert not st.stage_path(pid, 0, steps[0]).exists()
+    with TestClient(create_app(tmp_path), base_url=base, raise_server_exceptions=False) as c:
+        r = c.post(url + "/export", json={"float": False, "extras": True})
+        assert r.status_code == 200, r.text
+        assert {f["url"]: c.get(f["url"]).content for t in r.json()["tracks"] for f in t["files"]} == expected
+        path = f"/api/projects/{ids[0]}"
+        assert c.post(path + "/export", json={"float": True}).status_code == 200
+        if len(steps) > 1:
+            # Old projects cleaned by 0.2.0 must get an actionable error before any file is written.
+            st.stage_path(ids[1], len(steps) - 2, steps[-2]).unlink()
+            missing = c.post(url + "/export", json={"float": True, "extras": False})
+            assert missing.status_code == 409 and "reprocess" in missing.json()["hint"].lower()
+            assert not list((st.pdir(ids[1]) / "exports").glob("*float*"))
+            assert c.post(f"/api/projects/{ids[1]}/export", json={"float": False}).status_code == 409
+        meta = c.get(path).json()
+        assert meta["original_bytes"] == len(raw.getvalue()) < meta["size_bytes"]
+        assert meta["cleanable_bytes"] == 0
+
+
+def test_real_vad_cleanup_smoke_when_model_available(tmp_path, monkeypatch):
+    """Optional offline integration using the verified Silero model and the public recording."""
+    from pathlib import Path
+    from openaudiofix.errors import ModuleUnavailable
+    try:
+        model = SP.ensure_model(download=False)
+    except ModuleUnavailable:
+        pytest.skip("No verified Silero model in AFIX_MODELS")
+    monkeypatch.setenv("AFIX_MODELS", str(model.parent))
+    recording = Path(__file__).parents[1] / "docs" / "demo" / "before.mp3"
+    with TestClient(create_app(tmp_path), base_url="http://127.0.0.1:8765") as c:
+        w = Worker(tmp_path, "cpu", "real-speech", poll=0)
+        pid = c.post("/api/projects", files={"file": ("demo.mp3", recording.read_bytes())}).json()["id"]
+        path = f"/api/projects/{pid}"
+        while w.run_once():
+            pass
+        assert c.post(path + "/run", json={"modules": ["glitch", "speech"]}).status_code == 200
+        while w.run_once():
+            pass
+        p = c.get(path).json()
+        assert p["state"] == "done", p.get("error")
+        before = np.array(w.st.load(w.st.stage_path(pid, 0, "glitch")))
+        assert c.post(path + "/clean").status_code == 200
+        files = c.post(path + "/export", json={"float": True}).json()["files"]
+        audio = {f["kind"]: sf.read(io.BytesIO(c.get(f["url"]).content), always_2d=True)[0]
+                 for f in files if f["kind"] in {"speech", "removed"}}
+        assert np.max(np.abs(audio["speech"] + audio["removed"] - before)) < 2e-7

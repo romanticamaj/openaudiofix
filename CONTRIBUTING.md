@@ -3,7 +3,7 @@
 ## Add a repair module
 
 1. Create `openaudiofix/modules/<id>.py` with a subclass of `RepairModule`: set `id`, `name = "module.<id>"`,
-   `device` (`"cpu"` or `"gpu"`), `default_order` (glitch is 10, declip 20, background 30) and `whole_file`
+   `device` (`"cpu"` or `"gpu"`), `default_order` (declip is 10, glitch 20, background 30) and `whole_file`
    (True if it changes every sample). Implement `scan(audio, sr) -> ScanResult` and
    `repair(audio, sr, params, progress) -> RepairResult`. `audio` is float64 with shape (samples, channels);
    return the same shape, no gain change, and a `Fix` for every changed region.

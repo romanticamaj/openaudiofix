@@ -333,19 +333,49 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
 .narrow-tabs { display: none; gap: 2px; width: max-content; max-width: 100%; padding: 3px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--border-2); }
 .narrow-tabs [role="tab"] { padding: 4px 14px; border: 0; border-radius: 7px; color: var(--text-muted); }
 .narrow-tabs [role="tab"][aria-selected="true"] { background: var(--border-3); color: var(--text); }
+/* The DOM puts playback first. Keep details alongside it only if there is room. */
+.with-list > .project-centre { grid-column: 2; grid-row: 1; }
+.with-list > .fix-col { grid-column: 3; grid-row: 1; }
+.with-list > .inspector { grid-column: 1; grid-row: 1; }
+.step-number { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: 5px;
+  color: var(--text); background: color-mix(in srgb, var(--accent) 30%, transparent); font: 11px monospace; }
+.fx-row.in-segment { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.output-info { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.output-info strong { font-size: 13px; color: var(--text); }
+@media (max-width: 1349.98px) {
+  .project-grid.with-list { grid-template-columns: minmax(0, 1fr) 280px; }
+  .with-list > .project-centre { grid-column: 1; }
+  .with-list > .fix-col { grid-column: 2; position: static; }
+  .with-list > .inspector { grid-column: 1 / -1; grid-row: auto; }
+  .ws-keys { display: none; }
+}
+@media (min-width: 760px) and (max-width: 1349.98px) {
+  .with-list .inspector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (min-width: 760px) and (max-width: 1099.98px) {
-  .project-grid.with-list { grid-template-columns: 272px minmax(0, 1fr); }
-  .project-grid.with-list > .inspector { grid-column: 1; grid-row: 1 / span 2; }
-  .project-grid.with-list > .narrow-tabs { display: flex; grid-column: 2; grid-row: 1; }
-  .project-grid.with-list > .project-centre, .project-grid.with-list > .fix-col { grid-column: 2; grid-row: 2; }
+  .project-grid.with-list { grid-template-columns: minmax(0, 1fr); }
+  .project-grid.with-list > .narrow-tabs { display: flex; }
+  .project-grid.with-list > .project-centre, .project-grid.with-list > .fix-col { grid-column: 1; grid-row: 2; }
   .project-grid.with-list > .is-hidden { display: none; }
-  .fix-col { position: static; }
 }
 @media (max-width: 759.98px) {
-  .project-grid.with-list { grid-template-columns: minmax(0, 1fr); }
-  .fix-col { position: static; }
-  .fx-body { max-height: 60vh; }
-  .ws-keys { display: none; }
+  .project-grid.with-list { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .with-list > .fix-col { grid-column: 1; grid-row: auto; }
+  .fx-body { max-height: 55vh; }
+  .main:has(.project-grid) .crumbs > :not(.crumb-last), .main:has(.project-grid) .topbar .badge { display: none; }
+  .topbar:has(.rename-name) { gap: 5px; }
+  .with-list .done-steps, .ws-seg .kbd { display: none; }
+  .ws-toolbar { gap: 6px; }
+  .ws-seg { width: 100%; }
+  .ws-seg button { flex: 1; justify-content: center; padding: 7px 3px; }
+  .ws-toolbar > button { padding: 6px 8px; }
+  .ws-transport { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; gap: 8px; background: var(--bg-panel);
+    border-top: 1px solid var(--border-2); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .ws-play { width: 42px; height: 42px; }
+  .ws-tc { font-size: 13px; }
+  .with-list :focus { scroll-margin-bottom: 84px; }
+  .workspace { gap: 8px; }
+  .timeline img { height: 112px; }
 }
 .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .export-actions a.btn { padding: 6px 12px; border-radius: 8px; border-color: var(--border-2); }
@@ -474,7 +504,10 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
   .exm-head { padding: 20px 18px 12px; }
   .exm-body { padding: 4px 18px 18px; }
   .exm-foot { padding: 12px 18px; }
-  .exm-dest { flex-wrap: wrap; }
+  .exm-dest { flex-wrap: wrap; gap: 10px; padding: 12px; }
+  .exm-dest-text { flex: 1 0 min(160px, 100%); }
+  .exm-dest > button { width: 100%; }
+  .exm-body > section { flex: none; }
   .fmt-grid { grid-template-columns: minmax(0, 1fr); }
   .exm-files li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }

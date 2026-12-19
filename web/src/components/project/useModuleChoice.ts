@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type ModuleInfo, type ModuleParams, type ParamSpec, type ParamValue, type Project } from "../../api";
 import type { T } from "../../i18n";
+import { rank } from "../../moduleOrder";
 import { useToast } from "../ui/Toast";
-
-// Display order glitch -> declip -> denoise -> speech, whatever order the toggles were flipped in; the server runs them
-// declip -> glitch -> denoise -> speech.
-export const ORDER = ["glitch", "declip", "denoise", "speech"];
-export const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
+export { rank };
 
 /** The scan finding for one module, e.g. "3 dropout seams found"; empty before the scan has run. */
 export function foundText(t: T, project: Project, id: string): string {
   const s = project.scan?.[id];
   if (!s) return "";
-  if (id === "speech") return ""; // its effect line already says it: level unchanged, the rest goes silent
+  if (id === "speech") return t("module.speech.found");
   if (id === "denoise") return t("module.denoise.found", { db: String(s.summary.noise_floor_dbfs ?? "?") });
   return s.detected ? t(`module.${id}.found`, { count: s.count }) : t("module.clean");
 }

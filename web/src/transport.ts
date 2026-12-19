@@ -14,6 +14,7 @@ export class Transport {
   private els = new Map<string, MediaLike>();
   private _cur = "";
   private fixes: number[] = [];
+  private jump: { index: number; at: number } | null = null;
   private subs = new Set<() => void>();
   private raf = 0;
 
@@ -33,6 +34,7 @@ export class Transport {
   }
 
   setFixes(seconds: number[]) {
+    this.jump = null;
     const ts = [...seconds].sort((a, b) => a - b);
     this.fixes = ts.filter((t, i) => i === 0 || t - ts[i - 1] > MERGE);
     this.emit();
@@ -65,28 +67,47 @@ export class Transport {
 
   seek(t: number) {
     if (!this.a) return;
+    this.jump = null;
     this.a.currentTime = Math.max(0, Math.min(this.dur, t));
     this.emit();
   }
 
-  seekToFix(f: number) { this.seek(f - PREROLL); }
+  /** Index of the segment containing a given fix, including merged neighbours. */
+  segmentAt(seconds: number) {
+    let lo = 0, hi = this.fixes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.fixes[mid] <= seconds) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo - 1;
+  }
+
+  seekToFix(f: number) {
+    this.seek(f - PREROLL);
+    const index = this.segmentAt(f);
+    if (index >= 0) this.jump = { index, at: this.t };
+    this.emit();
+  }
 
   next() {
-    const t = this.t;
-    const f = this.fixes.find((x) => x - PREROLL > t + 0.05);
+    const f = this.fixes[this.fixIndex()];
     if (f != null) this.seekToFix(f);
   }
 
   prev() {
-    const t = this.t;
-    let f: number | null = null;
-    for (const x of this.fixes) { if (x - PREROLL < t - 0.3) f = x; else break; }
+    const i = this.fixIndex() - 1;
+    if (i < 0) return;
+    const past = this.t > Math.max(0, this.fixes[i] - PREROLL) + 0.3;
+    const f = this.fixes[past ? i : i - 1];
     if (f != null) this.seekToFix(f);
   }
 
   fixIndex() {
-    const t = this.t;
-    return this.fixes.filter((x) => x <= t + PREROLL + 0.05).length;
+    // Several jumps near the start can land at t=0. Preserve the explicit selection.
+    if (this.jump && Math.abs(this.t - this.jump.at) < 0.05) return this.jump.index + 1;
+    if (this.t < 0.05) return (this.fixes[0] ?? Infinity) <= PREROLL ? 1 : 0;
+    return this.segmentAt(this.t + PREROLL + 0.05) + 1;
   }
 
   subscribe(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f); }; }

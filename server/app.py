@@ -445,6 +445,10 @@ def create_app(data_dir=None, gpu=None):
     def with_size(p, jobs=True):
         # now: the server clock, so the UI can show how long a running step has taken without trusting its own
         p = dict(p, size_bytes=st.size(p["id"]) if st.pdir(p["id"]).exists() else 0, now=round(time.time(), 3))
+        if jobs and p.get("original_file"):
+            p["original_bytes"] = st.file_size(st.pdir(p["id"]) / p["original_file"])
+            if p["state"] == "done":
+                p["cleanable_bytes"] = st.cleanable_bytes(p["id"], p["modules"])
         if jobs or p["state"] in ("scanning", "processing"):  # the list shows progress for busy projects
             p["jobs"] = db.jobs_for(cx(), p["id"])
         if p["state"] in ("scanning", "processing"):
@@ -916,6 +920,14 @@ def create_app(data_dir=None, gpu=None):
         mods = p["modules"]
         return np.asarray(st.load(st.stage_path(p["id"], len(mods) - 1, mods[-1])))
 
+    def require_export_inputs(p):
+        mods = p["modules"]
+        if "speech" in mods and (k := mods.index("speech")) > 0:
+            if not st.stage_path(p["id"], k - 1, mods[k - 1]).is_file():
+                raise ApiError(409, "missing_speech_input",
+                               f"{p['name']}: the audio before speech isolation was cleaned up.",
+                               "Back up previous exports and reprocess this track to rebuild its removed audio.")
+
     def write_exports(p, float_out, gain_db=None, extras=True, stem=None):
         """Write a done project's export files into its exports folder -> (files, info).
 
@@ -966,6 +978,7 @@ def create_app(data_dir=None, gpu=None):
     def export(pid: str, body: ExportBody, request: Request):
         p = done_or_409(pid)
         ex = st.pdir(pid) / "exports"
+        require_export_inputs(p)
         out, info = write_exports(p, body.float)
         local = can_open_folder(request)
         target, origin = export_target(p)
@@ -1114,6 +1127,8 @@ def create_app(data_dir=None, gpu=None):
         if not members or waiting:
             raise ApiError(409, "invalid_state", f"{track_label(waiting[0])} is not finished yet." if waiting
                            else "This multitrack project has no tracks.")
+        for member in members:
+            require_export_inputs(member)
         tracks, paths = [], []
         for m, stem in zip(members, unique_stems(members)):
             files, info = write_exports(m, body.float, None, body.extras, stem)

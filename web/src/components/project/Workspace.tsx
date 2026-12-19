@@ -14,7 +14,7 @@ export function Workspace({ project, rt, view, onView }: {
   const { t } = useT();
   const { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes } = rt;
   // Re-render on every transport change (time, source, play state); kept here so the fix list does not.
-  useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.t.toFixed(2)}|${tp.fixCount}`);
+  useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.t.toFixed(2)}|${tp.fixCount}|${tp.fixIndex()}`);
 
   const res = project.result;
   const sr = project.sr ?? 48000;
@@ -47,7 +47,7 @@ export function Workspace({ project, rt, view, onView }: {
           {seg(t("results.diff"), "3", isDiff, () => tp.select(diffId), !diffs.length)}
         </div>
         <span className="ws-sp" />
-        <span data-testid="fix-counter" className="muted mono">{t("results.fixCounter", { k: tp.fixIndex(), n: tp.fixCount })}</span>
+        <span title={t("results.groupNote")} data-testid="fix-counter" className="muted mono">{t("results.fixCounter", { k: tp.fixIndex(), n: tp.fixCount })}</span>
         <button type="button" onClick={rt.prev}><span aria-hidden="true">‹ </span>{t("workspace.prev")}</button>
         <button type="button" onClick={rt.next}>{t("workspace.next")}<span aria-hidden="true"> ›</span></button>
         <button type="button" onClick={() => onView({ t0: 0, t1: duration })}>{t("results.zoomFit")}</button>
@@ -69,7 +69,7 @@ export function Workspace({ project, rt, view, onView }: {
         </div>
       ) : null}
       <p className="ws-caption" data-testid="listen-caption">
-        {caption}{isDiff && curDiff?.gain_db != null ? ` ${t("listen.raised", { db: curDiff.gain_db.toFixed(1) })}` : ""}
+        {caption}{isDiff && curDiff?.gain_db ? ` ${t(curDiff.gain_db > 0 ? "listen.raised" : "listen.lowered", { db: Math.abs(curDiff.gain_db).toFixed(1) })}` : ""}
       </p>
       <Timeline projectId={project.id} src={cur} rev={res?.rev} duration={duration} sr={sr} fixes={fixes} transport={tp} view={view} onView={onView} />
       <Minimap projectId={project.id} src={cur} rev={res?.rev} duration={duration} view={view} onView={onView} onSeek={(t) => tp.seek(t)} />

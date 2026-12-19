@@ -20,7 +20,7 @@ export type SourceRef = { id: string; module?: string | null; gain_db?: number |
 export type Result = {
   preview_gain_db: number; export_gain_db: number; sources: SourceRef[]; diffs: SourceRef[];
   counts: Record<string, number>; notes: Record<string, Record<string, unknown>>; byte_exact_possible: boolean;
-  cleaned?: boolean; timings?: Record<string, number>;
+  final_peak?: number; cleaned?: boolean; timings?: Record<string, number>;
   /** Changes with every run: re-processing reuses file names, so URLs carry this to get past any cache. */
   rev?: number;
 };
@@ -28,7 +28,7 @@ export type Project = {
   id: string; name: string; created: number; state: string; sr: number | null; channels: number | null;
   duration_s: number | null; codec: string | null; lossy: boolean | null; has_video: boolean | null;
   streams: Stream[] | null; modules: string[] | null; params?: ModuleParams | null; scan: Record<string, ScanEntry> | null;
-  result: Result | null; error: ApiErr | null; size_bytes: number; jobs?: Job[];
+  result: Result | null; error: ApiErr | null; size_bytes: number; original_bytes?: number; cleanable_bytes?: number; jobs?: Job[];
   /** In the list: seconds the finished run took (repair + finalize steps). */
   run_s?: number | null;
   subtype?: string | null;

@@ -16,8 +16,10 @@ export function Inspector({ project: p, choice, editable, float, onFloat }: {
     [t("inspector.sampleRate"), p.sr ? `${+(p.sr / 1000).toFixed(1)} kHz` : "–"],
     [t("inspector.channels"), p.channels ? String(p.channels) : "–"],
     [t("inspector.format"), p.codec ?? "–"],
+    [t("inspector.original"), p.original_bytes == null ? "–" : fmtBytes(p.original_bytes)],
     [t("inspector.size"), fmtBytes(p.size_bytes ?? 0)],
   ];
+  if (p.cleanable_bytes != null) rows.push([t("inspector.cleanable"), fmtBytes(p.cleanable_bytes)]);
   // time taken by each step of the finished run, and how that compares with the file's length
   const run = done ? runTiming(p) : { steps: [], total: 0 };
   const timing = run.steps.map((r) => ({ label: r.module ? t(`module.${r.module}`) : t("progress.finalize"), secs: r.secs }));

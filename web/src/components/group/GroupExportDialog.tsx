@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { api, type AppSettings, type GroupDetail, type GroupExportResult } from "../../api";
 import { useT } from "../../i18n";
 import { href } from "../../router";
+import { OutputInfo } from "../project/OutputInfo";
 import { OutputChoice, peaksOver } from "../project/OutputChoice";
 import { useToast } from "../ui/Toast";
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]';
 
 /**
- * Export every track of a multitrack project: one shared gain (the levels keep their ratio), the repaired files only
+ * Export every track of a multitrack project: per-track gain, the repaired files only
  * unless extras are asked for, saved together in a folder named after the project.
  */
 export function GroupExportDialog({ group, open, onClose, anchorRef }: {
@@ -101,6 +102,7 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
             </div>
           </section>
 
+          <p className="muted">{t("export.byTrack")}</p>
           {over ? <section><OutputChoice project={over} float={float} onFloat={setFloat} /></section> : null}
 
           <section>
@@ -122,6 +124,7 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
                   <div className="exm-track-name">{t("group.trackN", { n: (tr.track ?? 0) + 1 })} · {tr.name}
                     {tr.gain_db < 0 ? <span className="muted exm-track-gain"> · {t("group.export.trackGain", { db: Math.abs(tr.gain_db).toFixed(1) })}</span> : null}
                   </div>
+                  <OutputInfo project={group.tracks.find((p) => p.id === tr.id)!} float={useFloat} result={tr} />
                   <ul className="exm-files">
                     {tr.files.map((f) => (
                       <li key={f.url}>

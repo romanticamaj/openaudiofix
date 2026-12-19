@@ -247,3 +247,18 @@ def test_null_test_against_the_original_float_cancels_and_same_depth_does_not(tm
     info = aio.export(fin, sr, tmp_path / "p.wav", S, float_out=False, reduce_gain=True)
     y, _ = sf.read(tmp_path / "p.wav", dtype="float64", always_2d=True)
     assert info["gain_db"] < 0 and np.abs(y[outside] - a[outside]).max() > 0.01
+
+
+def test_float_keeps_overload_but_may_round_untouched_pcm32(tmp_path):
+    from openaudiofix import io as aio
+    original = tmp_path / "precision.wav"
+    out = tmp_path / "export.wav"
+    sf.write(original, np.arange(2**30, 2**30 + 256, dtype=np.int32), 48000, subtype="PCM_32")
+    src = aio.decode(original)
+    repaired = src.audio.copy()
+    repaired[0, 0] = 1.1
+    info = aio.export(repaired, src.sr, out, src, float_out=True)
+    actual = sf.read(out)[0]
+    assert actual[0] > 1 and info["byte_exact"] is False
+    assert np.any(actual[1:] != src.audio[1:, 0])
+    assert np.array_equal(actual, repaired[:, 0].astype(np.float32))

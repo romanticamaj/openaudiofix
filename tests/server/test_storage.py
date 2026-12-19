@@ -98,3 +98,23 @@ def test_upload_tmp_path_is_unique_and_under_data_tmp(tmp_path):
     a, b = st.upload_tmp_path("訪談 第1集.MP3"), st.upload_tmp_path("x/../../evil")
     assert a.parent == tmp_path / "tmp" and a.suffix == ".mp3" and a.name.startswith("upload-")
     assert b.parent == tmp_path / "tmp" and b.suffix == ".bin" and a != st.upload_tmp_path("a.mp3")
+
+
+def test_size_during_output_reset(tmp_path, monkeypatch):
+    """A concurrent run may remove a subdirectory after the parent was enumerated."""
+    st = S.Storage(tmp_path)
+    pid = st.create()
+    folder = st.pdir(pid)
+    (folder / "original.wav").write_bytes(b"audio")
+    original = S.os.scandir
+    seen = []
+
+    def disappearing(path):
+        if str(path) == str(folder / "cache"):
+            seen.append(path)
+            raise FileNotFoundError(path)
+        return original(path)
+
+    monkeypatch.setattr(S.os, "scandir", disappearing)
+    assert st.size(pid) == 5
+    assert seen

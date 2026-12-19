@@ -18,6 +18,8 @@ export type ResultsTransport = {
   /** The fixes without whole-file spans: the places next/prev jump to. */
   points: FixRow[];
   /** Jump to the next/previous fix and report the new selection through `onStep`. */
+  filter: string;
+  setFilter(value: string): void;
   next(): void;
   prev(): void;
 };
@@ -65,7 +67,7 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
   // because every consumer subscribes inside an effect keyed on the transport instance.
   const last = useRef({ id: "", t: 0 });
   const tp = useMemo(() => {
-    const x = new Transport((url) => { const a = new Audio(); a.preload = "metadata"; a.src = url; return a; });
+    const x = new Transport((url) => { const a = new Audio(); a.preload = duration <= 60 ? "auto" : "metadata"; a.src = url; return a; });
     x.dur = duration;
     return x;
   }, [project.id, duration, cleaned]);
@@ -85,7 +87,9 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
   }, [project.id]);
 
   // A whole-file span (denoise) is not a place to jump to: keep it out of next/prev and the counter.
-  const points = useMemo(() => fixes.filter((f) => !isWholeFile(f, sr, duration)), [fixes, sr, duration]);
+  const [filter, setFilter] = useState("all");
+  const points = useMemo(() => fixes.filter((f) => (filter === "all" || f.module === filter)
+    && !isWholeFile(f, sr, duration)), [fixes, sr, duration, filter]);
   useEffect(() => { tp.setFixes(points.map((f) => f.seconds)); }, [tp, points]);
 
   const stepRef = useRef(onStep);
@@ -104,7 +108,7 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      if (isTyping(el)) return;
+      if (document.querySelector('[aria-modal="true"]') || isTyping(el)) return;
       if (e.key === "1") { e.preventDefault(); tp.select("original"); }
       else if (e.key === "2") { e.preventDefault(); tp.select(stageId); }
       else if (e.key === "3") { e.preventDefault(); tp.select(diffId); }
@@ -121,7 +125,7 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      if (isTyping(el)) return;
+      if (document.querySelector('[aria-modal="true"]') || isTyping(el)) return;
       const tag = el?.tagName?.toLowerCase();
       if ((tag === "button" || tag === "a") && spaceIsTransport(el)) e.preventDefault();
     };
@@ -130,5 +134,5 @@ export function useResultsTransport(project: Project, onStep?: (index: number | 
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", onKeyUp); };
   }, [tp, stageId, diffId, next, prev]);
 
-  return { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes, points, next, prev };
+  return { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes, points, filter, setFilter, next, prev };
 }

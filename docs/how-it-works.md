@@ -1,7 +1,7 @@
 # How OpenAudioFix works
 
-The rule behind every module: **change what is broken, and nothing else.** Most tools that clean audio regenerate
-the whole signal. OpenAudioFix repairs specific samples, lists every fix, and leaves the rest of the file as it was.
+**Declip and Glitch are local repairs.** They change specific samples and list the regions. Background repair
+processes the full signal. Speech processing silences intervals with fades.
 
 ## The chain
 
@@ -68,12 +68,12 @@ Removes what is not talking from a podcast track and gives you both halves:
    or if it is voiced (character voices, laughs, singing).
 3. Knocks, clicks, short noises and long stretches the model never hears, such as music, are removed.
 
-`_speech.wav` and `_removed.wav` have complementary fades, so the two played together are the original. Nothing is
-lost: pull anything you want back from the removed track.
+`_speech.wav` and `_removed.wav` have complementary fades, so the two played together reconstruct the input to that step, within quantization and export gain.
+The input to that step survives intermediate cleanup. A gain-adjusted difference preview is for listening only.
 
 ## Exporting without touching the rest
 
-For 16, 24 and 32-bit integer WAV input with no gain change, export patches only the repaired samples into a copy of
+For format-code 1 PCM WAV input (16, 24 and 32-bit) with no gain change, byte patching writes only the repaired samples into a copy of
 your file. Every other byte, including metadata chunks, is unchanged.
 
 ## How this is tested

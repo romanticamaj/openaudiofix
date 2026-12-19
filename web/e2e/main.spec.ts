@@ -27,9 +27,9 @@ test("upload → repair → listen → export → rename → narrow → language
   await page.keyboard.press("1");
   await expect(original).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("3");
-  await expect(page.getByRole("button", { name: "What was removed", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Difference", exact: true })).toHaveAttribute("aria-pressed", "true");
   const counter = page.getByTestId("fix-counter");
-  await expect(counter).toHaveText(/Fix \d+ \/ [1-9]/);
+  await expect(counter).toHaveText(/Segment \d+ \/ [1-9]/);
   const before = await counter.textContent();
   await page.keyboard.press("ArrowRight");
   await expect(counter).not.toHaveText(before!);
@@ -66,8 +66,16 @@ test("upload → repair → listen → export → rename → narrow → language
     const sizes = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
     expect(sizes.scroll, `overflow at ${width}px`).toBeLessThanOrEqual(sizes.inner);
   }
+  for (const width of [320, 390, 768, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator(".ws-play")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".ws-seg")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
 
+  const repairedPage = page.url();
   await page.goto("/#/settings");
   // Native select popups take the select's colours: a transparent select gave a white list with light text.
   const selects = await page.getByLabel("Language").evaluateAll((els) => els.map((el) => {
@@ -81,6 +89,18 @@ test("upload → repair → listen → export → rename → narrow → language
     expect(x.optBg).not.toBe(x.optFg);
   }
   await page.getByLabel("Language").selectOption("zh-TW");
+  await page.goto(repairedPage);
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator(".ws-play")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "差異音", exact: true })).toBeInViewport({ ratio: 1 });
+  await topbar.getByRole("button", { name: "匯出", exact: true }).click();
+  const small = page.getByRole("dialog", { name: "匯出" });
+  await expect(small).toBeVisible();
+  expect((await small.locator(".exm-dest-text").boundingBox())!.width).toBeGreaterThanOrEqual(150);
+  await expect(small).toContainText("48000 Hz");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/");
   await expect(page.locator(".crumbs")).toContainText("專案");
 
@@ -110,7 +130,7 @@ test("playback continues through every way of switching and seeking", async ({ p
   const declip = page.getByRole("switch", { name: /Declip/ });
   if (await declip.isChecked()) await declip.uncheck();
   await start.click();
-  const diff = page.getByRole("button", { name: "What was removed", exact: true });
+  const diff = page.getByRole("button", { name: "Difference", exact: true });
   await expect(diff).toBeVisible({ timeout: 180_000 });
 
   const now = () => page.evaluate(() => (window as unknown as { __audio: HTMLAudioElement[] }).__audio
@@ -126,7 +146,7 @@ test("playback continues through every way of switching and seeking", async ({ p
   await page.getByRole("button", { name: "Play" }).click();
   await playing(/^s\d+\.webm$/, "play button");
   await diff.click();
-  await playing(/^d_chain\.webm$/, "What was removed button while playing");
+  await playing(/^d_chain\.webm$/, "Difference button while playing");
   await page.keyboard.press("1");
   await playing(/^original\.webm$/, "key 1 while playing");
   await page.keyboard.press("3");
@@ -151,7 +171,7 @@ test("playback continues through every way of switching and seeking", async ({ p
   await page.getByRole("button", { name: "Pause" }).click();
   await expect.poll(async () => (await now()).length).toBe(0);
   await page.getByRole("button", { name: "Play" }).click();
-  await playing(/^d_chain\.webm$/, "play again on What was removed");
+  await playing(/^d_chain\.webm$/, "play again on Difference");
 
   // A click puts the playhead exactly under the cursor: on the waveform, zoomed or not, and inside fix boxes.
   await page.getByRole("button", { name: "Pause" }).click();

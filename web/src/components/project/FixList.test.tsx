@@ -29,7 +29,7 @@ test("header, chips and rows; a row click picks its seconds; the selected row is
 test("the declip chip filters to declip rows and the header counts the filtered rows", () => {
   render(<FixList fixes={FIXES} selected={null} onPick={() => {}} sr={SR} duration={20} />);
   const chips = within(screen.getByRole("group"));
-  expect(chips.getAllByRole("button").map((b) => b.textContent)).toEqual(["All 3", "Glitch repair 1", "Declip 2"]);
+  expect(chips.getAllByRole("button").map((b) => b.textContent)).toEqual(["All 3", "Declip 2", "Glitch repair 1"]);
   fireEvent.click(chips.getByRole("button", { name: /Declip/ }));
   expect(chips.getByRole("button", { name: /Declip/ }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("heading", { name: "Fixes 2 / 3" })).toBeTruthy();

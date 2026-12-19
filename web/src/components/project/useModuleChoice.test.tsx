@@ -17,16 +17,16 @@ const mods = (gpu = "not_installed") => ({ modules: [
 
 afterEach(() => vi.restoreAllMocks());
 
-test("sorts glitch, declip, denoise and defaults on only for detected CPU modules", async () => {
+test("sorts declip, glitch, denoise and defaults on only for detected CPU modules", async () => {
   vi.spyOn(apiMod.api, "modules").mockResolvedValue(mods("installed") as any);
   const { result } = renderHook(() => useModuleChoice(proj(), true));
   await waitFor(() => expect(result.current.mods).toHaveLength(3));
-  expect(result.current.mods.map((m) => m.id)).toEqual(["glitch", "declip", "denoise"]);
+  expect(result.current.mods.map((m) => m.id)).toEqual(["declip", "glitch", "denoise"]);
   expect(result.current.on).toEqual({ glitch: false, declip: true, denoise: false }); // GPU: never by default
   expect(result.current.chosen).toEqual(["declip"]);
   act(() => result.current.toggle("denoise"));
   act(() => result.current.toggle("glitch"));
-  expect(result.current.chosen).toEqual(["glitch", "declip", "denoise"]); // fixed order, not click order
+  expect(result.current.chosen).toEqual(["declip", "glitch", "denoise"]); // fixed order, not click order
 });
 
 test("a module that is not installed never counts as chosen", async () => {

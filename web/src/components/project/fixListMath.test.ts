@@ -9,8 +9,8 @@ test("filterFixes keeps only the chosen module; all keeps everything", () => {
   expect(filterFixes(list, "denoise")).toEqual([]);
 });
 
-test("fixKinds lists the modules present in the order glitch, declip, denoise", () => {
-  expect(fixKinds([f("denoise", 0), f("declip", 1), f("glitch", 2), f("declip", 3)])).toEqual(["glitch", "declip", "denoise"]);
+test("fixKinds lists the modules present in the order declip, glitch, denoise", () => {
+  expect(fixKinds([f("denoise", 0), f("declip", 1), f("glitch", 2), f("declip", 3)])).toEqual(["declip", "glitch", "denoise"]);
   expect(fixKinds([f("declip", 1)])).toEqual(["declip"]);
   expect(fixKinds([])).toEqual([]);
 });

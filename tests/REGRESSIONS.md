@@ -39,3 +39,11 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | The listening toolbar was not understandable: "Difference" did not say it is the removed sound, and two unlabelled selects (Stage, Whole chain) each governed a different button | `web/src/components/project/Workspace.test.tsx` (buttons, step row, caption) |
 | Web test "a GPU state from the panel is broadcast to the sidebar" failed now and then: it sent the event before the panel's effect had opened its stream | `web/src/pages/ModulesPage.test.tsx` (waits for the stream) |
 | A denoise test assumed full 300 s parts; on a machine with less free memory (CI macOS) parts start smaller | `tests/test_denoise_module.py` (`mod` fixture fixes the free memory) |
+| Cleaning a compound speech chain made re-export fail after restart | `tests/test_speech_module.py::test_speech_cleanup_reexport_after_restart` |
+| Float export can round PCM32 and overload could be hidden by zero gain | `tests/test_io.py::test_float_keeps_overload_but_may_round_untouched_pcm32`, `OutputChoice.test.tsx`, `ExportDialog.test.tsx` |
+| UI suggested Glitch ran before Declip | `useModuleChoice.test.tsx`, `ModulesPage.test.tsx`, `ProjectPage.test.tsx` |
+| Nav skipped early fixes and ignored list filters, and independently scaled differences were called removals | `transport.test.ts`, `ProjectPage.test.tsx`, `Workspace.test.tsx` |
+| Playback below the first screen in narrow layouts | `web/e2e/main.spec.ts` (320–1440 px) |
+| Polling storage while another track reset its cache could raise FileNotFoundError | `tests/server/test_storage.py::test_size_during_output_reset` |
+| Difference switch stalled while a short preview re-opened a range request | `Workspace.test.tsx` (short comparisons), `web/e2e/main.spec.ts` (time moves) |
+| Narrow export destination text was compressed into a few characters per line | `web/e2e/main.spec.ts` (Traditional Chinese export at 320 px) |

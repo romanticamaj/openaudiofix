@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api, type AppSettings, type ExportResult, type Project } from "../../api";
 import { useT } from "../../i18n";
 import { FolderPicker } from "../FolderPicker";
+import { OutputInfo } from "./OutputInfo";
 import { OutputChoice, peaksOver } from "./OutputChoice";
 import { useToast } from "../ui/Toast";
 
@@ -42,7 +43,7 @@ export function ExportDialog({ project, float, onFloat, open, onClose, anchorRef
   const box = useRef<HTMLDivElement>(null);
 
   // Links belong to the format they were made in: a format change (here or in the Inspector) clears them.
-  useEffect(() => { setRes(null); }, [float]);
+  useEffect(() => { setRes(null); }, [float, project.result?.rev]);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -153,6 +154,7 @@ export function ExportDialog({ project, float, onFloat, open, onClose, anchorRef
               </section>
             ) : null}
 
+            <OutputInfo project={project} float={float} result={res} />
             {res ? (
               <section className="exm-result" aria-live="polite">
                 <div className="exm-done">

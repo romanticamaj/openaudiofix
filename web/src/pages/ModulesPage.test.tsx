@@ -25,11 +25,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-test("renders three module cards in glitch, declip, denoise order", async () => {
+test("renders three module cards in declip, glitch, denoise order", async () => {
   const { container } = render(<ModulesPage />);
   await screen.findByText("Glitch repair");
   const titles = Array.from(container.querySelectorAll(".module-card h3")).map((h) => h.textContent);
-  expect(titles).toEqual(["Glitch repair", "Declip", "Background repair"]);
+  expect(titles).toEqual(["Declip", "Glitch repair", "Background repair"]);
 });
 
 test("CPU cards say Built in; the GPU card offers Check GPU", async () => {

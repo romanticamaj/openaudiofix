@@ -2,7 +2,7 @@
   <img src="docs/assets/logo.svg" width="84" alt="">
   <h1>OpenAudioFix</h1>
   <p><strong>Repair ruined recordings on your own computer.</strong><br>
-  Rebuild clipped peaks, fix dropouts, remove noise and keep only the speech, without touching the rest of your audio.</p>
+  Repair clipped peaks and dropouts locally. Optional filters reduce noise or silence non-speech intervals.</p>
   <p>
     <a href="https://romanticamaj.github.io/openaudiofix/"><strong>Hear the demo</strong></a> ·
     <a href="#quick-start">Quick start</a> ·
@@ -21,19 +21,27 @@
 ## Why OpenAudioFix
 
 You recorded the perfect take, then found the clipping. Or the ticks from an interface that dropped samples. Most
-tools answer by regenerating the whole file. OpenAudioFix fixes the broken samples and leaves the rest alone.
+tools answer by regenerating the whole file. The local Declip and Glitch repairs leave samples outside the fix list alone before export.
 
-- **Only what is broken changes.** In the demo clip, 94.5% of the samples are exactly as recorded.
+- **Sample-level repairs.** In the demo clip, 94.5% of the samples are exactly as recorded.
 - **You can check every fix.** Each repair is listed and marked on the waveform. Switch between the original, the
-  result after each step, and just the sound that was removed, on the same word.
+  result after each step, and a gain-adjusted difference on the same word.
 - **Made for podcasts.** Recorded one mic per person? Drop all the tracks at once: one set of repairs for all of
-  them, one export with every track at its own level and the same length.
-- **Your audio stays with you.** No account, no upload. It runs on your own machine.
+  them. Each track keeps its own length and gain policy. Existing alignment is preserved.
+- **Your audio stays with you.** In a local installation the browser sends recordings to your own server. No cloud account is required.
 
 <img src="docs/assets/peaks.svg" alt="18 milliseconds of a real recording. Before: peaks cut flat at full scale. After: the peaks rebuilt.">
 
 **[Listen to it →](https://romanticamaj.github.io/openaudiofix/)** Ten seconds of a real recording with 228 clipped
 peaks and 3 dropouts. Switch between before, after and what was removed while it plays.
+
+### Export fidelity
+
+With standard integer PCM WAV (format code 1, 16/24/32-bit) and zero gain, a successful byte patch preserves
+untouched regions. The export dialog reports the actual write mode. Other formats, whole-track processing or
+gain changes can affect the entire signal. Float WAV keeps peaks above full scale and may round higher precision
+samples. The difference preview uses its own gain. Speech and removed tracks together reconstruct the input
+to the speech step at export gain, within output precision. They retain their original timing.
 
 ## What it repairs
 
@@ -45,6 +53,9 @@ peaks and 3 dropouts. Switch between before, after and what was removed while it
 | **Background repair** | Noise and room sound, with MossFormer2 | NVIDIA GPU, optional |
 
 ## Quick start
+
+For the current checkout use `docker compose up --build` or the local install below. The example image is a
+published baseline and may lack newer features.
 
 Start it with Docker, then open <http://127.0.0.1:8765/>:
 

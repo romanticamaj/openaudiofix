@@ -61,7 +61,7 @@ const seg = (name: string) => screen.getByRole("button", { name }) as HTMLButton
 
 test("three plain buttons, keys 1/2/3, a caption that says what is playing, and the level notes", async () => {
   render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   const caption = () => screen.getByTestId("listen-caption").textContent;
   expect(seg("Processed").getAttribute("aria-pressed")).toBe("true");
   expect(seg("Processed").querySelector(".kbd")?.textContent).toBe("2");
@@ -69,10 +69,10 @@ test("three plain buttons, keys 1/2/3, a caption that says what is playing, and 
   fireEvent.keyDown(document, { key: "1" });
   expect(seg("Original").getAttribute("aria-pressed")).toBe("true");
   expect(caption()).toBe("Playing the original.");
-  expect(screen.queryByRole("group", { name: /Up to|Removed by/ })).toBeNull(); // no step row on Original
+  expect(screen.queryByRole("group", { name: /Up to|Difference by step/ })).toBeNull(); // no step row on Original
   fireEvent.keyDown(document, { key: "3" });
-  expect(seg("What was removed").getAttribute("aria-pressed")).toBe("true");
-  expect(caption()).toBe("Playing only what was removed. Raised 20.0 dB so you can hear it; watch your volume.");
+  expect(seg("Difference").getAttribute("aria-pressed")).toBe("true");
+  expect(caption()).toBe("Original minus processed audio. Preview gain +20.0 dB. Watch your volume.");
   fireEvent.keyDown(document, { key: "2" });
   expect(seg("Processed").getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText(/plays 3.2 dB quieter/)).toBeTruthy();
@@ -80,7 +80,7 @@ test("three plain buttons, keys 1/2/3, a caption that says what is playing, and 
 
 test("the step row: the result after a step, or what one step removed; each button remembers its step", async () => {
   render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   const caption = () => screen.getByTestId("listen-caption").textContent;
   const upTo = within(screen.getByRole("group", { name: "Up to" }));
   expect(upTo.getAllByRole("button").map((b) => b.textContent)).toEqual(["Glitch repair", "Declip"]); // no duplicate "All steps"
@@ -90,19 +90,19 @@ test("the step row: the result after a step, or what one step removed; each butt
   expect(caption()).toBe("Playing the audio after Glitch repair, before the later steps.");
   expect(audio("/s0.webm").currentTime).toBe(0);
   fireEvent.keyDown(document, { key: "3" });
-  const removed = within(screen.getByRole("group", { name: "Removed by" }));
+  const removed = within(screen.getByRole("group", { name: "Difference by step" }));
   expect(removed.getAllByRole("button").map((b) => b.textContent)).toEqual(["All steps", "Glitch repair", "Declip"]);
   fireEvent.click(removed.getByRole("button", { name: "Declip" }));
-  expect(caption()).toBe("Playing only what Declip removed. Raised 22.0 dB so you can hear it; watch your volume.");
+  expect(caption()).toBe("Input minus output of Declip. Preview gain +22.0 dB. Watch your volume.");
   fireEvent.keyDown(document, { key: "2" }); // back to the step chosen for Processed
   expect(caption()).toBe("Playing the audio after Glitch repair, before the later steps.");
-  fireEvent.keyDown(document, { key: "3" }); // and to the step chosen for What was removed
-  expect(caption()).toMatch(/what Declip removed/);
+  fireEvent.keyDown(document, { key: "3" }); // and to the step chosen for Difference
+  expect(caption()).toMatch(/output of Declip/);
 });
 
 test("keys 3 and 2 switch the playing audio element and keep the position; space toggles from workspace buttons", async () => {
   render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   const fin = audio("/s1.webm"), diff = audio("/d_chain.webm");
   fireEvent.keyDown(document, { key: " " });
   expect(fin.paused).toBe(false);
@@ -128,7 +128,7 @@ test("keys 3 and 2 switch the playing audio element and keep the position; space
 
 test("Space after clicking a fix row toggles playback", async () => {
   render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   const row = screen.getAllByRole("button").find((b) => b.classList.contains("fx-row"))!;
   row.focus();
   fireEvent.click(row);
@@ -142,7 +142,7 @@ test("Space after clicking a fix row toggles playback", async () => {
 
 test("Space on a button outside the workspace keeps its native behaviour", async () => {
   render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   const outside = screen.getByRole("button", { name: "Top bar action" });
   outside.focus();
   expect(fireEvent.keyDown(outside, { key: " " })).toBe(true);
@@ -153,23 +153,23 @@ test("Space on a button outside the workspace keeps its native behaviour", async
 
 test("arrow keys and the Previous/Next buttons step through fixes and move the selection", async () => {
   render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   const counter = screen.getByTestId("fix-counter");
   const selectedRow = () => document.querySelector('.fx-row[aria-current="true"]')?.textContent ?? "";
   fireEvent.keyDown(document, { key: "ArrowRight" });
-  expect(counter.textContent).toBe("Fix 1 / 2");
+  expect(counter.textContent).toBe("Segment 1 / 2");
   expect(selectedRow()).toMatch(/0:05\.0/);
   fireEvent.keyDown(document, { key: "ArrowRight" });
-  expect(counter.textContent).toBe("Fix 2 / 2");
+  expect(counter.textContent).toBe("Segment 2 / 2");
   expect(selectedRow()).toMatch(/0:09\.0/);
   fireEvent.keyDown(document, { key: "ArrowLeft" });
-  expect(counter.textContent).toBe("Fix 1 / 2");
+  expect(counter.textContent).toBe("Segment 1 / 2");
   expect(selectedRow()).toMatch(/0:05\.0/);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(counter.textContent).toBe("Fix 2 / 2");
+  expect(counter.textContent).toBe("Segment 2 / 2");
   expect(selectedRow()).toMatch(/0:09\.0/);
   fireEvent.click(screen.getByRole("button", { name: "Previous" }));
-  expect(counter.textContent).toBe("Fix 1 / 2");
+  expect(counter.textContent).toBe("Segment 1 / 2");
   expect(screen.getByText(/0:04\.0 \/ 0:20\.0/)).toBeTruthy();
 });
 
@@ -183,7 +183,7 @@ test("a whole-file denoise fix is not counted and shows as one row; clicking a f
     result: { ...project.result!, sources: [{ id: "original" }, { id: "s0", module: "glitch" }, { id: "s1", module: "denoise" }] },
   } as Project;
   render(<Harness project={withDenoise} />);
-  await screen.findByText("Fix 0 / 1");
+  await screen.findByText("Segment 0 / 1");
   expect(screen.getAllByText(/Whole file/).length).toBe(1);
   fireEvent.click(screen.getByRole("button", { name: /0:05\.0/ }));
   expect(screen.getByText(/0:04\.0 \/ 0:20\.0/)).toBeTruthy();
@@ -193,39 +193,39 @@ test("a whole-file denoise fix is not counted and shows as one row; clicking a f
 test("a step that removed nothing has no button; none left, no row", async () => {
   const { unmount } = render(<Harness project={{ ...project, result: { ...project.result!,
     diffs: [{ id: "d_chain", gain_db: 20 }, { id: "d0", module: "glitch", gain_db: null }, { id: "d1", module: "declip", gain_db: 22 }] } } as Project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   fireEvent.keyDown(document, { key: "3" });
-  expect(within(screen.getByRole("group", { name: "Removed by" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["All steps", "Declip"]);
+  expect(within(screen.getByRole("group", { name: "Difference by step" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["All steps", "Declip"]);
   unmount();
   render(<Harness project={{ ...project, result: { ...project.result!, diffs: [{ id: "d_chain", gain_db: 20 }] } } as Project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   fireEvent.keyDown(document, { key: "3" });
-  expect(screen.queryByRole("group", { name: "Removed by" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Difference by step" })).toBeNull();
 });
 
 test("after cleanup only original, final and the chain difference remain", async () => {
   render(<Harness project={cleanedProject} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   expect(screen.queryByRole("group", { name: "Up to" })).toBeNull();
   expect(seg("Processed")).toBeTruthy();
   fireEvent.keyDown(document, { key: "3" });
-  expect(screen.queryByRole("group", { name: "Removed by" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Difference by step" })).toBeNull();
   expect(screen.getByText(/Intermediate files were removed/)).toBeTruthy();
 });
 
 test("cleanup flipping the project keeps the page live: arrow keys still update the counter", async () => {
   const view = render(<Harness project={project} />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   view.rerender(<Harness project={cleanedProject} />);
   await screen.findByText(/Intermediate files were removed/);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   fireEvent.keyDown(document, { key: "ArrowRight" });
-  expect(screen.getByTestId("fix-counter").textContent).toBe("Fix 1 / 2");
+  expect(screen.getByTestId("fix-counter").textContent).toBe("Segment 1 / 2");
 });
 
 test("keys are ignored inside text fields and contenteditable", async () => {
   render(<><Harness project={project} /><input aria-label="t" /><div contentEditable data-testid="ce" /></>);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   fireEvent.keyDown(screen.getByLabelText("t"), { key: "1" });
   fireEvent.keyDown(screen.getByTestId("ce"), { key: "1" });
   fireEvent.keyDown(screen.getByTestId("ce"), { key: " " });
@@ -240,7 +240,28 @@ test("Zoom to fit resets the view", async () => {
     return <Workspace project={project} rt={rt} view={{ t0: 3, t1: 5 }} onView={onView} />;
   }
   render(<Z />);
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   fireEvent.click(screen.getByRole("button", { name: "Show all" }));
   expect(onView).toHaveBeenCalledWith({ t0: 0, t1: 20 });
+});
+
+test("difference captions report negative gain as attenuation and omit zero", async () => {
+  render(<Harness project={{ ...project, result: { ...project.result!, diffs: [
+    { id: "d_chain", gain_db: -2.35 }, { id: "d0", module: "glitch", gain_db: 0 },
+  ] } }} />);
+  await screen.findByText("Segment 0 / 2");
+  fireEvent.keyDown(document, { key: "3" });
+  expect(screen.getByTestId("listen-caption").textContent).toContain("−2.4 dB");
+  fireEvent.click(within(screen.getByRole("group", { name: "Difference by step" })).getByText("Glitch repair"));
+  expect(screen.getByTestId("listen-caption").textContent).not.toContain("dB");
+});
+
+test("short comparisons buffer before a switch while long projects only request metadata", async () => {
+  const { unmount } = render(<Harness project={project} />);
+  await screen.findByText("Segment 0 / 2");
+  expect(audio("/d_chain.webm").preload).toBe("auto");
+  unmount();
+  render(<Harness project={{ ...project, duration_s: 3600 }} />);
+  await screen.findByText("Segment 0 / 2");
+  expect(audio("/d_chain.webm").preload).toBe("metadata");
 });

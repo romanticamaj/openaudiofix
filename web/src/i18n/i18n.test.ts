@@ -28,7 +28,7 @@ test("every GPU module step the server records has a translation", () => {
 });
 
 test("placeholders are filled and unknown keys fall back", () => {
-  expect(translate("en", "results.fixCounter", { k: 3, n: 10 })).toBe("Fix 3 / 10");
-  expect(translate("zh-TW", "results.fixCounter", { k: 3, n: 10 })).toBe("修正 3 / 10");
+  expect(translate("en", "results.fixCounter", { k: 3, n: 10 })).toBe("Segment 3 / 10");
+  expect(translate("zh-TW", "results.fixCounter", { k: 3, n: 10 })).toBe("試聽段 3 / 10");
   expect(translate("zh-TW", "no.such.key")).toBe("no.such.key");
 });

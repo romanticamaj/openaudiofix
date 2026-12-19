@@ -2,12 +2,19 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.2.1
+
+- Keep the input to speech isolation during cleanup so re-export works after restarting. Older incomplete projects give a recovery hint before any track is written.
+- Match the module cards to execution order, distinguish individual fixes from listening segments, and navigate filtered and early segments.
+- Put playback first on narrow results pages. Show source size, project disk use and reclaimable data separately.
+- Show difference preview gain, export format, sample rate, channels, gain and byte preservation. Warn on overload even if the gain is zero or rounds to zero.
+
 ## 0.2.0
 
 ### New
 - **Multitrack projects.** A podcast recorded one mic per person is one project: one set of repairs for every
   track; start, cancel and retry them together; switch tracks at the same playback position; export every
-  track into one folder or a zip, each at its own level and the same length.
+  track into one folder or a zip, preserving each track’s own length.
 - **New project page.** Drop one file or several tracks, see each upload's progress and when it is done, then go on.
 - **Progress tells slow from stuck.** Each step shows how long it usually takes and when work was last seen; no
   work for 3 minutes says it may be stuck, with a report to copy.

@@ -41,18 +41,21 @@ test("a project's own folder wins and can be reset; exporting reports where the 
   expect(await screen.findByText("F:\\Own")).toBeTruthy();
   expect(screen.getByText(/This project's folder/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Export" })); });
+  expect(screen.getByText(/Original bytes preserved/)).toBeTruthy();
   expect(screen.getByText("Saved 1 files to F:\\Own")).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "download only" })); });
   expect(setDir).toHaveBeenCalledWith("p1", null);
   expect(onProject).toHaveBeenCalled();
 });
 
-test("with nothing to decide it says nothing about levels, waveforms or formats", async () => {
+test("a format summary without a redundant choice when the track fits", async () => {
   vi.spyOn(apiMod.api, "settings").mockResolvedValue(settings("E:\\Exports"));
   show(proj({ result: { export_gain_db: 0, byte_exact_possible: true } as any }));
   await screen.findByText("E:\\Exports");
   const text = document.querySelector(".export-modal")!.textContent!;
-  expect(text).not.toMatch(/waveform|null test|bit-identical|24-bit|float/i);
+  expect(text).toContain("24-bit");
+  expect(text).toContain("48000 Hz");
+  expect(text).not.toMatch(/waveform|null test|bit-identical|float/i);
   expect(screen.queryByRole("radio")).toBeNull();
 });
 

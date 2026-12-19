@@ -19,6 +19,7 @@ import { Badge } from "../components/ui/Badge";
 import { Menu } from "../components/ui/Menu";
 import { Popover } from "../components/ui/Popover";
 import { useToast } from "../components/ui/Toast";
+import { fmtBytes } from "../format";
 import { useT } from "../i18n";
 import { go, href } from "../router";
 import type { View } from "../timelineMath";
@@ -181,7 +182,7 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
           items={[
             { label: t("project.rename"), onSelect: () => setRenaming(true) },
             {
-              label: menuConfirm === "clean" ? t("project.cleanConfirm") : t("project.clean"),
+              label: menuConfirm === "clean" ? t("project.cleanConfirm") + (p.cleanable_bytes == null ? "" : " · " + fmtBytes(p.cleanable_bytes)) : t("project.clean"),
               disabled: cleaned || busy,
               keepOpen: menuConfirm !== "clean",
               onSelect: () => { if (menuConfirm === "clean") void clean(); else setMenuConfirm("clean"); },
@@ -218,8 +219,9 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
       />
       {group && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
       <div className={done ? "project-grid with-list" : "project-grid"}>
+        {done && <DoneArea key={p.result?.rev} project={p} err={err} />}
         <Inspector project={p} choice={choice} editable={choosing} float={float} onFloat={setFloat} />
-        {done ? <DoneArea project={p} err={err} /> : (
+        {!done && (
           <div className="project-centre">
             <ErrorBox error={err} />
             {centre}
@@ -268,6 +270,8 @@ function DoneArea({ project, err }: { project: Project; err: ApiError | null }) 
       </div>
       <div id="panel-fixes" role="tabpanel" aria-labelledby="tab-fixes" className={tab === "fixes" ? "fix-col" : "fix-col is-hidden"}>
         <FixList fixes={rt.fixes} selected={selected != null ? points[selected] ?? null : null} onPick={onPick}
+                 onFilter={(kind) => { rt.setFilter(kind); setSelected(null); }}
+                 sameSegment={(f) => selected != null && !!points[selected] && tp.segmentAt(f.seconds) === tp.segmentAt(points[selected].seconds)}
                  sr={project.sr ?? 48000} duration={duration} />
       </div>
     </>

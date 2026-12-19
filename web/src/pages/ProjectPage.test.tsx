@@ -64,12 +64,12 @@ test("ready: detection summary, default toggles, GPU gated with an Install link,
   await waitFor(() => expect(apiMod.api.run).toHaveBeenCalledWith("p1", ["glitch"], {}));
 });
 
-test("Start sends the chosen modules in the fixed order glitch, declip", async () => {
+test("Start sends the chosen modules in the fixed order declip, glitch", async () => {
   renderPage();
   await waitFor(() => expect(sw(/Declip/).disabled).toBe(false));
   fireEvent.click(sw(/Declip/));
   fireEvent.click(bar().getByRole("button", { name: "Start repair" }));
-  await waitFor(() => expect(apiMod.api.run).toHaveBeenCalledWith("p1", ["glitch", "declip"], {}));
+  await waitFor(() => expect(apiMod.api.run).toHaveBeenCalledWith("p1", ["declip", "glitch"], {}));
 });
 
 test("speech settings: shown when speech is on, sent with the run, remembered, out-of-range values not sent", async () => {
@@ -412,7 +412,7 @@ test("done: three columns with the fix list; the narrow tabs switch panels", asy
     { module: "glitch", kind: "seam", channel: -1, start: 48000 * 6, end: 48000 * 6 + 100, seconds: 6 },
   ] });
   renderPage();
-  await screen.findByText("Fix 0 / 2");
+  await screen.findByText("Segment 0 / 2");
   expect(document.querySelector(".project-grid")!.classList.contains("with-list")).toBe(true);
   expect(screen.getByRole("heading", { name: "Fixes 2 / 2" })).toBeTruthy();
   const tabs = within(screen.getByRole("tablist"));
@@ -427,7 +427,7 @@ test("done: three columns with the fix list; the narrow tabs switch panels", asy
   // Clicking a row selects it and seeks; the counter follows.
   fireEvent.click(screen.getByRole("button", { name: /0:06\.0/ }));
   expect(screen.getByRole("button", { name: /0:06\.0/ }).getAttribute("aria-current")).toBe("true");
-  expect(screen.getByTestId("fix-counter").textContent).toBe("Fix 2 / 2");
+  expect(screen.getByTestId("fix-counter").textContent).toBe("Segment 2 / 2");
   fireEvent.keyDown(document, { key: "ArrowLeft" });
   expect(screen.getByRole("button", { name: /0:02\.0/ }).getAttribute("aria-current")).toBe("true");
 });
@@ -451,4 +451,18 @@ test("a track of a multitrack project: the group in the crumbs and a switcher to
   const nav = within(screen.getByRole("navigation", { name: "Tracks" }));
   expect(nav.getByRole("link", { name: /host\.wav/ }).getAttribute("href")).toBe("#/p/p0");
   expect(nav.getByRole("link", { name: /guest\.wav/ }).getAttribute("aria-current")).toBe("page");
+});
+
+test("filtering the fix list also limits segment navigation", async () => {
+  current = mk({ state: "done", modules: ["glitch"], result: doneResult });
+  vi.mocked(apiMod.api.fixes).mockResolvedValue({ fixes: [
+    { module: "declip", kind: "clip+", channel: 0, start: 48000, end: 48001, seconds: 1 },
+    { module: "glitch", kind: "seam", channel: -1, start: 96000, end: 96010, seconds: 2 },
+  ] });
+  renderPage();
+  const chip = await screen.findByRole("button", { name: "Glitch repair 1" });
+  fireEvent.click(chip);
+  await waitFor(() => expect(screen.getByTestId("fix-counter").textContent).toMatch(/\/ 1$/));
+  fireEvent.keyDown(document, { key: "ArrowRight" });
+  expect(document.querySelector('.fx-row[aria-current="true"]')?.textContent).toContain("Glitch repair");
 });

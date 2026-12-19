@@ -8,10 +8,8 @@ import { useToast } from "../components/ui/Toast";
 import { fmtBytes } from "../format";
 import { useT } from "../i18n";
 import { href } from "../router";
+import { rank } from "../moduleOrder";
 import { gpuSummary } from "../status";
-
-const ORDER = ["glitch", "declip", "denoise", "speech"];
-const rank = (id: string) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
 
 /** Repair modules (CPU built-ins, the GPU module with its install panel) and the models they download. */
 export function ModulesPage() {

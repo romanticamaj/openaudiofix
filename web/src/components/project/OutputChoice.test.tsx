@@ -19,3 +19,14 @@ test("peaks over full scale are the one real choice, described by what each keep
   expect(onFloat).toHaveBeenCalledWith(false);
   expect(screen.getByText(/lowered by 2.5 dB/)).toBeTruthy();
 });
+
+test("raw peaks above 1 are visible even when no global gain is applied or it rounds to zero", () => {
+  const p = proj({ subtype: "PCM_32" });
+  p.result!.final_peak = 1.00001;
+  expect(peaksOver(p)).toBe(true);
+  render(<OutputChoice project={p} float onFloat={vi.fn()} />);
+  expect(screen.getByText(/can clip/)).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/null test|matches your original|lowered by 0.0/);
+  p.result!.final_peak = 1;
+  expect(peaksOver(p)).toBe(false);
+});
