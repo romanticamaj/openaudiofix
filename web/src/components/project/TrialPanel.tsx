@@ -12,7 +12,7 @@ const signature = (ids: string[], params: ModuleParams) =>
 function TrialPlayer({ pid, trial }: { pid: string; trial: Trial }) {
   const { t } = useT();
   const tp = useMemo(() => new Transport((url) => new Audio(url)), []);
-  useSyncExternalStore((f) => tp.subscribe(f), () => [tp.t.toFixed(2), tp.playing, tp.cur, tp.loop?.mode].join("|"));
+  useSyncExternalStore((f) => tp.subscribe(f), () => [tp.t.toFixed(2), tp.playing, tp.cur, tp.loop?.mode, tp.issue].join("|"));
   useEffect(() => {
     tp.dur = trial.samples / trial.sr;
     tp.setSources(["original", "final"].map((id) => ({ id, url: `/api/projects/${pid}/trial/${trial.id}/${id}` })), "final");
@@ -33,6 +33,7 @@ function TrialPlayer({ pid, trial }: { pid: string; trial: Trial }) {
       <button type="button" onClick={() => tp.toggle()}>{t(tp.playing ? "results.pause" : "results.play")}</button>
       <span className="mono">{fmtTime(trial.start + tp.t)} / {fmtTime(trial.end)}</span>
     </div>
+    {tp.issue && <p role={tp.issue === "waiting" ? "status" : "alert"} className="playback-issue">{t("listen." + tp.issue)}</p>}
     <input aria-label={t("trial.position")} type="range" min="0" step="0.01" max={trial.samples / trial.sr}
       value={tp.t} onChange={(e) => tp.seek(Number(e.target.value))} />
   </>;

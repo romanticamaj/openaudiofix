@@ -1,6 +1,9 @@
 import io
 import json
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier, Lock
 from urllib.parse import quote
 
 import numpy as np
@@ -618,3 +621,81 @@ def test_a_busy_project_carries_step_speeds_so_the_time_left_shows_from_the_star
     busy = client.get(f"/api/projects/{pid}").json()
     assert busy["state"] == "processing" and busy["rates"]["repair:glitch"] >= 0
     drain(client)
+
+
+@pytest.fixture
+def spectrogram_url(client, tmp_path):
+    pid = upload(client, _clipped(tmp_path)).json()["id"]
+    drain(client)
+    url = f"/api/projects/{pid}"
+    assert client.post(url + "/run", json={"modules": ["glitch"]}).status_code == 200
+    drain(client)
+    assert client.get(url).json()["state"] == "done"
+    return url + "/spectrogram?src=s0&t0=0&t1=0.5&w=99&h=60"
+
+
+def test_duplicate_spectrogram_requests_survive_a_locked_cache_file(client, spectrogram_url, tmp_path, monkeypatch):
+    # Both views miss the same entry. The second writer encounters the first
+    # response holding its PNG open, as on Windows during a quick resize.
+    barrier, lock = Barrier(2, timeout=20), Lock()
+    render, replace = app_mod.visual.spectrogram_png, app_mod.os.replace
+    outputs = []
+
+    def overlapping(*args):
+        png = render(*args)
+        outputs.append(png)
+        barrier.wait()
+        return png
+
+    def locked(src, dst):
+        with lock:
+            if Path(dst).name.startswith("spec_") and Path(dst).exists():
+                raise PermissionError("PNG is open for reading")
+            replace(src, dst)
+
+    monkeypatch.setattr(app_mod.visual, "spectrogram_png", overlapping)
+    monkeypatch.setattr(app_mod.os, "replace", locked)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(client.get, [spectrogram_url] * 2))
+    assert len(outputs) == 2 and outputs[0].startswith(b"\x89PNG")
+    assert all(r.status_code == 200 and r.content == outputs[0] for r in results)
+    assert not list(tmp_path.rglob("spec_*.tmp"))
+    monkeypatch.setattr(app_mod.visual, "spectrogram_png", lambda *a: pytest.fail("not cached"))
+    assert client.get(spectrogram_url).content == outputs[0]
+
+
+def test_spectrogram_evicted_during_read_is_regenerated(client, spectrogram_url, tmp_path, monkeypatch):
+    first = client.get(spectrogram_url)
+    assert first.status_code == 200
+    path, = tmp_path.rglob("spec_*.png")
+    read = Path.read_bytes
+    erased = False
+
+    def evict(file):
+        nonlocal erased
+        if file == path and not erased:
+            erased = True
+            file.unlink()
+        return read(file)
+
+    monkeypatch.setattr(Path, "read_bytes", evict)
+    again = client.get(spectrogram_url)
+    assert erased and again.status_code == 200
+    assert again.content == first.content == read(path)
+
+
+def test_spectrogram_can_display_even_when_cache_is_full(client, spectrogram_url, tmp_path, monkeypatch):
+    import errno
+
+    write = Path.write_bytes
+
+    def no_room(file, data):
+        if file.name.startswith("spec_"):
+            write(file, data[:10])
+            raise OSError(errno.ENOSPC, "no space for cache")
+        return write(file, data)
+
+    monkeypatch.setattr(Path, "write_bytes", no_room)
+    r = client.get(spectrogram_url)
+    assert r.status_code == 200 and r.content.startswith(b"\x89PNG")
+    assert not list(tmp_path.rglob("spec_*"))

@@ -76,13 +76,17 @@ export function MixPreview({ id, controls, bounds, muted, onMeter }: Props) {
           element.currentTime = target;
           setPosition(target);
           setPending(false);
-          if (previous.playing) void element.play().catch(() => { /* the native play control stays available */ });
+          if (previous.playing) void element.play().catch((e) => {
+            if (!controller.signal.aborted && e?.name !== "AbortError") {
+              toast.error(new Error(t(e?.name === "NotAllowedError" ? "listen.blocked" : "listen.failed")));
+            }
+          });
         };
         element.onerror = () => {
           if (!controller.signal.aborted) {
             setPending(false);
             setEnabled(false);
-            toast.error(new Error(t("mix.errors")));
+            toast.error(new Error(t("listen.failed")));
           }
         };
         element.src = url;

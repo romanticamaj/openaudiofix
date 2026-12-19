@@ -52,3 +52,27 @@ test("first launch in Traditional Chinese → repair a synthetic example → nav
   expect((await page.request.delete("/api/projects/" + pid)).ok()).toBe(true);
   expect((await page.request.get("/api/projects/" + pid)).status()).toBe(404);
 });
+
+test("failed preview explains how to retry, then replays the same repair without reprocessing", async ({ page }) => {
+  const bad = /\/files\/preview\/s0\.webm/;
+  await page.route(bad, (r) => r.fulfill({ contentType: "audio/webm", body: "invalid media" }));
+  await page.goto("/#/new");
+  await page.getByRole("button", { name: "用 10 秒範例試修" }).click();
+  const play = page.locator(".ws-play");
+  await expect(play).toBeVisible({ timeout: 90_000 });
+  await play.click();
+  const issue = page.getByRole("alert").filter({ hasText: "無法播放試聽音訊" });
+  await expect(issue).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(issue).toBeInViewport({ ratio: 1 });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  await expect(play).toHaveAccessibleName("播放");
+  await page.unroute(bad);
+  await play.click();
+  await expect(issue).toHaveCount(0);
+  await expect(page.locator(".ws-tc")).not.toHaveText("0:00.0 / 0:10.0");
+  await play.click();
+  const pid = page.url().split("/").at(-1);
+  expect((await page.request.delete("/api/projects/" + pid)).ok()).toBe(true);
+});

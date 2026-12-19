@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, MODULES_CHANGED, PROJECTS_CHANGED, type Group, type ModuleInfo, type Project } from "../../api";
 import { useT } from "../../i18n";
 import { href, type Route } from "../../router";
@@ -13,7 +13,18 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
   const [groups, setGroups] = useState<Group[]>([]);
   const [modules, setModules] = useState<ModuleInfo[]>([]);
 
-  const loadProjects = useCallback(() => { api.projects().then((r) => { setProjects(r.projects); setGroups(r.groups ?? []); }).catch(() => {}); }, []);
+  // Polling and user actions can overlap. Apply completed responses in order,
+  // even on disks where a full inventory takes longer than the poll interval.
+  const inventory = useRef({ sent: 0, shown: 0 });
+  const loadProjects = useCallback(() => {
+    const request = ++inventory.current.sent;
+    api.projects().then((r) => {
+      if (request <= inventory.current.shown) return;
+      inventory.current.shown = request;
+      setProjects(r.projects);
+      setGroups(r.groups ?? []);
+    }).catch(() => {});
+  }, []);
   const loadModules = useCallback(() => { api.modules().then((r) => setModules(r.modules)).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -57,7 +68,13 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
       return { key: g.id, href: `#/g/${g.id}`, name: g.name, created: g.created, state: groupState(members), tracks: members.length, batch: g.kind === "batch" };
     }),
   ];
-  const recent = [...entries].sort((a, b) => b.created - a.created).slice(0, 5);
+  // Keep the open project in view when another tab imports a batch.
+  const parent = route.name === "project" ? projects.find((p) => p.id === route.id)?.group_id : null;
+  const active = parent && known.has(parent) ? "#/g/" + parent
+    : route.name === "project" || route.name === "group" ? href(route) : null;
+  const recent = entries.sort((a, b) =>
+    Number(b.href === active) - Number(a.href === active) || b.created - a.created
+  ).slice(0, 5);
   const gpu = modules.find((m) => m.device === "gpu");
   const cur = (on: boolean) => (on ? "page" : undefined);
 
@@ -78,7 +95,7 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
         <div className="recent">
           <div className="recent-title">{t("nav.recent")}</div>
           {recent.map((e) => (
-            <a key={e.key} href={e.href} className="recent-item" onClick={onClose}>
+            <a key={e.key} href={e.href} className="recent-item" aria-current={active === e.href ? "location" : undefined} onClick={onClose}>
               <span className={`dot ${TONE[stateGroup(e.state)]}`} />
               <span className="recent-name">{e.name}</span>
               {e.tracks ? <span className="recent-tracks">{t(e.batch ? "batch.files" : "group.tracks", { n: e.tracks })}</span> : null}

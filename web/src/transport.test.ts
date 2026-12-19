@@ -137,3 +137,71 @@ test("loop here after an explicit seek into a long clean gap stays near the play
   t.setMargin(3); expect(t.loop).toMatchObject({ from: 21, to: 27 });
   t.destroy();
 });
+
+test("a real output error ends the loop, ignores preloading sources and can retry at the same position", async () => {
+  class Device extends FakeMedia {
+    error: { code: number } | null = null;
+    load = vi.fn(() => { this.error = null; this.currentTime = 0; });
+    fail() { this.error = { code: 3 }; this.listeners.error?.forEach((f) => f()); }
+  }
+  const a = new Device("a"), b = new Device("b");
+  const tp = new Transport((url) => url === "a" ? a : b);
+  tp.dur = 10;
+  tp.setSources([{ id: "original", url: "a" }, { id: "final", url: "b" }], "final");
+  tp.seek(4); tp.setLoop("repeat");
+  a.fail();
+  expect(tp.issue).toBeNull();
+  expect(tp.playing).toBe(true);
+  b.currentTime = 3.7;
+  b.fail();
+  expect(tp.playing).toBe(false);
+  expect(tp.issue).toBe("failed");
+  expect(tp.loop).toBeNull();
+  tp.toggle();
+  expect(b.load).toHaveBeenCalledTimes(1);
+  expect(tp.t).toBe(3.7);
+  expect(tp.issue).toBeNull();
+  expect(tp.playing).toBe(true);
+  tp.destroy();
+});
+
+test("blocked autoplay is actionable and a late rejection cannot stop a different source", async () => {
+  const a = new FakeMedia("a"), b = new FakeMedia("b");
+  let reject!: (error: Error) => void;
+  a.play = () => { a.paused = false; return new Promise<void>((_, fail) => { reject = fail; }); };
+  b.play = () => Promise.reject(new DOMException("gesture required", "NotAllowedError"));
+  const tp = new Transport((url) => url === "a" ? a : b);
+  tp.setSources([{ id: "a", url: "a" }, { id: "b", url: "b" }], "b");
+  tp.toggle(); await Promise.resolve();
+  expect(tp.issue).toBe("blocked");
+  tp.select("a"); tp.toggle();
+  expect(tp.issue).toBeNull();
+  b.play = () => { b.paused = false; };
+  tp.select("b");
+  reject(new Error("old failure")); await Promise.resolve();
+  expect(tp.issue).toBeNull();
+  expect(tp.playing).toBe(true);
+  tp.destroy();
+});
+
+test("an unresolved play request shows a delay, then clears on start, pause or teardown", async () => {
+  vi.useFakeTimers();
+  const a = new FakeMedia("a");
+  let start!: () => void;
+  a.play = () => { a.paused = false; return new Promise<void>((done) => { start = done; }); };
+  const tp = new Transport(() => a);
+  try {
+    tp.setSources([{ id: "a", url: "a" }], "a");
+    tp.toggle();
+    vi.advanceTimersByTime(12000);
+    expect(tp.issue).toBe("waiting");
+    start(); await Promise.resolve();
+    expect(tp.issue).toBeNull();
+    tp.toggle(); tp.toggle(); tp.toggle();
+    vi.advanceTimersByTime(12000);
+    expect(tp.issue).toBeNull();
+    tp.toggle();
+    tp.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { tp.destroy(); vi.useRealTimers(); }
+});

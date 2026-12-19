@@ -14,7 +14,7 @@ export function Workspace({ project, rt, view, onView }: {
   const { t } = useT();
   const { tp, sources, diffs, finalId, diffId, setDiffId, stageId, setStageId, fixes } = rt;
   // Re-render on every transport change (time, source, play state); kept here so the fix list does not.
-  useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.t.toFixed(2)}|${tp.fixCount}|${tp.fixIndex()}|${tp.loop?.mode}|${tp.margin}|${tp.loop?.from}|${tp.loop?.to}`);
+  useSyncExternalStore((f) => tp.subscribe(f), () => `${tp.cur}|${tp.playing}|${tp.issue}|${tp.t.toFixed(2)}|${tp.fixCount}|${tp.fixIndex()}|${tp.loop?.mode}|${tp.margin}|${tp.loop?.from}|${tp.loop?.to}`);
 
   const res = project.result;
   const sr = project.sr ?? 48000;
@@ -83,6 +83,7 @@ export function Workspace({ project, rt, view, onView }: {
         <span className="ws-tc mono">{fmtTime(tp.t)} / {fmtTime(duration)}</span>
         <span className="ws-sp" />
         <span className="muted ws-keys">{t("results.keys")}</span>
+        {tp.issue && <span role={tp.issue === "waiting" ? "status" : "alert"} className="playback-issue">{t("listen." + tp.issue)}</span>}
       </div>
       <div className="listen-loop" data-transport-keys="">
         <div className="ws-seg" role="group" aria-label={t("listen.loop")}>

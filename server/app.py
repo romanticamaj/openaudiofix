@@ -13,7 +13,7 @@ import time
 import openaudiofix
 import uuid
 import zipfile
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -903,14 +903,22 @@ def create_app(data_dir=None, gpu=None):
         p, get, n, i0, i1, gain = view_source(pid, src, t0, t1)
         w, h = max(16, min(w, 4000)), max(32, min(h, 512))
         key = st.for_project(p).out_dir(pid) / "cache" / f"spec_{src}_{i0}_{i1}_{w}x{h}.png"
-        if not key.exists():
-            tmp = aio.tmp_path_for(key)
+        try:
+            png = key.read_bytes()
+        except OSError:
+            # The cache can be cleared, or locked by another viewer on Windows.
+            # Serve the bytes we rendered even when publishing the cache fails.
+            png = visual.spectrogram_png(get, n, p["sr"], i0, i1, w, h, gain)
+            tmp = Path(aio.tmp_path_for(key))
             try:
-                Path(tmp).write_bytes(visual.spectrogram_png(get, n, p["sr"], i0, i1, w, h, gain))
+                tmp.write_bytes(png)
                 os.replace(tmp, key)
+            except OSError:
+                log.debug("Could not cache spectrogram %s", key.name, exc_info=True)
             finally:
-                Path(tmp).unlink(missing_ok=True)
-        return Response(key.read_bytes(), media_type="image/png", headers={"Cache-Control": "max-age=3600"})
+                with suppress(OSError):
+                    tmp.unlink()
+        return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
     @app.get("/api/projects/{pid}/files/{rel:path}")
     def files(pid: str, rel: str, request: Request):

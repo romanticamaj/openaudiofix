@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import distribution
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -85,6 +86,19 @@ def check_server(folder, sock):
                 break
         project = request(path)
         assert project["state"] == "done" and project["result"]["counts"]["glitch"] > 0
+        # Concurrent browser views can request the same cold cache entry.
+        def view(width):
+            return request(f"{path}/spectrogram?src=s0&t0=0&t1=10&w={width}&h=160", raw=True)
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for width in (318, 858, 1024):
+                pictures = list(pool.map(view, [width] * 12))
+                image = pictures[0]
+                assert image.startswith(b"\x89PNG\r\n\x1a\n") and image[-8:-4] == b"IEND"
+                assert int.from_bytes(image[16:20], "big") == width
+                assert int.from_bytes(image[20:24], "big") == 160
+                assert all(other == image for other in pictures)
+        assert not list(folder.rglob("spec_*.tmp"))
         download = request(path + "/export", "POST")
         with zipfile.ZipFile(io.BytesIO(request(download["zip_url"], raw=True))) as archive:
             assert archive.testzip() is None
@@ -121,7 +135,7 @@ def main():
         sock.bind(("127.0.0.1", 0))
         check_cli(folder)
         check_server(folder / "data", sock)
-    print(f"Installed OpenAudioFix {package.version}: CLI, preset, API, CPU queue and ZIP passed.")
+    print(f"Installed OpenAudioFix {package.version}: CLI, preset, API, CPU queue, 36 concurrent spectrogram requests and ZIP passed.")
 
 
 if __name__ == "__main__":

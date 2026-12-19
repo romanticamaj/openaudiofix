@@ -143,7 +143,7 @@ td { color: var(--text-muted); }
 .recent-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .recent-tracks { flex: none; margin-left: auto; padding-left: 8px; font-size: 11px; color: var(--text-faint); }
 .nav a:hover, .recent-item:hover { background: var(--border-1); color: var(--text); }
-.nav a[aria-current="page"] { background: var(--border-2); color: var(--text); }
+.nav a[aria-current="page"], .recent-item[aria-current="location"] { background: var(--border-2); color: var(--text); }
 .nav-count { font-size: 11px; color: var(--text-faint); }
 .recent-title { padding: 0 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); }
 .sidebar-foot { margin-top: auto; }
@@ -314,6 +314,7 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
 .ws-play:hover:not(:disabled) { background: var(--text); opacity: .88; }
 .ws-tc { font-size: 15px; font-weight: 500; }
 .ws-keys { font-size: 12px; }
+.playback-issue { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--wait); }
 .ws-note { margin: 0; font-size: 12px; }
 
 /* Done workspace: right-hand fix list (rows are exactly ROW_H = 32px for the virtual window) */
@@ -391,6 +392,9 @@ a.btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border
   .ws-play { width: 42px; height: 42px; }
   .ws-tc { font-size: 13px; }
   .with-list :focus { scroll-margin-bottom: 84px; }
+  .ws-transport .playback-issue { order: -1; }
+  .project-grid.with-list:has(.ws-transport .playback-issue) { padding-bottom: calc(74px + 7rem + env(safe-area-inset-bottom)); }
+  .with-list:has(.ws-transport .playback-issue) :focus { scroll-margin-bottom: calc(84px + 7rem); }
   .workspace { gap: 8px; }
   .timeline img { height: 112px; }
 }

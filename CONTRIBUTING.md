@@ -36,7 +36,7 @@ python tests/check_all.py          # types, web, build, browser, Python (add --f
 - For a wheel check, build the web app and a wheel. Install the wheel with its `[server]` extra in a
   clean CPU environment. From the repository root, run that environment's `python -I tests/check_install.py`.
   It checks import paths, the installed CLI, a Unicode preset and files, then serves the built UI on
-  loopback and exercises a fresh local example through export and deletion.
+  loopback and exercises a fresh local example through concurrent spectrogram requests, export and deletion.
 - For an optional offline long session, run `python -m tests.check_long_mix --minutes 60`.
   Allow 16 GB free on the temporary volume (31 GB for 120 minutes). This checks timing estimates,
   preview samples against the full mix, file headers, ZIP integrity, range reads and cleanup.

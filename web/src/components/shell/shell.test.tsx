@@ -25,6 +25,36 @@ describe("Sidebar", () => {
     expect(links[0].getAttribute("href")).toBe("#/p/p6");
     expect(screen.getByRole("link", { name: /Projects/ }).textContent).toContain("7");
   });
+  it("keeps the open project or its parent visible when five newer recordings arrive", async () => {
+    const grouped = [...projects];
+    grouped[0] = { ...grouped[0], group_id: "g1" };
+    vi.mocked(api.projects).mockResolvedValue({ projects: grouped,
+      groups: [{ id: "g1", name: "Studio", created: 1000 }], total_bytes: 0, free_bytes: 0 });
+    const mount = (id: string) => <Sidebar route={{ name: "project", id }} open={false} onClose={() => {}} />;
+    const { rerender, container } = render(mount("p1"));
+    await screen.findByRole("link", { name: "Proj 6" });
+    const recent = () => Array.from(container.querySelectorAll(".recent-item"));
+    expect(recent()).toHaveLength(5);
+    expect(recent()[0].getAttribute("href")).toBe("#/p/p1");
+    expect(recent()[0].getAttribute("aria-current")).toBe("location");
+    rerender(mount("p0"));
+    expect(recent()[0].getAttribute("href")).toBe("#/g/g1");
+    expect(recent()[0].textContent).toContain("Studio");
+    expect(recent().slice(1).map((r) => r.textContent)).toEqual(["Proj 6", "Proj 5", "Proj 4", "Proj 3"]);
+    expect(screen.queryByRole("link", { name: "Proj 0" })).toBeNull();
+  });
+  it("a delayed poll cannot replace a completed rename with its earlier name", async () => {
+    const data = { projects, total_bytes: 0, free_bytes: 0 };
+    let release!: (value: typeof data) => void;
+    vi.mocked(api.projects).mockReturnValueOnce(new Promise<typeof data>((ok) => { release = ok; }))
+      .mockResolvedValueOnce({ ...data, projects: projects.map((p) => p.id === "p6" ? { ...p, name: "Edited" } : p) });
+    render(<Sidebar route={{ name: "home" }} open={false} onClose={() => {}} />);
+    act(() => { window.dispatchEvent(new Event("afix:projects-changed")); });
+    await screen.findByRole("link", { name: "Edited" });
+    await act(async () => { release(data); });
+    expect(screen.queryByRole("link", { name: "Proj 6" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Edited" })).toBeTruthy();
+  });
   it("a multitrack project is one recent entry (with its track count) and counts once", async () => {
     const tracks = [0, 1, 2].map((i) => ({ id: `t${i}`, name: `Ep9_${i}.wav`, created: 2000 + i, state: "done", group_id: "g1", track: i }));
     vi.mocked(api.projects).mockResolvedValue({ projects: [...projects, ...tracks] as unknown as Project[], groups: [{ id: "g1", name: "Ep9", created: 2000 }],

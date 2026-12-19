@@ -87,6 +87,7 @@ export function VersionHistory({ project, update, transport }: Props & { transpo
             <strong>{fmtDate(v.created, lang)} · {v.modules.map((m) => t("module." + m)).join(" → ")}</strong>
             <div className="muted">{t("versions.details", { n: v.kept, version: v.engine ?? "—" })}</div>
             <audio controls preload="none" src={url + "/preview"} aria-label={t("versions.preview")}
+              onError={() => toast.error(new Error(t("listen.failed")))}
               onPlay={(e) => {
                 if (transport?.playing) transport.toggle();
                 if (player.current !== e.currentTarget) player.current?.pause();

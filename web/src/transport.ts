@@ -4,6 +4,8 @@ const MERGE = 0.25;
 export interface MediaLike {
   currentTime: number;
   paused: boolean;
+  readonly error?: { code: number } | null;
+  load?(): void;
   play(): unknown;
   pause(): void;
   addEventListener(type: string, f: () => void): void;
@@ -14,6 +16,8 @@ type Loop = { mode: LoopMode; index: number; from: number; to: number; anchor: n
 
 export class Transport {
   loop: Loop | null = null;
+  issue: "waiting" | "blocked" | "failed" | null = null;
+  private request?: { media: MediaLike; timer: ReturnType<typeof setTimeout> };
   margin = PREROLL;
   private ends: number[] = [];
   private order: number[] = [];
@@ -31,6 +35,7 @@ export class Transport {
   constructor(private make: (url: string) => MediaLike) {}
 
   setSources(list: { id: string; url: string }[], initial: string) {
+    this.clearRequest();
     for (const el of this.els.values()) el.pause();
     this.els.clear();
     this.loop = null;
@@ -38,8 +43,16 @@ export class Transport {
     for (const s of list) {
       const el = this.make(s.url);
       el.addEventListener("play", () => this.tick());
+      // Output failures can arrive after play() resolved. An unused preloaded
+      // source must never interrupt the one the user is actually hearing.
+      el.addEventListener("error", () => {
+        if (this.request?.media === el) this.fail("failed");
+      });
       el.addEventListener("ended", () => {
-        if (this.a === el && this.loop && this.t > this.loop.from) this.cycle();
+        if (this.a === el) {
+          if (this.loop && this.t > this.loop.from) this.cycle();
+          else this.clearRequest();
+        }
         this.emit();
       });
       el.addEventListener("timeupdate", () => {
@@ -73,13 +86,53 @@ export class Transport {
     this.emit();
   }
 
+  private clearRequest() {
+    if (this.request) clearTimeout(this.request.timer);
+    this.request = undefined;
+    this.issue = null;
+  }
+
+  private stop() {
+    this.clearRequest();
+    this.a?.pause();
+  }
+
+  private fail(reason: "failed" | "blocked") {
+    this.stop();
+    this.loop = null;
+    this.issue = reason;
+    this.emit();
+  }
+
   private play() {
     const media = this.a;
     if (!media) return;
-    // Rapidly switching a preloading element rejects its previous play promise.
-    Promise.resolve(media.play()).catch(() => {
-      if (media === this.a && media.paused) this.emit();
-    });
+    this.clearRequest();
+    // A media element with a decoding error keeps rejecting play() until
+    // reloaded. Retry the same resource without throwing away the playhead.
+    if (media.error && media.load) {
+      const at = media.currentTime;
+      media.load();
+      if (at > 0) media.currentTime = at;
+    }
+    const timer = setTimeout(() => {
+      this.issue = "waiting";
+      this.emit();
+    }, 10_000);
+    const request = this.request = { media, timer };
+    const failed = (e: unknown) => {
+      // A deliberate pause or source switch may reject an older promise.
+      if (this.request !== request) return;
+      this.fail(typeof e === "object" && e && "name" in e && e.name === "NotAllowedError" ? "blocked" : "failed");
+    };
+    try {
+      Promise.resolve(media.play()).then(() => {
+        if (this.request !== request) return;
+        clearTimeout(timer);
+        this.issue = null;
+        this.emit();
+      }, failed);
+    } catch (e) { failed(e); }
   }
 
   setMargin(value: number) {
@@ -105,7 +158,7 @@ export class Transport {
       if (to <= from) return;
       this.loop = { mode, index, from, to, anchor };
       this.cycle(true);
-    } else this.a?.pause();
+    } else this.stop();
     this.emit();
   }
 
@@ -116,7 +169,7 @@ export class Transport {
       ? first || this.cur !== "original" ? "original" : this.final
       : this.cur;
     if (target !== this.cur && this.has(target)) {
-      this.a.pause();
+      this.stop();
       this._cur = target;
     }
     this.a.currentTime = loop.from;
@@ -137,7 +190,7 @@ export class Transport {
     if (!this.els.has(id) || id === this._cur) return;
     if (this.loop?.mode === "ab" && id !== this.final && id !== "original") this.loop.mode = "repeat";
     const playing = this.playing, t = this.t;
-    this.a?.pause();
+    this.stop();
     this._cur = id;
     this.a!.currentTime = t;
     if (playing) this.play();
@@ -146,7 +199,7 @@ export class Transport {
 
   toggle() {
     if (!this.a) return;
-    if (this.a.paused) this.play(); else this.a.pause();
+    if (this.a.paused) this.play(); else this.stop();
     this.emit();
   }
 
@@ -220,6 +273,7 @@ export class Transport {
   destroy() {
     this.loop = null;
     cancelAnimationFrame(this.raf);
+    this.clearRequest();
     for (const el of this.els.values()) el.pause();
     this.els.clear();
     this.subs.clear();
