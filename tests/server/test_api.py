@@ -1,5 +1,6 @@
 import io
 import json
+import sqlite3
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,6 +27,48 @@ def client(tmp_path):
     with TestClient(app, base_url=BASE) as c:
         c.worker = Worker(tmp_path, "cpu", "w-api", poll=0)
         yield c
+
+
+def test_shutdown_releases_sqlite_handles_before_gc_and_allows_restart(tmp_path, monkeypatch):
+    """In-process servers must let Windows move the store as soon as they stop."""
+    from server import db
+
+    handles = []
+    connect = db.connect
+
+    def observe(path):
+        conn = connect(path)
+        handles.append(conn)  # don't let cyclic GC hide an unclosed SQLite handle
+        return conn
+
+    monkeypatch.setattr(db, "connect", observe)
+    app = create_app(tmp_path)
+    monkeypatch.setattr(app.state.gpu.gpu, "packages_present", lambda: False)
+    for _ in range(2):
+        with TestClient(app, base_url=BASE) as http:
+            assert http.get("/api/projects").status_code == 200
+            assert http.get("/api/modules").status_code == 200
+            assert app.state.db().execute("SELECT 1").fetchone()[0] == 1
+        for conn in handles:
+            with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+                conn.execute("SELECT 1")
+        path = app.state.storage.db_path
+        path.rename(path.with_suffix(".moved")).rename(path)
+
+
+def test_startup_error_releases_the_store(tmp_path, monkeypatch):
+    app = create_app(tmp_path)
+    conn = app.state.db()
+
+    def fail_start():
+        raise OSError("unavailable model directory")
+
+    monkeypatch.setattr(app.state.gpu, "startup", fail_start)
+    with pytest.raises(OSError, match="unavailable model directory"):
+        with TestClient(app, base_url=BASE):
+            pytest.fail("startup should fail")
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        conn.execute("SELECT 1")
 
 
 def drain(c):

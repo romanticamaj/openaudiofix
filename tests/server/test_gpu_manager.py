@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -225,6 +226,29 @@ def test_unexpected_error_becomes_failed_at_its_step(make, monkeypatch):
     m.precheck()
     s = m.state()
     assert s["state"] == "failed" and s["step"] == "precheck" and s["detail"]["code"] == "internal_error"
+
+
+def test_shutdown_while_selftest_runs_does_not_leave_a_new_worker(make, monkeypatch):
+    m, fake, spawn = make(present=True)
+    entered, release = Event(), Event()
+    selftest = fake.selftest
+
+    def wait_for_shutdown():
+        entered.set()
+        assert release.wait(10)
+        return selftest()
+
+    monkeypatch.setattr(fake, "selftest", wait_for_shutdown)
+    m.startup()
+    try:
+        assert entered.wait(10)
+        m.shutdown()
+    finally:
+        release.set()
+        m._thread.join(10)
+    assert not m.busy()
+    assert m.state()["state"] == "installed"  # the background action finished recording its result
+    assert not spawn.procs
 
 
 def test_shutdown_stops_the_worker(make):

@@ -110,11 +110,8 @@ def check_server(folder, sock):
         srv.should_exit = True
         thread.join(timeout=20)
         assert not thread.is_alive()
-        # In this test the API and worker run in our own process. Release the
-        # connections held by the main thread before deleting the test database.
+        # Lifespan owns the server connections. Only the worker is ours.
         worker.conn.close()
-        app.state.db().close()
-        app.state.gpu.conn.close()
 
 
 def main():

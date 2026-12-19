@@ -69,8 +69,8 @@ def spawn_worker(data_dir):
 class GpuManager:
     def __init__(self, conn_factory, storage, gpu=G, spawn=spawn_worker):
         self._conn_factory = conn_factory
-        self._tls = threading.local()  # one SQLite connection per thread (see db.connect)
-        self.conn = self._tls.conn = conn_factory()
+        self._requests = db.ThreadConnections(conn_factory)
+        self._tls = threading.local()
         self.storage = storage
         self.gpu = gpu
         self.spawn = spawn
@@ -78,14 +78,16 @@ class GpuManager:
         self._deaths, self._last_spawn = 0, 0.0
         self._lock = threading.Lock()
         self._proc_lock = threading.Lock()
+        self._stopping = False
         self._thread = None
 
     # ------------------------------------------------------------ state
     def _db(self):
-        c = getattr(self._tls, "conn", None)
-        if c is None:
-            c = self._tls.conn = self._conn_factory()
-        return c
+        return getattr(self._tls, "conn", None) or self._requests()
+
+    @property
+    def conn(self):
+        return self._db()
 
     def state(self):
         return db.get_module_state(self._db(), MID)
@@ -111,9 +113,15 @@ class GpuManager:
             self._thread.start()
             return True
 
-    def _run(self, action):
+    def _run(self, action, task=None):
         try:
-            getattr(self, action)()
+            # Model setup can outlive the HTTP server. Its private connection
+            # must stay usable until this background task has recorded its result.
+            self._tls.conn = self._conn_factory()
+            if task is None:
+                getattr(self, action)()
+            else:
+                self._guard(action, task)
         except Exception:  # the public steps record their own failures; this only keeps the thread quiet
             log.exception("GPU module action %s crashed", action)
         finally:
@@ -145,6 +153,8 @@ class GpuManager:
 
     def _ensure_worker(self):
         with self._proc_lock:
+            if self._stopping:  # a self-test can finish after the server stops
+                return
             if self.proc is None or self.proc.poll() is not None:
                 self.proc = self.spawn(self.storage.root)
                 self._last_spawn = time.time()
@@ -164,7 +174,12 @@ class GpuManager:
             pass
 
     def shutdown(self):
-        self.stop_worker()
+        with self._proc_lock:
+            self._stopping = True
+        try:
+            self.stop_worker()
+        finally:
+            self._requests.close()
 
     # ------------------------------------------------------------ steps
     def precheck(self):
@@ -281,9 +296,11 @@ class GpuManager:
         Docker image, or a manual `afix gpu install`) are tested and enabled without a click, whatever an earlier
         run left behind (blocked, failed, an older version's state); a step cut short by a restart becomes
         failed/interrupted when the packages are not there to test."""
+        with self._proc_lock:
+            self._stopping = False
         s = self.state()
         if s["state"] == "installed":
-            threading.Thread(target=self._guard, args=("quick_recheck", self._start_installed), daemon=True).start()
+            threading.Thread(target=self._run, args=("quick_recheck", self._start_installed), daemon=True).start()
             return
         if s["state"] not in TERMINAL:
             self._set("failed", s.get("step") or "precheck", code="interrupted",

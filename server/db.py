@@ -1,7 +1,9 @@
 """SQLite (WAL) store: projects, the job queue, worker heartbeats, GPU module state."""
 import json
 import sqlite3
+import threading
 import time
+import weakref
 from contextlib import contextmanager
 
 SCHEMA = """
@@ -84,6 +86,38 @@ def _enable_wal(conn):
             if str(exc) != "database is locked" or time.monotonic() >= deadline:
                 raise
             time.sleep(0.025)
+
+
+class _ThreadHandle:
+    def __init__(self, conn):
+        self.conn = conn
+        # SQLite may hold a reference cycle on Python 3.11+. The thread-local
+        # owner does not, so retiring a pool thread releases its file handle.
+        self.close = weakref.finalize(self, conn.close)
+
+
+class ThreadConnections:
+    """One connection per server thread. Close after requests have drained."""
+
+    def __init__(self, factory):
+        self._factory = factory
+        self._local = threading.local()
+        self._handles = weakref.WeakSet()
+        self._lock = threading.Lock()
+
+    def __call__(self):
+        handle = getattr(self._local, "handle", None)
+        if handle is None or not handle.close.alive:
+            handle = self._local.handle = _ThreadHandle(self._factory())
+            with self._lock:
+                self._handles.add(handle)
+        return handle.conn
+
+    def close(self):
+        with self._lock:
+            for handle in list(self._handles):
+                handle.close()
+            self._handles.clear()
 
 
 def connect(path):

@@ -13,7 +13,7 @@ import time
 import openaudiofix
 import uuid
 import zipfile
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, closing, suppress
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -347,10 +347,14 @@ class LocalOnlyMiddleware:
         await JSONResponse(err.body(), status_code=err.status)(scope, receive, send)
 
 
-async def _tick_loop(gpu):
+async def _tick_loop(gpu, stop):
     """Periodically let the GPU manager start again a GPU worker that died (runs in a thread: it touches SQLite)."""
-    while True:
-        await asyncio.sleep(TICK_EVERY_S)
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=TICK_EVERY_S)
+            return
+        except asyncio.TimeoutError:
+            pass
         try:
             await run_in_threadpool(gpu.tick)
         except Exception:
@@ -359,29 +363,27 @@ async def _tick_loop(gpu):
 
 def create_app(data_dir=None, gpu=None):
     st = Storage(data_dir or os.environ.get("AFIX_DATA") or locations.default_data())
-    local = threading.local()
-
-    def cx():
-        """One SQLite connection per thread (endpoints run in a thread pool)."""
-        c = getattr(local, "conn", None)
-        if c is None:
-            c = local.conn = db.connect(st.db_path)
-        return c
-
+    cx = db.ThreadConnections(lambda: db.connect(st.db_path))
     cx()  # create the schema now
     gpu = gpu if gpu is not None else _default_gpu(st)
 
     @asynccontextmanager
     async def lifespan(app):
-        for leftover in st.tmp_dir.glob("upload-*"):  # interrupted uploads from a previous run
-            leftover.unlink(missing_ok=True)
-        app.state.gpu.startup()
-        ticker = asyncio.create_task(_tick_loop(app.state.gpu))
-        try:
-            yield
-        finally:
-            ticker.cancel()
-            app.state.gpu.shutdown()  # the GPU worker is this process's child
+        with closing(cx):
+            try:
+                for leftover in st.tmp_dir.glob("upload-*"):  # interrupted uploads from a previous run
+                    leftover.unlink(missing_ok=True)
+                app.state.gpu.startup()
+                stop = asyncio.Event()
+                ticker = asyncio.create_task(_tick_loop(app.state.gpu, stop))
+                try:
+                    yield
+                finally:
+                    # Let an in-flight tick finish using its thread's database.
+                    stop.set()
+                    await ticker
+            finally:
+                app.state.gpu.shutdown()  # the GPU worker is this process's child
 
     app = FastAPI(title="OpenAudioFix", version=openaudiofix.__version__, lifespan=lifespan)
     app.add_middleware(LocalOnlyMiddleware, hosts=allowed_hosts())
