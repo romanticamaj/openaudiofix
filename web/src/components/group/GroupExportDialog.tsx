@@ -55,7 +55,9 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
 
   if (!open) return null;
   // a track that goes over full scale offers the 32-bit float choice for the set
-  const over = group.tracks.find(peaksOver);
+  const batch = group.kind === "batch";
+  const finished = group.tracks.filter((p) => p.state === "done");
+  const over = (batch ? finished : group.tracks).find(peaksOver);
   const useFloat = !!over && float;
   const dest = settings?.export_dir ?? null;
 
@@ -77,11 +79,11 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
 
   return createPortal(
     <div className="dialog-backdrop export-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={box} tabIndex={-1} className="export-modal" role="dialog" aria-modal="true" aria-label={t("group.export.title")}>
+      <div ref={box} tabIndex={-1} className="export-modal" role="dialog" aria-modal="true" aria-label={t(batch ? "batch.export" : "group.export.title")}>
         <header className="exm-head">
           <div className="exm-title">
-            <h2>{t("group.export.title")}</h2>
-            <p className="muted" title={group.name}>{t("group.export.sub", { name: group.name, n: group.tracks.length })}</p>
+            <h2>{t(batch ? "batch.export" : "group.export.title")}</h2>
+            <p className="muted" title={group.name}>{batch ? t("batch.progress", { n: finished.length, total: group.tracks.length }) : t("group.export.sub", { name: group.name, n: group.tracks.length })}</p>
           </div>
           <button type="button" className="exm-close" aria-label={t("common.close")} onClick={onClose}>×</button>
         </header>
@@ -102,7 +104,7 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
             </div>
           </section>
 
-          <p className="muted">{t("export.byTrack")}</p>
+          <p className="muted">{t(batch ? "batch.exportHint" : "export.byTrack")}</p>
           {over ? <section><OutputChoice project={over} float={float} onFloat={setFloat} /></section> : null}
 
           <section>
@@ -119,9 +121,10 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
                 {res.saved.length ? <span className="export-folder">{t("export.savedTo", { n: res.saved.length, folder: res.target ?? "" })}</span> : null}
               </div>
               {res.save_error ? <p className="export-folder err">{res.save_error}</p> : null}
+              {batch && !!res.skipped?.length && <p role="status">{t("batch.skipped", { n: res.skipped.length })}</p>}
               {res.tracks.map((tr) => (
                 <div key={tr.id} className="exm-track">
-                  <div className="exm-track-name">{t("group.trackN", { n: (tr.track ?? 0) + 1 })} · {tr.name}
+                  <div className="exm-track-name">{t(batch ? "batch.fileN" : "group.trackN", { n: (tr.track ?? 0) + 1 })} · {tr.name}
                     {tr.gain_db < 0 ? <span className="muted exm-track-gain"> · {t("group.export.trackGain", { db: Math.abs(tr.gain_db).toFixed(1) })}</span> : null}
                   </div>
                   <OutputInfo project={group.tracks.find((p) => p.id === tr.id)!} float={useFloat} result={tr} />
@@ -144,7 +147,7 @@ export function GroupExportDialog({ group, open, onClose, anchorRef }: {
           {res?.can_open_folder && res.saved.length ? <button type="button" onClick={openFolder}>{t("export.openFolder")}</button> : null}
           <span className="spacer" />
           <button type="button" onClick={onClose}>{t("common.close")}</button>
-          <button type="button" className="primary exm-go" disabled={busy} onClick={go}>{busy ? t("export.working") : t("group.export.go")}</button>
+          <button type="button" className="primary exm-go" disabled={busy} onClick={go}>{busy ? t("export.working") : t(batch ? "batch.export" : "group.export.go")}</button>
         </footer>
       </div>
     </div>,

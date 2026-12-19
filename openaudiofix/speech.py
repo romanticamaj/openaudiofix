@@ -398,10 +398,10 @@ def features(audio, sr, s: Settings, vad=None, progress=None):
     return fr
 
 
-def decide(fr: Frames, s: Settings):
+def decide(fr: Frames, s: Settings, floor_db=None):
     """Frame features -> TrackAnalysis (gate, islands, kept spans)."""
     hop_s = fr.hop / fr.sr
-    floor = noise_floor(fr.level)
+    floor = noise_floor(fr.level) if floor_db is None else floor_db
     sp = fr.level[fr.vad >= s.threshold]
     speech_floor = float(np.percentile(sp, 5)) if len(sp) else None
     open_db, close_db, calibrated = s.open_db, s.close_db, False
@@ -432,8 +432,8 @@ def decide(fr: Frames, s: Settings):
                          speech_s=sum(b - a for a, b in speech) * hop_s)
 
 
-def analyze(audio, sr, s: Settings, vad=None, progress=None):
-    return decide(features(audio, sr, s, vad, progress), s)
+def analyze(audio, sr, s: Settings, vad=None, progress=None, floor_db=None):
+    return decide(features(audio, sr, s, vad, progress), s, floor_db)
 
 
 def union(span_lists):
@@ -506,7 +506,7 @@ class Track:
     subtype: object
 
 
-def detect(tracks, s: Settings, model=None, download=True, say=print, progress=None, vad=None):
+def detect(tracks, s: Settings, model=None, download=True, say=print, progress=None, vad=None, floor_db=None):
     """Analyse every track -> (spans kept on all tracks, [TrackAnalysis per track]).
     progress(pct, message) gets the overall percentage."""
     vad = vad or SileroVAD(ensure_model(model, download, say))
@@ -515,7 +515,7 @@ def detect(tracks, s: Settings, model=None, download=True, say=print, progress=N
         def _p(pct, msg, _k=k):
             if progress:
                 progress((_k + pct / 100) / len(tracks) * 100, msg)
-        analyses.append(analyze(t.audio, t.sr, s, vad, _p))
+        analyses.append(analyze(t.audio, t.sr, s, vad, _p, floor_db))
     spans = union([an.spans for an in analyses])
     if len(tracks) > 1:      # pauses between two speakers' turns follow the same rule as within a track
         dur = len(tracks[0].audio) / tracks[0].sr

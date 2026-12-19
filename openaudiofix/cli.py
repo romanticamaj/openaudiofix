@@ -14,7 +14,7 @@ import sys
 import time
 from dataclasses import asdict
 
-from . import __version__, chain, io as aio, modules, report
+from . import __version__, chain, io as aio, modules, presets, report
 from .errors import AfixError, InputError
 from .speech import Settings
 
@@ -48,7 +48,8 @@ def _outputs(a):
 
 
 def _repair(a, ap):
-    ids = [s.strip() for s in a.modules.split(",") if s.strip()]
+    doc = presets.load(a.preset) if a.preset else None
+    ids = doc["modules"] if doc else [s.strip() for s in (a.modules if a.modules is not None else "glitch,declip").split(",") if s.strip()]
     known = {m.id for m in modules.all_modules()}
     unknown = [i for i in ids if i not in known]
     if unknown or not ids:
@@ -73,7 +74,7 @@ def _repair(a, ap):
         p = f"{pct:5.1f}%" if pct is not None else "     "
         print(f"[{index + 1}/{total}] {module:8s} {p} {message or ''}", file=sys.stderr, flush=True)
 
-    stages = chain.run_chain(src.audio, src.sr, ids, progress=prog)
+    stages = chain.run_chain(src.audio, src.sr, ids, params=doc["params"] if doc else None, progress=prog)
     final = stages[-1].audio
     info = aio.export(final, src.sr, out, src, float_out=a.float_out, reduce_gain=chain.reduce_gain_for(ids))
     _say(a.quiet, f"wrote {out}  ({info['subtype']}, gain {info['gain_db']:+.2f} dB"
@@ -170,7 +171,9 @@ def _parser():
     s.add_argument("--json", action="store_true")
     r = sub.add_parser("repair", help="repair a file")
     r.add_argument("input")
-    r.add_argument("-m", "--modules", default="glitch,declip", help="comma-separated: glitch,declip,denoise")
+    choice = r.add_mutually_exclusive_group()
+    choice.add_argument("-m", "--modules", help="comma-separated module ids (default glitch,declip)")
+    choice.add_argument("--preset", help="JSON preset exported by the web app")
     r.add_argument("-o", "--output")
     r.add_argument("--float", dest="float_out", action="store_true", help="32-bit float, no gain reduction")
     r.add_argument("--no-diff", action="store_true")

@@ -27,7 +27,7 @@ from openaudiofix.errors import AfixError, Cancelled
 from openaudiofix.modules.base import check_output, run_repair
 
 from . import locations
-from . import db, previews, visual
+from . import db, previews, trials, visual
 from .storage import Storage, write_text_atomic
 
 log = logging.getLogger("openaudiofix.worker")
@@ -295,7 +295,10 @@ class Worker:
         inp = st.load(st.source_path(pid) if seq == 0 else st.stage_path(pid, seq - 1, mods[seq - 1]))
         inp = np.array(inp)
         src = np.array(st.load(st.source_path(pid))) if m.uses_source and seq else inp
-        res = run_repair(m, inp, p["sr"], (p.get("params") or {}).get(m.id, {}), prog, src)
+        if p.get("trial"):
+            res = trials.repair(st, p, m, inp, src, prog)
+        else:
+            res = run_repair(m, inp, p["sr"], (p.get("params") or {}).get(m.id, {}), prog, src)
         check_output(inp, res.audio)
         from .review import review_stage
         review_stage(st, p, seq, m, inp, res)
@@ -323,6 +326,9 @@ class Worker:
         mods, sr, ch = p["modules"], p["sr"], p["channels"]
         prog = self._progress(job["id"])
         prog(pct=0.0, message="start")
+        if p.get("trial"):
+            result = trials.finish(st, p, prog)
+            return {"ok": True}, lambda: db.update_project(self.conn, pid, state="done", result=result, error=None)
         src = st.load(st.source_path(pid))
         stages = [st.load(st.stage_path(pid, k, m)) for k, m in enumerate(mods)]
         fx = [st.load_fixes(pid, k, m) for k, m in enumerate(mods)]

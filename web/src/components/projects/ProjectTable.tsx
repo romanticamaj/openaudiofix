@@ -162,7 +162,7 @@ export function ProjectTable({ projects, groups = [], noMatch, onRename, onDelet
   const groupRow = (g: Group, tracks: Project[]) => {
     const state = groupState(tracks);
     const allDone = state === "done";
-    const dur = Math.max(...tracks.map((p) => p.duration_s ?? 0));
+    const dur = g.kind === "batch" ? tracks.reduce((n, p) => n + (p.duration_s ?? 0), 0) : Math.max(...tracks.map((p) => p.duration_s ?? 0));
     const run = tracks.reduce((a, p) => a + (p.run_s ?? 0), 0);
     const size = tracks.reduce((a, p) => a + (p.size_bytes ?? 0), 0);
     const expanded = !!open[g.id];
@@ -179,8 +179,8 @@ export function ProjectTable({ projects, groups = [], noMatch, onRename, onDelet
                 <span aria-hidden="true">{expanded ? "\u25BE" : "\u25B8"}</span>
               </button>
               <div className="pname-text">
-                <div className="pname" title={g.name}><span className="group-tag">{t("group.tag")}</span>{g.name}</div>
-                <div className="psub">{t("group.tracks", { n: tracks.length })}</div>
+                <div className="pname" title={g.name}><span className="group-tag">{t(g.kind === "batch" ? "batch.tag" : "group.tag")}</span>{g.name}</div>
+                <div className="psub">{t(g.kind === "batch" ? "batch.files" : "group.tracks", { n: tracks.length })}</div>
               </div>
             </div>
           </td>

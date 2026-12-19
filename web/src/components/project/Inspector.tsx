@@ -2,6 +2,7 @@ import type { Project } from "../../api";
 import { fmtBytes, fmtTime } from "../../format";
 import { useT } from "../../i18n";
 import { fmtDuration, runTiming } from "../../progress";
+import { Presets } from "./Presets";
 import { ModuleCards } from "./ModuleCards";
 import { OutputChoice, peaksOver } from "./OutputChoice";
 import type { ModuleChoice } from "./useModuleChoice";
@@ -40,6 +41,7 @@ export function Inspector({ project: p, choice, editable, float, onFloat }: {
       </section>
       <section className="insp-sec">
         <h6>{t("inspector.modules")} <span>{t("inspector.modulesOrder")}</span></h6>
+        {editable && <Presets choice={choice} />}
         <ModuleCards project={p} choice={choice} editable={editable} />
       </section>
       {timing.length ? (

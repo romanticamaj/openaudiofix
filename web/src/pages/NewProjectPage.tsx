@@ -25,6 +25,7 @@ export function NewProjectPage() {
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [name, setName] = useState("");
+  const [batch, setBatch] = useState(false);
   const [named, setNamed] = useState(false); // the person typed a name: stop following the file names
   const [going, setGoing] = useState(false);
   const seq = useRef(0);
@@ -87,7 +88,8 @@ export function NewProjectPage() {
     if (done.length === 1) { go({ name: "project", id: done[0].project!.id }); return; }
     setGoing(true);
     try {
-      const g = await api.createGroup(groupName.trim(), done.map((r) => r.project!.id));
+      const ids = done.map((r) => r.project!.id);
+      const g = batch ? await api.createGroup(groupName.trim(), ids, "batch") : await api.createGroup(groupName.trim(), ids);
       notifyProjectsChanged();
       go({ name: "group", id: g.id });
     } catch (e) { toast.error(e); if (alive.current) setGoing(false); }
@@ -118,16 +120,20 @@ export function NewProjectPage() {
           </button>
         ) : (
           <>
+            {multi && <div className="ws-seg import-mode" role="group" aria-label={t("batch.mode")}>
+              <button type="button" aria-pressed={!batch} onClick={() => setBatch(false)}>{t("batch.tracks")}</button>
+              <button type="button" aria-pressed={batch} onClick={() => setBatch(true)}>{t("batch.title")}</button>
+            </div>}
             <div className="newp-head">
               <div>
                 <h2 className="newp-summary">
-                  {multi ? t("newp.summaryMulti", { n: rows.filter((r) => r.status !== "failed").length }) : t("newp.summaryOne")}
+                  {multi ? t(batch ? "batch.files" : "newp.summaryMulti", { n: rows.filter((r) => r.status !== "failed").length }) : t("newp.summaryOne")}
                 </h2>
-                <p className="muted newp-summary-sub">{multi ? t("newp.multiHint") : t("newp.oneHint")}</p>
+                <p className="muted newp-summary-sub">{multi ? t(batch ? "batch.hint" : "newp.multiHint") : t("newp.oneHint")}</p>
               </div>
               {multi && (
                 <label className="newp-name">
-                  <span>{t("newp.name")}</span>
+                  <span>{t(batch ? "batch.name" : "newp.name")}</span>
                   <input className="rename-input" value={groupName} maxLength={200}
                          onChange={(e) => { setNamed(true); setName(e.target.value); }} />
                 </label>

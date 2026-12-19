@@ -51,7 +51,7 @@ class SpeechModule(RepairModule):
         # running the model on every upload would cost about a minute an hour of audio; it runs on repair
         return ScanResult(self.id, False, 0, {})
 
-    def repair(self, audio, sr, params, progress):
+    def repair(self, audio, sr, params, progress, *, floor_db=None):
         s, used = settings_from_params(params)
         x = np.asarray(audio, dtype=np.float64)
         n = len(x)
@@ -62,7 +62,7 @@ class SpeechModule(RepairModule):
         def prog(pct, msg):
             progress(pct=round(min(pct, 99.0) * 0.95, 1), message=msg)
 
-        spans, analyses = SP.detect([SP.Track("", x, sr, None)], s, say=say, progress=prog)
+        spans, analyses = SP.detect([SP.Track("", x, sr, None)], s, say=say, progress=prog, floor_db=floor_db)
         speech, _ = SP.split(x, sr, spans, s)
         # the spans split() kept, in samples; a removed gap plus the fades inside its neighbours is one fix
         f = max(int(round(s.fade * sr)), 1)

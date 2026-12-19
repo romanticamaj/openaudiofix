@@ -20,19 +20,22 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(state, device, id);
 CREATE TABLE IF NOT EXISTS workers (id TEXT PRIMARY KEY, device TEXT NOT NULL, heartbeat REAL NOT NULL, info TEXT);
 CREATE TABLE IF NOT EXISTS modules_state (id TEXT PRIMARY KEY, state TEXT NOT NULL, step TEXT, detail TEXT, updated REAL);
+CREATE TABLE IF NOT EXISTS presets (
+  id TEXT PRIMARY KEY, folded TEXT NOT NULL UNIQUE, created REAL NOT NULL, body TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS versions (
   project_id TEXT NOT NULL, vid TEXT NOT NULL, created REAL NOT NULL, manifest TEXT NOT NULL,
   PRIMARY KEY(project_id, vid)
 );
 CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL);
 """
-JSON_COLS = {"review", "streams", "modules", "params", "scan", "result", "error", "info", "detail"}
+JSON_COLS = {"trial", "review", "streams", "modules", "params", "scan", "result", "error", "info", "detail"}
 BOOL_COLS = {"lossy", "has_video", "wav_original"}
 PROJECT_COLS = {"id", "name", "created", "state", "sr", "channels", "duration_s", "codec", "lossy", "has_video",
                 "subtype", "wav_original", "original_file", "streams", "stream", "modules", "scan", "result", "error", "params",
-                "export_dir", "group_id", "track", "samples", "run_id", "review"}
+                "export_dir", "group_id", "track", "samples", "run_id", "review", "trial_parent", "trial"}
 # columns added after the first release: stores made before them get them on open
-ADDED_COLS = {"run_id": "TEXT", "review": "TEXT", "params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
+ADDED_COLS = {"trial_parent": "TEXT", "trial": "TEXT", "run_id": "TEXT", "review": "TEXT", "params": "TEXT", "export_dir": "TEXT", "group_id": "TEXT", "track": "INTEGER", "samples": "INTEGER"}
 # jobs: cpu_s = CPU seconds of the worker and its children during the job; moved = last time work was seen
 # (CPU used since the previous sample, or a new percentage). The heartbeat alone only says a thread is alive.
 JOB_ADDED_COLS = {"cpu_s": "REAL", "moved": "REAL"}
@@ -63,10 +66,13 @@ def connect(path):
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.executescript(SCHEMA)
+    if "kind" not in {r[1] for r in conn.execute("PRAGMA table_info(groups)")}:
+        conn.execute("ALTER TABLE groups ADD COLUMN kind TEXT NOT NULL DEFAULT 'multitrack'")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
     for col, typ in ADDED_COLS.items():
         if col not in cols:
             conn.execute(f"ALTER TABLE projects ADD COLUMN {col} {typ}")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS project_trial ON projects(trial_parent) WHERE trial_parent IS NOT NULL")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
     for col, typ in JOB_ADDED_COLS.items():
         if col not in cols:
@@ -134,8 +140,9 @@ def delete_project(conn, pid):
 
 
 # ---------------------------------------------------------------- multitrack groups
-def create_group(conn, gid, name, created=None):
-    conn.execute("INSERT INTO groups (id, name, created) VALUES (?, ?, ?)", (gid, name, created or time.time()))
+def create_group(conn, gid, name, created=None, kind="multitrack"):
+    conn.execute("INSERT INTO groups (id, name, created, kind) VALUES (?, ?, ?, ?)",
+                 (gid, name, created or time.time(), kind))
 
 
 def get_group(conn, gid):

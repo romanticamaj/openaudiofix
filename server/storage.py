@@ -155,11 +155,31 @@ class Storage:
         (self.out_dir(pid) / "cache").mkdir(exist_ok=True)
 
     @staticmethod
-    def _tree_size(top):
-        # A concurrent run can reset a directory between enumeration and stat.
-        # os.walk also tolerates a missing subdirectory while descending.
-        return sum(Storage.file_size(Path(root) / name)
-                   for root, _, names in os.walk(top) for name in names)
+    def _tree_size(top, projects=None):
+        # DirEntry retains the size returned by Windows directory enumeration.
+        # A simultaneous run or cleanup may replace an entire subtree.
+        total = 0
+        try:
+            with os.scandir(top) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            size = Storage._tree_size(Path(entry.path), projects)
+                            if projects is not None and top == projects[0] and PID_RE.fullmatch(entry.name):
+                                projects[1][entry.name] = size
+                            total += size
+                        elif entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                    except FileNotFoundError:
+                        continue
+        except (FileNotFoundError, NotADirectoryError, PermissionError):
+            pass
+        return total
+
+    def usage(self):
+        """The same snapshot for every row and the grand total, including temporary files."""
+        sizes = {}
+        return self._tree_size(self.root, (self.root / "projects", sizes)), sizes
 
     def size(self, pid):
         return self._tree_size(self.pdir(pid))

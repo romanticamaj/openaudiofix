@@ -117,3 +117,18 @@ test("files dropped on the Projects page are already here, once", async () => {
   renderPage();
   expect(screen.queryByText("x1.wav")).toBeNull();
 });
+
+test("multi-file import defaults to tracks and creates a batch only when chosen", async () => {
+  renderPage();
+  pick("One.wav", "Two.mp3");
+  const mode = await screen.findByRole("button", { name: "Independent files" });
+  expect(mode.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(mode);
+  fireEvent.change(screen.getByLabelText("Batch name"), { target: { value: "Takes" } });
+  await waitFor(() => expect(pending).toHaveLength(1));
+  await finish(0, "a");
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await finish(1, "b");
+  fireEvent.click(next());
+  await waitFor(() => expect(apiMod.api.createGroup).toHaveBeenCalledWith("Takes", ["a", "b"], "batch"));
+});

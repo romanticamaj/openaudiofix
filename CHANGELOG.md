@@ -2,6 +2,14 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.4.0
+
+- Choose independent files on import to batch unrelated recordings. Retry failures, process new files, and download completed results with a per-file summary.
+- Save named presets, import and export versioned JSON, and use the same settings with `afix repair --preset`.
+- Try up to 30 seconds with context and original-file analysis, then compare before committing to a full run. Trials use the existing CPU and GPU queues.
+- Measure loudness, true and sample peaks, and silence. Save an optional fixed-gain PCM24 delivery copy with a checked true-peak ceiling.
+- Restore the repaired track to a new MP4 or MOV, copying compatible video, subtitle and other audio streams.
+
 ## 0.3.0
 
 - Loop a section with adjustable context (L), or compare Original and Processed on alternating passes (Shift+L).

@@ -29,10 +29,10 @@ from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import MultipartParser, parse_options_header
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from openaudiofix import chain, io as aio, modules, paths
+from openaudiofix import chain, io as aio, modules, paths, presets
 from openaudiofix.errors import InputError
 
-from . import db, fsbrowse, locations, review, visual
+from . import creator, delivery, db, fsbrowse, locations, review, trials, visual
 from .errors import ApiError, from_afix
 from .gpu_manager import ACTIONS, TERMINAL
 from .migrate import Copier, tree_size
@@ -71,31 +71,16 @@ class NullGpu:
 
 
 class RunBody(BaseModel):
+    pending_only: bool = False
     modules: list[str]
     params: dict[str, dict] = {}
 
 
 def check_params(module, given):
-    """Validate one module's settings against its `params` schema (the small subset modules use:
-    integer/number with minimum/maximum, string enum, boolean; no unknown keys). -> the settings, defaults filled."""
-    props = module.params.get("properties", {})
-    out = {}
-    for k, v in given.items():
-        spec = props.get(k)
-        if spec is None:
-            raise ApiError(400, "bad_request", f"{module.id}: unknown setting {k!r}.")
-        t = spec.get("type")
-        ok = {"integer": isinstance(v, int) and not isinstance(v, bool),
-              "number": isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v),
-              "string": isinstance(v, str), "boolean": isinstance(v, bool)}.get(t, False)
-        if ok and "enum" in spec:
-            ok = v in spec["enum"]
-        if ok and t in ("integer", "number"):
-            ok = spec.get("minimum", -math.inf) <= v <= spec.get("maximum", math.inf)
-        if not ok:
-            raise ApiError(400, "bad_request", f"{module.id}: invalid value for {k!r}.")
-        out[k] = v
-    return {k: spec["default"] for k, spec in props.items() if "default" in spec} | out
+    try:
+        return presets.check_params(module, given)
+    except InputError as e:
+        raise from_afix(e, 400) from e
 
 
 class RenameBody(BaseModel):
@@ -131,6 +116,7 @@ class GroupRenameBody(BaseModel):
 
 
 class GroupCreateBody(BaseModel):
+    kind: str = "multitrack"
     name: str
     projects: list[str]
 
@@ -432,7 +418,7 @@ def create_app(data_dir=None, gpu=None):
 
     def project_or_404(pid):
         p = db.get_project(cx(), pid) if isinstance(pid, str) and PID_RE.fullmatch(pid) else None
-        if p is None:
+        if p is None or p.get("trial_parent"):
             raise ApiError(404, "project_not_found", f"Project {pid} does not exist.")
         return p
 
@@ -442,12 +428,16 @@ def create_app(data_dir=None, gpu=None):
             raise ApiError(409, "invalid_state", "Results are not ready yet.")
         return p
 
-    def with_size(p, jobs=True):
+    def with_size(p, jobs=True, size=None):
         # now: the server clock, so the UI can show how long a running step has taken without trusting its own
-        p = dict(p, size_bytes=st.size(p["id"]) if st.pdir(p["id"]).exists() else 0, now=round(time.time(), 3))
+        p = dict(p, size_bytes=st.size(p["id"]) if size is None else size, now=round(time.time(), 3))
         p.pop("review", None)  # large per-row data is returned only by /fixes
         if jobs:
             p["versions"] = db.versions(cx(), p["id"])
+            trial = trials.child(cx(), p["id"])
+            if trial:
+                p["trial_preview"] = trials.describe(trial)
+                p["size_bytes"] += st.size(trial["id"])
         if jobs and p.get("original_file"):
             p["original_bytes"] = st.file_size(st.pdir(p["id"]) / p["original_file"])
             if p["state"] == "done":
@@ -647,10 +637,17 @@ def create_app(data_dir=None, gpu=None):
     @app.get("/api/projects")
     def list_projects():
         run = db.run_seconds(cx())
-        return {"projects": [dict(with_size(p, jobs=False), run_s=run.get(p["id"]) if p["state"] == "done" else None)
-                             for p in db.list_projects(cx())],
+        projects = db.list_projects(cx())
+        total, sizes = st.usage()
+        for trial in projects:
+            parent = trial.get("trial_parent")
+            if parent:
+                sizes[parent] = sizes.get(parent, 0) + sizes.get(trial["id"], 0)
+        return {"projects": [dict(with_size(p, jobs=False, size=sizes.get(p["id"], 0)),
+                                  run_s=run.get(p["id"]) if p["state"] == "done" else None)
+                             for p in projects if not p.get("trial_parent")],
                 "groups": db.list_groups(cx()),
-                "total_bytes": st.total_size(), "free_bytes": st.free_bytes()}
+                "total_bytes": total, "free_bytes": st.free_bytes()}
 
     @app.post("/api/projects")
     async def create_project(request: Request):
@@ -760,7 +757,7 @@ def create_app(data_dir=None, gpu=None):
         return project_out(pid)
 
     def runnable(p):
-        return p["state"] in RUNNABLE and bool(p.get("sr"))
+        return p["state"] in RUNNABLE and bool(p.get("sr")) and not p.get("trial_parent")
 
     def check_chain(body):
         """The run request's modules in run order and their checked settings."""
@@ -1015,6 +1012,7 @@ def create_app(data_dir=None, gpu=None):
     def delete(pid: str):
         project_or_404(pid)
         conn = cx()
+        trials.discard(conn, st, pid)
         db.request_cancel(conn, pid)
         db.delete_project(conn, pid)
         st.delete(pid)
@@ -1048,6 +1046,8 @@ def create_app(data_dir=None, gpu=None):
         name = body.name.strip()
         if not 1 <= len(name) <= 200:
             raise ApiError(422, "bad_request", "Name must be 1–200 characters.")
+        if body.kind not in ("multitrack", "batch"):
+            raise ApiError(400, "bad_request", "Choose multitrack or batch.")
         pids = body.projects
         if len(pids) < 2 or len(set(pids)) != len(pids) or not all(PID_RE.fullmatch(p or "") for p in pids):
             raise ApiError(422, "bad_request", "Give two or more different projects.")
@@ -1063,7 +1063,7 @@ def create_app(data_dir=None, gpu=None):
                 if r.get("modules") or r["state"] not in ("scanning", "needs_stream", "ready", "failed"):
                     raise ApiError(409, "invalid_state", f"{r['name']} has already been processed.",
                                    "Only new uploads can be put together.")
-            db.create_group(conn, gid, name)
+            db.create_group(conn, gid, name, kind=body.kind)
             for i, p in enumerate(pids):
                 db.update_project(conn, p, group_id=gid, track=i)
         return group_out(gid)
@@ -1084,13 +1084,17 @@ def create_app(data_dir=None, gpu=None):
     @app.post("/api/groups/{gid}/run")
     def group_run(gid: str, body: RunBody):
         """The same chain on every track: all of them start, or (409 naming the track) none does."""
-        group_or_404(gid)
+        group = group_or_404(gid)
         ordered, params = check_chain(body)
         conn = cx()
         with db.immediate(conn):
             members = db.group_members(conn, gid)
+            if body.pending_only:
+                if group["kind"] != "batch":
+                    raise ApiError(400, "bad_request", "Pending files only is a batch action.")
+                members = [m for m in members if m["state"] == "ready"]
             if not members:
-                raise ApiError(409, "invalid_state", "This multitrack project has no tracks.")
+                raise ApiError(409, "invalid_state", "No files ready to process.")
             need, have = 0, st.free_bytes()
             for m in members:
                 if not runnable(m):
@@ -1120,6 +1124,12 @@ def create_app(data_dir=None, gpu=None):
             raise ApiError(409, "invalid_state", "There is no failed step to retry.")
         return group_out(gid)
 
+    @app.get("/api/groups/{gid}/summary.json")
+    def batch_summary(gid: str):
+        g = group_or_404(gid)
+        return JSONResponse(creator.summary(g, db.group_members(cx(), gid)),
+                            headers={"Content-Disposition": 'attachment; filename="batch-summary.json"'})
+
     def unique_stems(members):
         stems = [export_stem(m["name"]) for m in members]
         clash = {s.lower() for s in stems if [x.lower() for x in stems].count(s.lower()) > 1}
@@ -1131,19 +1141,30 @@ def create_app(data_dir=None, gpu=None):
         g = group_or_404(gid)
         members = db.group_members(cx(), gid)
         waiting = [m for m in members if m["state"] != "done"]
-        if not members or waiting:
+        batch = g.get("kind") == "batch"
+        all_members = members
+        if batch:
+            members = [m for m in members if m["state"] == "done"]
+        if not members or (waiting and not batch):
             raise ApiError(409, "invalid_state", f"{track_label(waiting[0])} is not finished yet." if waiting
                            else "This multitrack project has no tracks.")
         for member in members:
             require_export_inputs(member)
         tracks, paths = [], []
-        for m, stem in zip(members, unique_stems(members)):
+        stems = dict(zip((m["id"] for m in all_members), unique_stems(all_members)))
+        for m in members:
+            stem = stems[m["id"]]
             files, info = write_exports(m, body.float, None, body.extras, stem)
             tracks.append({"id": m["id"], "track": m.get("track"), "name": m["name"], "files": files, **info})
             paths += [st.for_project(m).out_dir(m["id"]) / "exports" / f["name"] for f in files]
         local = can_open_folder(request)
         base = locations.read_settings(st.root)["export_dir"]
         target = str(Path(base) / export_stem(g["name"])) if base else None
+        if batch:
+            summary = st.tmp_dir / f"batch-{gid}" / "batch-summary.json"
+            summary.parent.mkdir(exist_ok=True)
+            write_text_atomic(summary, json.dumps(creator.summary(g, all_members), ensure_ascii=False, indent=2))
+            paths.append(summary)
         saved, save_error = [], None
         if target:
             try:
@@ -1151,7 +1172,7 @@ def create_app(data_dir=None, gpu=None):
             except OSError as e:
                 save_error = f"Could not save into {target}: {e}"
         names = [f"{t['id']}/{f['name']}" for t in tracks for f in t["files"]]
-        return {"tracks": tracks, "float": body.float,
+        return {"tracks": tracks, "float": body.float, "skipped": [m["id"] for m in waiting],
                 "zip_url": f"/api/groups/{gid}/exports.zip?" + "&".join(f"f={quote(n)}" for n in names),
                 "can_open_folder": local, "folder": target if saved else None, "target": target,
                 "saved": saved, "save_error": save_error}
@@ -1174,6 +1195,9 @@ def create_app(data_dir=None, gpu=None):
         tmp = aio.tmp_path_for(dst)
         try:
             with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+                if g.get("kind") == "batch":
+                    z.writestr("batch-summary.json", json.dumps(creator.summary(g, db.group_members(cx(), gid)),
+                                                              ensure_ascii=False, indent=2))
                 seen = set()
                 for x in paths:
                     arc = x.name if x.name not in seen else f"{x.parent.parent.name}_{x.name}"
@@ -1201,12 +1225,18 @@ def create_app(data_dir=None, gpu=None):
         group_or_404(gid)
         conn = cx()
         for m in db.group_members(conn, gid):
+            trials.discard(conn, st, m["id"])
             db.request_cancel(conn, m["id"])
             db.delete_project(conn, m["id"])  # the last one takes the group row with it
             st.delete(m["id"])
         db.delete_group_row(conn, gid)
+        (st.tmp_dir / f"group-{gid}.zip").unlink(missing_ok=True)
+        shutil.rmtree(st.tmp_dir / f"batch-{gid}", ignore_errors=True)
         return {"ok": True}
 
+    trials.mount(app, cx, st, project_or_404, check_chain, disk_full)
+    delivery.mount(app, st, done_or_409, final_audio, export_stem, export_target, disk_full)
+    creator.mount(app, cx)
     _register_module_routes(app)
     dist = os.environ.get("AFIX_WEB_DIST")
     if dist and Path(dist).is_dir():

@@ -14,6 +14,8 @@ import { DoneSummary } from "../components/project/DoneSummary";
 import { DetectionSummary, FailedCard, ScanCard } from "../components/project/StatePanels";
 import { useModuleChoice } from "../components/project/useModuleChoice";
 import { useResultsTransport } from "../components/project/useResultsTransport";
+import { DeliveryPanel } from "../components/project/DeliveryPanel";
+import { TrialPanel } from "../components/project/TrialPanel";
 import { Workspace } from "../components/project/Workspace";
 import { Topbar } from "../components/shell/Topbar";
 import { Badge } from "../components/ui/Badge";
@@ -206,7 +208,7 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
   let centre: JSX.Element | null = null;
   if (p.state === "needs_stream") centre = <StreamPicker project={p} onChoose={chooseStream} busy={busy} />;
   else if (p.state === "scanning") centre = <ScanCard project={p} onCancel={cancel} busy={busy} />;
-  else if (choosing) centre = <DetectionSummary project={p} />;
+  else if (choosing) centre = <><DetectionSummary project={p} /><TrialPanel project={p} choice={choice} /></>;
   else if (p.state === "processing") centre = <ProgressView project={p} />;
   else if (!done) centre = <FailedCard project={p} />;
 
@@ -218,9 +220,9 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
         badge={<Badge state={p.state} />}
         actions={actions}
       />
-      {group && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
+      {group && group.kind !== "batch" && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
       <div className={done ? "project-grid with-list" : "project-grid"}>
-        {done && <DoneArea key={p.result?.rev} project={p} err={err} update={setP} />}
+        {done && <DoneArea key={p.result?.rev} project={p} err={err} update={setP} shared={group?.kind === "multitrack"} />}
         <Inspector project={p} choice={choice} editable={choosing} float={float} onFloat={setFloat} />
         {!done && (
           <div className="project-centre">
@@ -238,7 +240,7 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
  * The centre and right columns of a done project. Between 760 and 1099px a tab bar switches them;
  * outside that range the tab bar is hidden (wide) or both panels stack under it (narrow).
  */
-function DoneArea({ project, err, update }: { project: Project; update: (p: Project) => void; err: ApiError | null }) {
+function DoneArea({ project, err, update, shared }: { shared: boolean; project: Project; update: (p: Project) => void; err: ApiError | null }) {
   const { t } = useT();
   const [selected, setSelected] = useState<number | null>(null); // index into rt.points
   const rt = useResultsTransport(project, setSelected);
@@ -248,7 +250,7 @@ function DoneArea({ project, err, update }: { project: Project; update: (p: Proj
   const [tab, setTab] = useState<"wave" | "fixes">("wave");
   const { tp, points } = rt;
   const selectedRow = selected == null ? null : points[selected] ?? null;
-  useSharedPlayhead(project.group_id, tp);
+  useSharedPlayhead(shared ? project.group_id : null, tp);
   const onPick = useCallback((seconds: number, row: FixRow) => {
     tp.seekToFix(seconds);
     const i = points.indexOf(row);
@@ -270,6 +272,7 @@ function DoneArea({ project, err, update }: { project: Project; update: (p: Proj
         <ErrorBox error={err} />
         <DoneSummary project={project} />
         <Workspace project={project} rt={rt} view={view} onView={setView} />
+        <DeliveryPanel project={project} />
         <VersionHistory project={project} update={update} transport={tp} />
       </div>
       <div id="panel-fixes" role="tabpanel" aria-labelledby="tab-fixes" className={tab === "fixes" ? "fix-col" : "fix-col is-hidden"}>

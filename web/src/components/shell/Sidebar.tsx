@@ -50,11 +50,11 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
   const known = new Set(groups.map((g) => g.id));
   const entries = [
     ...projects.filter((p) => !p.group_id || !known.has(p.group_id)).map((p) => ({
-      key: p.id, href: `#/p/${p.id}`, name: p.name, created: p.created, state: p.state, tracks: 0,
+      key: p.id, href: `#/p/${p.id}`, name: p.name, created: p.created, state: p.state, tracks: 0, batch: false,
     })),
     ...groups.map((g) => {
       const members = projects.filter((p) => p.group_id === g.id);
-      return { key: g.id, href: `#/g/${g.id}`, name: g.name, created: g.created, state: groupState(members), tracks: members.length };
+      return { key: g.id, href: `#/g/${g.id}`, name: g.name, created: g.created, state: groupState(members), tracks: members.length, batch: g.kind === "batch" };
     }),
   ];
   const recent = [...entries].sort((a, b) => b.created - a.created).slice(0, 5);
@@ -81,7 +81,7 @@ export function Sidebar({ route, open, onClose }: { route: Route; open: boolean;
             <a key={e.key} href={e.href} className="recent-item" onClick={onClose}>
               <span className={`dot ${TONE[stateGroup(e.state)]}`} />
               <span className="recent-name">{e.name}</span>
-              {e.tracks ? <span className="recent-tracks">{t("group.tracks", { n: e.tracks })}</span> : null}
+              {e.tracks ? <span className="recent-tracks">{t(e.batch ? "batch.files" : "group.tracks", { n: e.tracks })}</span> : null}
             </a>
           ))}
         </div>

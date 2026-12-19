@@ -3,6 +3,7 @@ import { api, ApiError, notifyProjectsChanged, type GroupDetail, type Project, t
 import { ErrorBox } from "../components/ErrorBox";
 import { StreamPicker } from "../components/StreamPicker";
 import { GroupExportDialog } from "../components/group/GroupExportDialog";
+import { Presets } from "../components/project/Presets";
 import { ModuleCards } from "../components/project/ModuleCards";
 import { RenameInline } from "../components/project/RenameInline";
 import { useModuleChoice } from "../components/project/useModuleChoice";
@@ -122,8 +123,11 @@ function GroupView({ g, setG, err, load, back }: {
   const { t } = useT();
   const toast = useToast();
   const state = groupState(g.tracks);
+  const batch = g.kind === "batch";
+  const doneCount = g.tracks.filter((p) => p.state === "done").length;
+  const pending = batch && g.tracks.some((p) => p.state === "ready") && (state !== "ready" || doneCount > 0);
   const [rechoose, setRechoose] = useState(false);
-  const choosing = state === "ready" || rechoose;
+  const choosing = state === "ready" || rechoose || pending;
   const merged = mergedProject(g.tracks);
   const choice = useModuleChoice(merged, choosing);
   const [busy, setBusy] = useState(false);
@@ -149,7 +153,7 @@ function GroupView({ g, setG, err, load, back }: {
       setBusy(false);
     }
   }
-  const run = () => act(() => api.runGroup(g.id, choice.chosen, choice.params), () => { setConfirmRun(false); setRechoose(false); });
+  const run = () => act(() => pending && !rechoose ? api.runPending(g.id, choice.chosen, choice.params) : api.runGroup(g.id, choice.chosen, choice.params), () => { setConfirmRun(false); setRechoose(false); });
   const cancel = () => act(() => api.cancelGroup(g.id));
   const retry = () => act(() => api.retryGroup(g.id));
   const chooseStream = (pid: string, index: number) => act(() => api.chooseStream(pid, index));
@@ -171,7 +175,7 @@ function GroupView({ g, setG, err, load, back }: {
   }
 
   // Starting a shared chain retains each track's earlier version.
-  const replaces = g.tracks.some((p) => p.state === "done");
+  const replaces = doneCount > 0 && (!pending || rechoose);
   const usual = usualChain(g.tracks);
   let actions: JSX.Element | null = null;
   if (choosing) {
@@ -181,10 +185,10 @@ function GroupView({ g, setG, err, load, back }: {
         <span className="pop-anchor">
           <button ref={startRef} type="button" className="primary" disabled={busy || choice.chosen.length === 0}
                   onClick={() => (replaces ? setConfirmRun(true) : run())}>
-            {t("group.startAll")}
+            {t(pending && !rechoose ? "batch.pending" : batch ? "batch.start" : "group.startAll")}
           </button>
           <Popover open={confirmRun} onClose={() => setConfirmRun(false)} anchorRef={startRef}>
-            <p className="pop-text">{t("group.reprocessConfirm")}</p>
+            <p className="pop-text">{t(batch ? "batch.again" : "group.reprocessConfirm")}</p>
             <div className="dialog-actions">
               <button type="button" onClick={() => setConfirmRun(false)}>{t("common.cancel")}</button>
               <button type="button" className="primary" disabled={busy} onClick={run}>{t("project.confirmStart")}</button>
@@ -199,7 +203,7 @@ function GroupView({ g, setG, err, load, back }: {
     actions = (
       <>
         <button type="button" onClick={() => setRechoose(true)}>{t("project.reprocess")}</button>
-        <button type="button" className="primary" disabled={busy} onClick={retry}>{t("group.retry")}</button>
+        <button type="button" className="primary" disabled={busy} onClick={retry}>{t(batch ? "batch.retry" : "group.retry")}</button>
       </>
     );
   } else if (state === "done") {
@@ -208,7 +212,7 @@ function GroupView({ g, setG, err, load, back }: {
         <button type="button" onClick={() => setRechoose(true)}>{t("project.reprocess")}</button>
         <span className="pop-anchor">
           <button ref={exportRef} type="button" className="primary" aria-expanded={exportOpen} onClick={() => setExportOpen((o) => !o)}>
-            {t("group.exportAll")}
+            {t(batch ? "batch.export" : "group.exportAll")}
           </button>
           <GroupExportDialog group={g} open={exportOpen} onClose={() => setExportOpen(false)} anchorRef={exportRef} />
         </span>
@@ -220,9 +224,9 @@ function GroupView({ g, setG, err, load, back }: {
       label={t("projects.actions")}
       onOpenChange={(open) => { if (!open) setMenuConfirm(false); }}
       items={[
-        { label: t("group.addTracks"), onSelect: () => fileInput.current?.click(), disabled: !!adding },
+        { label: t(batch ? "batch.add" : "group.addTracks"), onSelect: () => fileInput.current?.click(), disabled: !!adding },
         {
-          label: menuConfirm ? t("group.deleteConfirm", { n: g.tracks.length }) : t("group.delete"),
+          label: menuConfirm ? t(batch ? "batch.deleteConfirm" : "group.deleteConfirm", { n: g.tracks.length }) : t(batch ? "batch.delete" : "group.delete"),
           danger: true,
           keepOpen: !menuConfirm,
           onSelect: () => { if (menuConfirm) void remove(); else setMenuConfirm(true); },
@@ -232,7 +236,7 @@ function GroupView({ g, setG, err, load, back }: {
   );
 
   const spread = g.checks.length_spread_s;
-  const totalDur = Math.max(...g.tracks.map((p) => p.duration_s ?? 0));
+  const totalDur = batch ? g.tracks.reduce((n, p) => n + (p.duration_s ?? 0), 0) : Math.max(...g.tracks.map((p) => p.duration_s ?? 0));
   return (
     <>
       <Topbar
@@ -243,28 +247,39 @@ function GroupView({ g, setG, err, load, back }: {
       <input ref={fileInput} type="file" hidden multiple data-testid="group-file-input"
              accept="audio/*,video/*,.wav,.flac,.mp3,.m4a,.mp4,.mkv,.mov"
              onChange={(e) => { void addTracks(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-      <DropOverlay onFiles={(f) => void addTracks(f)} label={t("group.dropToAdd")} />
+      <DropOverlay onFiles={(f) => void addTracks(f)} label={t(batch ? "batch.add" : "group.dropToAdd")} />
       <div className="project-grid">
         <aside className="inspector">
           <section className="insp-sec">
-            <h6>{t("group.title")}</h6>
+            <h6>{t(batch ? "batch.title" : "group.title")}</h6>
             <dl className="kv">
-              <div><dt>{t("group.trackCount")}</dt><dd>{g.tracks.length}</dd></div>
+              <div><dt>{t(batch ? "batch.count" : "group.trackCount")}</dt><dd>{g.tracks.length}</dd></div>
               <div><dt>{t("inspector.duration")}</dt><dd>{totalDur ? fmtTime(totalDur) : "–"}</dd></div>
               <div><dt>{t("inspector.sampleRate")}</dt>
                 <dd>{g.checks.sample_rates.length ? g.checks.sample_rates.map((r) => `${+(r / 1000).toFixed(1)} kHz`).join(" / ") : "–"}</dd></div>
             </dl>
           </section>
           <section className="insp-sec">
-            <h6>{t("inspector.modules")} <span>{t("group.sameForAll")}</span></h6>
+            <h6>{t("inspector.modules")} <span>{t(batch ? "batch.settings" : "group.sameForAll")}</span></h6>
+            {choosing && <Presets choice={choice} />}
             <ModuleCards project={merged} choice={choice} editable={choosing} />
           </section>
         </aside>
         <div className="project-centre">
           <ErrorBox error={err} />
-          {spread > 0.05 ? <p className="group-note" role="note">{t("group.lengthsDiffer", { s: spread.toFixed(1) })}</p> : null}
-          {g.checks.sample_rates.length > 1 ? <p className="group-note" role="note">{t("group.ratesDiffer")}</p> : null}
-          <ol className="track-list" aria-label={t("group.tracksLabel")}>
+          {batch && <div className="batch-summary">
+            <strong>{t("batch.progress", { n: doneCount, total: g.tracks.length })}</strong>
+            <a href={`/api/groups/${g.id}/summary.json`} download>{t("batch.report")}</a>
+            {state !== "done" && doneCount > 0 && <>
+              <button ref={exportRef} type="button" onClick={() => setExportOpen(true)}>{t("batch.export")}</button>
+              <GroupExportDialog group={g} open={exportOpen} onClose={() => setExportOpen(false)} anchorRef={exportRef} />
+            </>}
+            {pending && g.tracks.some((p) => p.state === "failed" || p.state === "cancelled") &&
+              <button type="button" disabled={busy} onClick={retry}>{t("batch.retry")}</button>}
+          </div>}
+          {!batch && spread > 0.05 ? <p className="group-note" role="note">{t("group.lengthsDiffer", { s: spread.toFixed(1) })}</p> : null}
+          {!batch && g.checks.sample_rates.length > 1 ? <p className="group-note" role="note">{t("group.ratesDiffer")}</p> : null}
+          <ol className="track-list" aria-label={t(batch ? "batch.count" : "group.tracksLabel")}>
             {g.tracks.map((p) => (
               <TrackCard key={p.id} p={p} differs={!!usual && !!p.modules?.length && chainKey(p) !== usual}
                          busy={busy} onChooseStream={(i) => chooseStream(p.id, i)} />
@@ -272,7 +287,7 @@ function GroupView({ g, setG, err, load, back }: {
           </ol>
           {adding ? <p className="muted">{adding}</p> : (
             <button type="button" className="track-add" onClick={() => fileInput.current?.click()}>
-              + {t("group.addTracks")}<span className="muted"> · {t("group.addHint")}</span>
+              + {t(batch ? "batch.add" : "group.addTracks")}<span className="muted"> · {t(batch ? "batch.hint" : "group.addHint")}</span>
             </button>
           )}
         </div>

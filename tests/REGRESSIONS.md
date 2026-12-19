@@ -51,3 +51,5 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | Re-running counted the source and retained results as reclaimable space | `test_archives_survive_disk_rejection_cancellation_failure_restart_and_restore` |
 | A per-edit override must propagate into downstream audio and complementary speech labels | `test_review_preserves_exact_channel_rebuilds_later_steps_and_matches_deliverables`, `test_keep_speech_gap_including_fades_preserves_other_labels_and_complement` |
 | Loop playback near file edges and in long clean gaps, and priority jumps | `transport.test.ts`, `web/e2e/main.spec.ts` |
+| Mapping only the new video's selected audio metadata cleared languages on the other streams | `tests/server/test_delivery.py::test_replace_selected_audio_preserves_packets_timestamps_languages_and_rotation` (MP4, MOV) |
+| The project list omitted trial storage and walked project directories twice | `test_project_list_accounts_for_trial_storage_once`, `test_project_usage_only_visits_each_directory_once` |

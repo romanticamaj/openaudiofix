@@ -58,6 +58,16 @@ Pick an edit and press **L** to loop it with adjustable context, or **Shift+L** 
 
 Keeping the original for one edit restores that step's input in the affected channels and sample range. Later steps run again. The previous version stays available for playback, a float WAV download or restoration. Restore it to export all its files. Versions share the source and keep their own outputs. Cleanup affects only the active version. Delete old versions explicitly to reclaim their space. Starting a new chain resets review decisions.
 
+## Batches, trials and delivery
+
+- Drop unrelated recordings together and choose **Independent files**. Start pending files, retry failures or export just the completed recordings. The ZIP includes `batch-summary.json` with per-file status, settings and errors. Leave the default multitrack option selected for microphones from one session.
+- Save or import **Repair presets** in the module panel. The same JSON works with `afix repair interview.wav --preset studio.json -o interview_fixed.wav`. The preset contains module settings. Install required modules separately. Speech can fetch its model on first use.
+- Choose **Try a section** before starting or reprocessing. The first trial analyzes the original for clip thresholds, dropout grid and speech noise floor as needed. Up to 3 seconds on each side of a 30-second selection provide context. A/B playback uses a common gain. Only the latest trial is kept. Boundary effects and earlier steps can make a full repair sound different.
+- **Loudness and delivery copy** compares the original and master before export gain. Save a separate PCM24 WAV at a fixed gain. Peak protection takes precedence over target loudness. The copy is measured again. Silence and clips below 400 ms have no loudness target.
+- For compatible MP4 and MOV uploads, save another video with only the selected audio track encoded as AAC. Video, other audio and subtitles are copied. Use a WAV export if stream layout or timing cannot be preserved.
+
+These features are in the source checkout. The published 0.2.0 images below contain the earlier feature set. Use the source installation to test this checkout.
+
 ## Quick start
 
 For the current checkout use `docker compose up --build` or the local install below. The example image is a

@@ -502,3 +502,67 @@ test("a failed run still offers download and restore, deletion needs confirmatio
   fireEvent.click(screen.getByRole("button", { name: "Restore" }));
   await waitFor(() => expect(restore).toHaveBeenCalledWith(current, "base"));
 });
+
+test("presets that require an uninstalled module never silently run a shorter chain", async () => {
+  const preset = { id: "x", name: "Studio", schema_version: 1, engine: "0.4", compatible: true,
+                   modules: ["glitch", "denoise"], params: {}, missing: ["denoise"] };
+  vi.spyOn(apiMod.api, "listPresets").mockResolvedValue({ presets: [preset] });
+  const del = vi.spyOn(apiMod.api, "deletePreset").mockResolvedValue({ ok: true });
+  renderPage();
+  fireEvent.click(await screen.findByText("Repair presets"));
+  await screen.findByText("Studio");
+  fireEvent.change(screen.getByLabelText("Choose a preset"), { target: { value: "x" } });
+  expect(screen.getByText(/Install the required modules/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Delete preset" }));
+  expect(del).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Delete this preset?" }));
+  await waitFor(() => expect(screen.queryByText("Studio")).toBeNull());
+  expect(del).toHaveBeenCalledWith("x");
+});
+
+test("trial form guards invalid ranges, runs only the selected chain, invalidates on module change", async () => {
+  current = mk({ duration_s: 60 });
+  const run = vi.spyOn(apiMod.api, "trial").mockResolvedValue({
+    id: "tr", state: "done", sr: 48000, samples: 48000, start: 5, end: 6, modules: ["glitch"], params: {},
+  });
+  renderPage();
+  fireEvent.click(await screen.findByText("Try a section"));
+  const submit = () => screen.getByRole("button", { name: "Run trial" }) as HTMLButtonElement;
+  fireEvent.change(screen.getByLabelText("Start (s)"), { target: { value: "5" } });
+  for (const end of ["", "5", "35.1", "70"]) {
+    fireEvent.change(screen.getByLabelText("End (s)"), { target: { value: end } });
+    expect(submit().disabled).toBe(true);
+  }
+  fireEvent.change(screen.getByLabelText("End (s)"), { target: { value: "6" } });
+  await waitFor(() => expect(submit().disabled).toBe(false));
+  fireEvent.click(submit());
+  expect(await screen.findByText("Trial result")).toBeTruthy();
+  expect(run).toHaveBeenCalledWith("p1", 5, 6, ["glitch"], {});
+  fireEvent.click(sw(/Declip/));
+  expect(screen.getByText(/Range or settings changed/)).toBeTruthy();
+  expect(screen.queryByText("Trial result")).toBeNull();
+  expect(apiMod.api.run).not.toHaveBeenCalled();
+});
+
+test("peak-limited delivery shows measured levels and invalid edits remove the old download", async () => {
+  current = mk({ state: "done", modules: ["glitch"], result: doneResult });
+  const m = { lufs: -28, true_peak_dbtp: 1, peak_dbfs: -0.7, silent_ratio: .12 };
+  vi.spyOn(apiMod.api, "loudness").mockResolvedValue({ original: m, processed: m });
+  const save = vi.spyOn(apiMod.api, "level").mockResolvedValue({ url: "/sample", name: "delivery.wav",
+    gain_db: -2.05, limited: true, measurement: { ...m, lufs: -30.05, true_peak_dbtp: -1.05 } });
+  renderPage();
+  fireEvent.click(await screen.findByText("Loudness and delivery copy"));
+  fireEvent.click(screen.getByText("Measure before and after"));
+  expect(await screen.findAllByText("12.0%")).toHaveLength(2);
+  const button = () => screen.getByRole("button", { name: "Save WAV copy" }) as HTMLButtonElement;
+  fireEvent.click(button());
+  expect(await screen.findByText(/Peak protection limited/)).toBeTruthy();
+  expect(save).toHaveBeenCalledWith("p1", -16, -1);
+  expect(screen.getByText("-30.05")).toBeTruthy();
+  expect(screen.getByText("delivery.wav")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Ceiling dBTP"), { target: { value: "1" } });
+  expect(button().disabled).toBe(true);
+  expect(screen.queryByText("delivery.wav")).toBeNull();
+  expect(screen.queryByText("Save repaired video")).toBeNull();
+});

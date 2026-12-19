@@ -118,3 +118,23 @@ def test_size_during_output_reset(tmp_path, monkeypatch):
     monkeypatch.setattr(S.os, "scandir", disappearing)
     assert st.size(pid) == 5
     assert seen
+
+
+def test_project_usage_only_visits_each_directory_once(tmp_path, monkeypatch):
+    st = S.Storage(tmp_path)
+    a, b = st.create(), st.create()
+    (st.pdir(a) / "original.wav").write_bytes(b"abc")
+    (st.pdir(b) / "cache" / "peak").write_bytes(b"xyz1")
+    (tmp_path / "extra").write_bytes(b"1234")
+    original = S.os.scandir
+    seen = set()
+
+    def unique(path):
+        assert str(path) not in seen
+        seen.add(str(path))
+        return original(path)
+
+    monkeypatch.setattr(S.os, "scandir", unique)
+    total, projects = st.usage()
+    assert total == 11
+    assert projects == {a: 3, b: 4}

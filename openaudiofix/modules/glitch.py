@@ -22,7 +22,7 @@ class GlitchModule(RepairModule):
         seams, grid = D.detect_seams(channels_of(audio), sr)
         return ScanResult(self.id, bool(seams), len(seams), {"grid": jsonable(grid.get("L"))})
 
-    def repair(self, audio, sr, params, progress, source=None):
+    def repair(self, audio, sr, params, progress, source=None, *, detected=None):
         """source: the chain's input before declip. Seam detection runs there, because declip's reconstruction
         across a dropout can smooth the step the detector looks for; the repair itself runs on `audio`."""
         def prog(**kw):
@@ -33,7 +33,8 @@ class GlitchModule(RepairModule):
                 progress(pct=None, message=f"pass {kw['pass_']}" if "pass_" in kw else kw.get("state"))
 
         progress(pct=0.0, message="detecting seams")
-        detected = D.detect_seams(channels_of(audio if source is None else source), sr)
+        if detected is None:
+            detected = D.detect_seams(channels_of(audio if source is None else source), sr)
         progress(pct=5.0, message="repairing")
         Y, seams, grid, history, mode_by_pos = DK.repair_file(channels_of(audio), sr, None, progress=prog,
                                                               detected=detected)

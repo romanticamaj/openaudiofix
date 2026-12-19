@@ -56,7 +56,11 @@ test("multitrack: New project → two files → Next → one group → start all
   expect(zip.status()).toBe(200);
   await page.keyboard.press("Escape");
 
+  const listing = page.waitForResponse((r) => r.request().method() === "GET" && r.url().endsWith("/api/projects"), { timeout: 30_000 });
   await page.goto("/");
+  const refreshed = await listing;
+  expect(refreshed.status()).toBe(200);
+  expect((await refreshed.json()).groups.some((g: { name: string }) => g.name === "Ep9")).toBe(true);
   const row = page.locator("tr.group-row", { hasText: "Ep9" });
   await expect(row).toContainText("2 tracks");
   await row.getByRole("button", { name: "Project actions" }).click();

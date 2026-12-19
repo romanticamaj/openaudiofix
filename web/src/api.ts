@@ -30,6 +30,7 @@ export type VersionInfo = {
 };
 export type Decision = "listened" | "flag" | "clear" | "keep" | "apply";
 export type Project = {
+  trial_preview?: Trial;
   versions?: VersionInfo[]; run_id?: string | null;
   id: string; name: string; created: number; state: string; sr: number | null; channels: number | null;
   duration_s: number | null; codec: string | null; lossy: boolean | null; has_video: boolean | null;
@@ -44,7 +45,7 @@ export type Project = {
   group_id?: string | null;
   track?: number | null;
   /** Decoded length in samples, once scanned. */
-  samples?: number | null;
+  samples?: number | null; stream?: number | null;
   /** The server clock (epoch seconds) when this was read. */
   now?: number;
   /** While busy: seconds per audio second each step took before, keyed "kind:module" ("finalize:"). */
@@ -70,13 +71,30 @@ export type ExportResult = { files: { kind: string; name: string; url: string }[
   /** Where the files were also saved: the project's own folder or the default (null: downloads only). */
   target: string | null; target_from: "project" | "default" | null; saved: string[]; save_error: string | null };
 
-export type Group = { id: string; name: string; created: number };
+export type Meters = {
+  lufs: number | null; true_peak_dbtp: number | null; peak_dbfs: number | null; silent_ratio: number;
+};
+export type Comparison = { original: Meters; processed: Meters };
+export type Delivery = {
+  url: string; name: string; saved?: string | null; save_error?: string | null; gain_db: number;
+  measurement?: Meters; limited?: boolean; target?: number; ceiling?: number; codec?: string;
+};
+export type Trial = {
+  id: string; state: string; start: number; end: number; samples: number; sr: number;
+  modules: string[]; params: ModuleParams; error?: ApiErr | null;
+};
+export type Preset = {
+  id: string; name: string; schema_version: number; engine: string;
+  modules: string[]; params: ModuleParams; compatible: boolean; missing: string[];
+};
+export type Group = { kind?: "batch" | "multitrack"; id: string; name: string; created: number };
 export type GroupDetail = Group & {
   tracks: Project[];
   /** length_spread_s: longest minus shortest decoded track; sample_rates: the distinct rates. */
   checks: { length_spread_s: number; sample_rates: number[] };
 };
 export type GroupExportResult = {
+  skipped?: string[];
   tracks: { id: string; track: number | null; name: string; files: ExportResult["files"]; gain_db: number; subtype: string; byte_exact: boolean }[];
   float: boolean; zip_url: string; can_open_folder: boolean; folder: string | null;
   target: string | null; saved: string[]; save_error: string | null;
@@ -146,7 +164,19 @@ export const api = {
   group: (id: string) => req<GroupDetail>("GET", G(id)),
   renameGroup: (id: string, name: string) => req<GroupDetail>("PATCH", G(id), { name }),
   /** New uploads (never run) made into one multitrack project, tracks in the order given. */
-  createGroup: (name: string, projects: string[]) => req<GroupDetail>("POST", "/api/groups", { name, projects }),
+  createGroup: (name: string, projects: string[], kind?: "batch") => req<GroupDetail>("POST", "/api/groups", { name, projects, kind }),
+  loudness: (id: string) => req<Comparison>("GET", `${P(id)}/loudness`),
+  level: (id: string, target: number, ceiling: number) => req<Delivery>("POST", `${P(id)}/level`, { target, ceiling }),
+  video: (id: string) => req<Delivery>("POST", `${P(id)}/video`),
+  trial: (id: string, start: number, end: number, modules: string[], params: ModuleParams) =>
+    req<Trial>("POST", `${P(id)}/trial`, { start, end, modules, params }),
+  trialStatus: (id: string, tid: string) => req<Trial>("GET", `${P(id)}/trial/${tid}`),
+  cancelTrial: (id: string, tid: string) => req<Trial>("POST", `${P(id)}/trial/${tid}/cancel`),
+  listPresets: () => req<{ presets: Preset[] }>("GET", "/api/presets"),
+  savePreset: (doc: unknown) => req<Preset>("POST", "/api/presets", doc),
+  deletePreset: (id: string) => req<{ ok: boolean }>("DELETE", "/api/presets/" + id),
+  runPending: (id: string, modules: string[], params: ModuleParams) =>
+    req<GroupDetail>("POST", `${G(id)}/run`, { modules, params, pending_only: true }),
   runGroup: (id: string, modules: string[], params: ModuleParams = {}) => req<GroupDetail>("POST", `${G(id)}/run`, { modules, params }),
   cancelGroup: (id: string) => req<GroupDetail>("POST", `${G(id)}/cancel`),
   retryGroup: (id: string) => req<GroupDetail>("POST", `${G(id)}/retry`),

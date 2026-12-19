@@ -24,6 +24,7 @@ export type ModuleChoice = {
   setSetting(id: string, key: string, value: ParamValue): void;
   /** The settings of the chosen modules that have any, as the run request sends them. */
   params: ModuleParams;
+  applyPreset(ids: string[], params: ModuleParams): void;
   reload(): void;
 };
 
@@ -88,5 +89,10 @@ export function useModuleChoice(project: Project, editable: boolean): ModuleChoi
   const params: ModuleParams = Object.fromEntries(
     chosen.filter((id) => Object.keys(settings[id] ?? {}).length).map((id) => [id, settings[id]]),
   );
-  return { mods, on, toggle, chosen, settings, setSetting, params, reload };
+  function applyPreset(ids: string[], params: ModuleParams) {
+    if (!editable) return;
+    setPicked(Object.fromEntries(mods.map((m) => [m.id, ids.includes(m.id)])));
+    setSaved((s) => { const next = { ...s, ...params }; save(next); return next; });
+  }
+  return { mods, on, toggle, chosen, settings, setSetting, params, reload, applyPreset };
 }

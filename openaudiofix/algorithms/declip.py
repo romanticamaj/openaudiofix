@@ -193,10 +193,10 @@ def reconstruct_frame(seg, unk_mask, pol, thr_pos, thr_neg, order=None, iters=No
     return out
 
 
-def declip_joint(x, sr, full_scale=1.0, progress=None, order=None, iters=None, frame=J_FRAME, margin=J_MARGIN):
+def declip_joint(x, sr, full_scale=1.0, progress=None, order=None, iters=None, frame=J_FRAME, margin=J_MARGIN, thresholds=None):
     """Whole-frame joint version of declip. Same interface as declip()."""
     x = np.asarray(x, dtype=np.float64)
-    thr_pos, thr_neg, detected = estimate_threshold(x, full_scale)
+    thr_pos, thr_neg, detected = thresholds if thresholds is not None else estimate_threshold(x, full_scale)
     if not detected:
         return x.copy(), dict(detected=False, n_runs=0, reason="no clipping detected (no pile-up at the top of the amplitude histogram)")
     mask = (x >= thr_pos) | (x <= thr_neg)
@@ -241,15 +241,15 @@ def declip_joint(x, sr, full_scale=1.0, progress=None, order=None, iters=None, f
 # does the average. The literature's suggestion to raise the AR order so the predictor can see the previous pitch period
 # (256 / 384) showed no stable gain when measured; the order stays at 128.
 # ============================================================================================
-def declip_hybrid(x, sr, full_scale=1.0, progress=None):
+def declip_hybrid(x, sr, full_scale=1.0, progress=None, thresholds=None):
     from . import aspade as _SP
     x = np.asarray(x, dtype=np.float64)
-    thr_pos, thr_neg, detected = estimate_threshold(x, full_scale)
+    thr_pos, thr_neg, detected = thresholds if thresholds is not None else estimate_threshold(x, full_scale)
     if not detected:
         return x.copy(), dict(detected=False, n_runs=0, reason="no clipping detected (no pile-up at the top of the amplitude histogram)")
     p1 = (lambda i, n: progress(i // 2, n)) if progress else None
     p2 = (lambda i, n: progress(n // 2 + i // 2, n)) if progress else None
-    yj, info = declip_joint(x, sr, full_scale, progress=p1)
+    yj, info = declip_joint(x, sr, full_scale, progress=p1, thresholds=(thr_pos, thr_neg, detected))
     ys, _ = _SP.declip_aspade(x, sr, thr_pos, thr_neg, progress=p2)
     m = (x >= thr_pos) | (x <= thr_neg)
     y = x.copy()

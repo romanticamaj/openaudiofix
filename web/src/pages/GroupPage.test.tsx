@@ -157,3 +157,27 @@ test("mergedProject: any track's finding counts, counts add up, the noisiest flo
   expect(m.scan!.glitch).toMatchObject({ detected: true, count: 3 });
   expect(m.scan!.denoise.summary.noise_floor_dbfs).toBe(-48);
 });
+
+test("independent batches start pending files without replacing completed versions", async () => {
+  const [a, b] = two();
+  current = { ...grp([{ ...a, ...done() }, b], { length_spread_s: 11, sample_rates: [44100, 48000] }), kind: "batch" };
+  const pending = vi.spyOn(apiMod.api, "runPending").mockResolvedValue(current);
+  renderPage();
+  expect(await screen.findByText("1 / 2 files completed")).toBeTruthy();
+  expect(screen.queryByText(/different sample rates/)).toBeNull();
+  await waitFor(() => expect(sw(/Glitch repair/).checked).toBe(true));
+  expect(screen.getByRole("link", { name: "Download summary and errors" }).getAttribute("href")).toBe("/api/groups/g1/summary.json");
+  expect(screen.getByRole("button", { name: "Export completed files" })).toBeTruthy();
+  fireEvent.click(bar().getByRole("button", { name: "Start pending files" }));
+  await waitFor(() => expect(pending).toHaveBeenCalledWith("g1", ["glitch"], {}));
+  expect(apiMod.api.runGroup).not.toHaveBeenCalled();
+});
+
+test("retry and partial export are both offered for a batch with one failure", async () => {
+  const [a, b] = two();
+  current = { ...grp([{ ...a, ...done() }, { ...b, state: "failed", modules: ["glitch"] }]), kind: "batch" };
+  renderPage();
+  expect(await screen.findByRole("button", { name: "Export completed files" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry failed or cancelled files" }));
+  await waitFor(() => expect(apiMod.api.retryGroup).toHaveBeenCalledWith("g1"));
+});
