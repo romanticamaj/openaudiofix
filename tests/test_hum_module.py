@@ -57,3 +57,37 @@ def test_single_bass_low_voice_and_vibrato_are_not_automatic_hum():
     assert np.std(forced.audio[sr:-sr]) < .01
     with pytest.raises(InputError):
         mod.repair(bass[:, None], sr, {"frequency": "other"}, lambda **kw: None)
+
+
+@pytest.mark.parametrize("base,amp", [(50, .013), (60, .013), (60, .026), (50.11, .013)])
+def test_hum_under_real_speech_finds_a_masked_harmonic_without_treating_speech(base, amp, demo_voice, record_property):
+    voice, sr = demo_voice
+    t = np.arange(len(voice)) / sr
+    dirty = voice + tone(t, base, amp) + tone(t, 2 * base, amp * 7/13)
+    stereo = np.column_stack((dirty, voice))
+    mod = modules.get("hum")
+    scan = mod.scan(stereo, sr)
+    assert scan.count == 1 and scan.summary["mains_hz"] == round(base)
+    assert not scan.summary["lines_hz"][1]
+    result = mod.repair(stereo, sr, {}, lambda **kw: None)
+    assert np.array_equal(result.audio[:, 1], voice)
+    middle = slice(sr // 2, -sr // 2)
+    error = (result.audio[:, 0] - voice)[middle]
+    db = 20 * np.log10(np.linalg.norm(error) / np.linalg.norm((dirty - voice)[middle]))
+    record_property("error_change_db", round(float(db), 2))
+    assert db < -6
+    interior = slice(sr, -sr)
+    for hz in (base, 2 * base):
+        residual = amplitude((result.audio[:, 0] - voice)[interior], t[interior], hz)
+        original = amplitude((dirty - voice)[interior], t[interior], hz)
+        assert residual < .30 * original
+
+
+@pytest.mark.parametrize("base", [50, 60])
+def test_two_independent_sustained_notes_near_a_mains_pair_do_not_phase_lock(base):
+    sr = 16000
+    t = np.arange(sr * 10) / sr
+    bass = tone(t, base, .13) + tone(t, 2 * base + .15, .07)
+    mod = modules.get("hum")
+    assert not mod.scan(bass[:, None], sr).detected
+    assert not mod.repair(bass[:, None], sr, {}, lambda **kw: None).fixes

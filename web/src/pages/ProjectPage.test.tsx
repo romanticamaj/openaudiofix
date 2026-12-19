@@ -591,3 +591,25 @@ test("a suggested click trial takes context on both sides and only enables the r
   expect((screen.getByLabelText("End (s)") as HTMLInputElement).value).toBe("1.057");
   expect(apiMod.api.run).not.toHaveBeenCalled();
 });
+
+test.each(["scanning", "ready", "processing"] as const)("stacked %s puts status and actions ahead of the inspector", async (state) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  try {
+    current = mk({ state, modules: state === "processing" ? ["glitch"] : null,
+      jobs: state === "scanning" ? [{ kind: "scan", message: "decode", state: "running", pct: 0 } as any] : [] });
+    renderPage();
+    await waitFor(() => expect(sw(/Glitch repair/)).toBeTruthy());
+    expect(document.querySelector(".project-grid")?.firstElementChild?.className).toBe("project-centre");
+    if (state === "scanning") {
+      expect(screen.getByText("Reading the recording…")).toBeTruthy();
+      expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+    }
+    if (state === "ready") {
+      expect(screen.getByText("All scan results").closest("details")!.open).toBe(false);
+      expect(screen.getByText(/Try Glitch repair first/)).toBeTruthy();
+      expect(sw(/Glitch repair/).checked).toBe(true);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

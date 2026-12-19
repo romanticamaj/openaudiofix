@@ -89,16 +89,16 @@ function ProjectPageInner({ id }: { id: string }) {
   );
 }
 
-function useCompactHeader() {
+function useMedia(query: string) {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
-    const media = window.matchMedia?.("(max-width: 759.98px)");
+    const media = window.matchMedia?.(query);
     if (!media) return;
     const resize = () => setNarrow(media.matches);
     resize();
     media.addEventListener("change", resize);
     return () => media.removeEventListener("change", resize);
-  }, []);
+  }, [query]);
   return narrow;
 }
 
@@ -109,7 +109,8 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
 }) {
   const { t } = useT();
   const toast = useToast();
-  const narrow = useCompactHeader();
+  const narrow = useMedia("(max-width: 759.98px)");
+  const stacked = useMedia("(max-width: 939.98px)");
   const { openNav } = useContext(ShellContext);
   const choosing = p.state === "ready" || rechoose;
   const choice = useModuleChoice(p, choosing);
@@ -229,12 +230,30 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
   }
 
   const done = p.state === "done" && !choosing;
+  // After starting a repair from the sticky header, the progress and later the
+  // player must be visible even if the user had scrolled down to the last module.
+  useEffect(() => {
+    if (stacked) document.documentElement.scrollTop = 0;
+  }, [stacked, choosing, p.state]);
   let centre: JSX.Element | null = null;
   if (p.state === "needs_stream") centre = <StreamPicker project={p} onChoose={chooseStream} busy={busy} />;
-  else if (p.state === "scanning") centre = <ScanCard project={p} onCancel={cancel} busy={busy} />;
-  else if (choosing) centre = <><DetectionSummary project={p} modules={choice.mods} /><TrialPanel project={p} choice={choice} /></>;
+  else if (p.state === "scanning") centre = <ScanCard project={p} />;
+  else if (choosing) centre = <><DetectionSummary project={p} modules={choice.mods} compact={stacked} /><TrialPanel project={p} choice={choice} /></>;
   else if (p.state === "processing") centre = <ProgressView project={p} />;
   else if (!done) centre = <FailedCard project={p} />;
+
+  // Stable keys preserve trial state while moving the panels at the breakpoint.
+  const inspector = <Inspector key="info" project={p} choice={choice} editable={choosing} compact={stacked && !done}
+                               float={float} onFloat={setFloat} />;
+  const panel = done ? (
+    <DoneArea key={p.result?.rev ?? "done"} project={p} err={err} update={setP} shared={group?.kind === "multitrack"} />
+  ) : (
+    <div key="status" className="project-centre">
+      <ErrorBox error={err} />
+      {centre}
+      {!choosing && <VersionHistory project={p} update={setP} />}
+    </div>
+  );
 
   return (
     <>
@@ -249,15 +268,7 @@ function ProjectView({ p, setP, err, load, rechoose, setRechoose, float, setFloa
       />
       {group && group.kind !== "batch" && group.tracks.length > 1 ? <TrackSwitcher group={group} current={p.id} /> : null}
       <div className={done ? "project-grid with-list" + (details ? " details-open" : "") : "project-grid"}>
-        {done && <DoneArea key={p.result?.rev} project={p} err={err} update={setP} shared={group?.kind === "multitrack"} />}
-        <Inspector project={p} choice={choice} editable={choosing} float={float} onFloat={setFloat} />
-        {!done && (
-          <div className="project-centre">
-            <ErrorBox error={err} />
-            {centre}
-            {!choosing && <VersionHistory project={p} update={setP} />}
-          </div>
-        )}
+        {done || stacked ? [panel, inspector] : [inspector, panel]}
       </div>
     </>
   );

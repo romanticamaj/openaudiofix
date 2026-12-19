@@ -21,7 +21,7 @@
 - [範例 API](../tests/server/test_example.py) 與 [繁中瀏覽器操作](../web/e2e/example.spec.ts) 驗證首次語言、免上傳試修、已知位置、播放、重整、手機返回與重跑、桌面收合、刪除及磁碟不足。
 - [資料庫](../tests/server/test_db.py) 令兩個連線同時讀取舊欄位，再競爭升級。另測 WAL 初始化鎖定，只重試短暫鎖定，其他 I/O 錯誤直接回報。
 - [分軌匯出](../tests/server/test_groups.py) 實測 10 秒 48 kHz 與 12 秒 44.1 kHz，保留各自的取樣率、PCM24 與樣本數。另以 [四份同名檔案](../tests/server/test_settings_api.py) 同時匯出，檢查內容不互蓋、保留原有 .part、磁碟寫滿仍顯示先前成功路徑並能下載 ZIP。
-- 實際介面可見[桌面審聽](screenshots/v050-review-zh-TW.png)、[手機審聽](screenshots/v050-mobile-zh-TW.png)及[同步與混聽](screenshots/v050-mix-zh-TW.png)。畫面來自合成錄音與 CPU 測試環境。
+- 實際介面可見[手機掃描結果](screenshots/v050-scan-zh-TW.png)、[桌面審聽](screenshots/v050-review-zh-TW.png)、[手機審聽](screenshots/v050-mobile-zh-TW.png)及[同步與混聽](screenshots/v050-mix-zh-TW.png)。畫面來自合成錄音與 CPU 測試環境。
 
 ## 0.2.1　匯出與介面修補
 
@@ -101,6 +101,41 @@ npm --prefix web test -- src/transport.test.ts src/components/project/fixListMat
 - [實際工作流程](../tests/server/test_voice_workflow.py) 對同一份立體聲檔比較網頁與 CLI 預設，跑短段試修、完整處理、指定聲道保留原音、清理中間檔，再回讀 WAV、CSV 及 JSON。另有 [Glitch 回歸](../tests/test_glitch_module.py) 保護 8、11.025、12、16 kHz。
 - [瀏覽器](../web/e2e/advanced.spec.ts) 測 320、390、760、990、1200、1440 px。從上傳開始檢查時間估計、真實波形、獨聽時接續播放、串音建議、保存、重整與匯出。新模組先確認預設關閉，再測建議位置、試修、設定失效、正式修復及 CSV 和 WAV。
 - [前端資料處理](../web/src/mixApi.test.ts) 和[群組頁](../web/src/pages/GroupPage.test.tsx) 檢查無解時的控制項、單一拍板保留手動漂移、取樣數進位、靜音、取消及過期檔案。獨立批次不可誤開混音。
+
+### 示範人聲的對照實驗
+
+把[公開錄音](demo/before.mp3)單聲道峰值調到 0.25，保留未加瑕疵的版本作為基準。每次只開一個模組，使用預設強度。嘴音、噴麥和齒音分別在 0.5、1.9、3.3、4.7、6.1、7.5、8.9 秒加入同類瑕疵。就各個加入的區間計算修復後與基準的誤差 RMS，再除以原先加入的瑕疵 RMS，換算為 dB。降低超過 3 dB 視為該區間有改善。
+
+| 模組 | 有改善的區間 | 誤差變化中位數 |
+|---|---:|---:|
+| 嘴音 | 6 / 7 | −8.22 dB |
+| 噴麥 | 7 / 7 | −6.42 dB |
+| 齒音 | 7 / 7 | −5.28 dB |
+
+6.1 秒的嘴音沒有改善。這些是已知時間與強度的合成干擾，無法推論自然錄音的命中率、誤判率或偏好。測試另會比對修復區間以外的原始樣本。對照用的錄音本身也可能有齒音或其他瑕疵。
+
+另加入 60 Hz 與 120 Hz 的正弦干擾，振幅為 0.026 與 0.014。去除兩端各 0.5 秒後，預設強度 85% 的誤差下降 15.07 dB。另一聲道保留基準，輸出逐樣本相同。50、60、50.11 Hz 的較弱組合也有測試。兩個接近諧波但相位逐漸分離的持續長音應保持原樣。
+
+```powershell
+.venv/Scripts/python -m pytest -q tests/test_hum_module.py tests/test_voice_repairs.py tests/server/test_voice_workflow.py --junitxml=.venv/voice.xml -o junit_family=legacy
+```
+
+### 長檔混聽與匯出
+
+[長檔測試](../tests/check_long_mix.py) 在暫存目錄建立兩條已解碼的合成單聲道音軌。第一軌 48 kHz、第二軌 44.1 kHz，包含同一非週期訊號。第二軌振幅乘以 0.22，設定 −128.6 ms 位移和 +136.75 ppm 漂移。以同步估計值混音，第二軌串音抑制設為 9 dB。兩次都找到 10 個對齊點，漂移估計為 +136.749 ppm。
+
+| 錄音長度 | 開頭／結尾偏差 | 同步 | 混音與封裝 | 全長立體聲樣本幀 | 試聽比對幀數 | ZIP 位元組 |
+|---|---:|---:|---:|---:|---:|---:|
+| 60 分 | +0.0008 / −0.0028 ms | 1.783 秒 | 134.213 秒 | 172,823,631 | 407,631 | 3,802,121,883 |
+| 120 分 | +0.0030 / −0.0042 ms | 2.321 秒 | 271.511 秒 | 345,647,261 | 431,261 | 7,604,241,776 |
+
+測試使用實際的 CPU 佇列。兩次皆檢查開頭、中段、結尾的預覽與同增益的 PCM24 完整混音逐樣本一致，以及浮點分軌、檔頭、長度、ZIP 內所有項目的 CRC、清單、HTTP 206 部分下載與刪除。偏差由估計位移和漂移對照已知參數計算。這裡未計入長檔上傳、解碼與掃描，結果只適用於本機與這批合成訊號。
+
+```powershell
+# 暫存磁碟請分別預留 16 GB 與 31 GB
+.venv/Scripts/python -m tests.check_long_mix --minutes 60
+.venv/Scripts/python -m tests.check_long_mix --minutes 120
+```
 
 ### 隔離 GPU 實機檢查
 

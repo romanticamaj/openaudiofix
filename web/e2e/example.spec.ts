@@ -30,7 +30,14 @@ test("first launch in Traditional Chinese → repair a synthetic example → nav
   await bar.getByRole("button", { name: "專案操作" }).click();
   await page.getByRole("menuitem", { name: "重新處理" }).click();
   await expect(bar.getByRole("button", { name: "開始修復" })).toBeEnabled();
+  await expect(page.locator(".detect-hint")).toBeInViewport();
+  await expect(page.getByRole("switch", { name: "Glitch 修復" })).toBeInViewport();
+  await page.getByText("全部偵測結果").click();
+  await expect(page.locator(".detect-list")).toContainText("17");
+  await page.locator(".mod-card").last().scrollIntoViewIfNeeded();
+  await expect(bar.getByRole("button", { name: "開始修復" })).toBeInViewport({ ratio: 1 });
   await bar.getByRole("button", { name: "取消" }).click();
+  await expect(page.locator(".ws-play")).toBeInViewport();
   await page.setViewportSize({ width: 1440, height: 920 });
   const details = page.getByRole("button", { name: "檔案與步驟" });
   await expect(details).toHaveAttribute("aria-expanded", "false");

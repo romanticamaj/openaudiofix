@@ -128,3 +128,28 @@ def test_block_boundary_produces_one_fix_in_the_correct_channel(mid, sr):
     hit = result.fixes[0]
     assert hit.start < 12*sr < hit.end and hit.channel == 1
     chain.verify_unchanged(data, result.audio, result.fixes)
+
+
+@pytest.mark.parametrize("mid", IDS)
+def test_planted_events_on_the_public_voice_at_default_strength(mid, demo_voice, record_property):
+    """Measure only the injected windows. Natural candidates elsewhere have no ground-truth labels."""
+    original, sr = demo_voice
+    example, clean, event = scene(sr, mid)
+    burst = example[event, 0] - clean[event]
+    dirty = original.copy()
+    windows = []
+    for seconds in (.5, 1.9, 3.3, 4.7, 6.1, 7.5, 8.9):
+        start = round(seconds * sr)
+        where = slice(start, start + len(burst))
+        dirty[where] += burst
+        windows.append(where)
+    mod = modules.get(mid)
+    result = mod.repair(dirty[:, None], sr, {}, lambda **kw: None)
+    chain.verify_unchanged(dirty[:, None], result.audio, result.fixes)
+    residual = result.audio[:, 0] - original
+    change_db = 20 * np.log10([np.linalg.norm(residual[w]) / np.linalg.norm(burst) for w in windows])
+    hits = int(np.count_nonzero(change_db < -3))
+    record_property("improved_windows", hits)
+    record_property("median_error_change_db", round(float(np.median(change_db)), 2))
+    assert hits >= 6 and np.median(change_db) < -4
+    assert np.max(change_db) < .01  # a conservative miss can leave a window unchanged

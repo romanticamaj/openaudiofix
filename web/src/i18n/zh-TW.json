@@ -655,5 +655,7 @@
   "export.group.records": "修復紀錄",
   "export.savedOne": "已存 1 個檔案到 {folder}",
   "export.ready": "檔案已備妥，請下載",
-  "export.openWork": "開啟工作資料夾"
+  "export.openWork": "開啟工作資料夾",
+  "scan.decode": "正在讀取錄音…",
+  "detect.all": "全部偵測結果"
 }

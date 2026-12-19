@@ -70,3 +70,5 @@ Every bug that reached a person, and the test that keeps it fixed. A new bug add
 | Initial WAL setup could return a transient lock before the busy timeout | `tests/server/test_db.py::test_simultaneous_first_wal_setup_retries_only_a_transient_lock` |
 | A failed folder copy looked like a completed save, with no distinction between listening files and deliverables | `web/src/components/project/ExportDialog.test.tsx` |
 | Partial disk errors dropped already saved paths. Concurrent saves shared a predictable .part name | `test_save_error_reports_already_saved_files_and_keeps_downloads` (single and group), `test_concurrent_exports_do_not_replace_other_files_or_an_existing_part` |
+| Phone and tablet scans showed two Cancel buttons and put disabled controls before the status and recommendation | `web/src/pages/ProjectPage.test.tsx` (three stacked states), `web/e2e/example.spec.ts` |
+| The hum detector missed stable overtones masked by a voice and mistook two independently drifting notes for mains interference | `test_hum_under_real_speech_finds_a_masked_harmonic_without_treating_speech` and `test_two_independent_sustained_notes_near_a_mains_pair_do_not_phase_lock` |

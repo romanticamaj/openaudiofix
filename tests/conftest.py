@@ -31,3 +31,16 @@ def private_audio():
 @pytest.fixture(scope="session")
 def v5_refs():
     return json.loads((REPO / "tests" / "regression" / "v5_refs.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="session")
+def demo_voice():
+    """Public recording at a known peak, leaving headroom for controlled defects."""
+    import numpy as np
+    from openaudiofix import io
+
+    src = io.decode(REPO / "docs" / "demo" / "before.mp3")
+    voice = src.audio[:, 0]
+    reference = voice * (.25 / np.max(np.abs(voice)))
+    reference.setflags(write=False)
+    return reference, src.sr

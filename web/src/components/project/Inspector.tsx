@@ -7,14 +7,16 @@ import { ModuleCards } from "./ModuleCards";
 import { OutputChoice, peaksOver } from "./OutputChoice";
 import type { ModuleChoice } from "./useModuleChoice";
 
-export function Inspector({ project: p, choice, editable, float, onFloat }: {
-  project: Project; choice: ModuleChoice; editable: boolean; float: boolean; onFloat: (float: boolean) => void;
+export function Inspector({ project: p, choice, editable, compact, float, onFloat }: {
+  project: Project; choice: ModuleChoice; editable: boolean; compact?: boolean; float: boolean; onFloat: (float: boolean) => void;
 }) {
   const { t } = useT();
   const done = p.state === "done";
+  const duration = p.duration_s != null ? fmtTime(p.duration_s) : null;
+  const rate = p.sr ? `${+(p.sr / 1000).toFixed(1)} kHz` : null;
   const rows: [string, string][] = [
-    [t("inspector.duration"), p.duration_s != null ? fmtTime(p.duration_s) : "–"],
-    [t("inspector.sampleRate"), p.sr ? `${+(p.sr / 1000).toFixed(1)} kHz` : "–"],
+    [t("inspector.duration"), duration ?? "–"],
+    [t("inspector.sampleRate"), rate ?? "–"],
     [t("inspector.channels"), p.channels ? String(p.channels) : "–"],
     [t("inspector.format"), p.codec ?? "–"],
     [t("inspector.original"), p.original_bytes == null ? "–" : fmtBytes(p.original_bytes)],
@@ -25,20 +27,32 @@ export function Inspector({ project: p, choice, editable, float, onFloat }: {
   const run = done ? runTiming(p) : { steps: [], total: 0 };
   const timing = run.steps.map((r) => ({ label: r.module ? t(`module.${r.module}`) : t("progress.finalize"), secs: r.secs }));
   const total = run.total;
+  const fileInfo = (
+    <>
+      <dl className="kv">
+        {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      {p.has_video || p.lossy ? (
+        <div className="insp-tags">
+          {p.has_video ? <span className="tag">{t("inspector.video")}</span> : null}
+          {p.lossy ? <span className="tag warn">{t("inspector.lossy")}</span> : null}
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <aside id="project-inspector" className="inspector">
-      <section className="insp-sec">
-        <h6>{t("inspector.file")}</h6>
-        <dl className="kv">
-          {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-        {p.has_video || p.lossy ? (
-          <div className="insp-tags">
-            {p.has_video ? <span className="tag">{t("inspector.video")}</span> : null}
-            {p.lossy ? <span className="tag warn">{t("inspector.lossy")}</span> : null}
-          </div>
-        ) : null}
-      </section>
+      {compact ? (
+        <details className="insp-sec compact-file">
+          <summary>{[t("inspector.file"), duration, rate].filter(Boolean).join(" · ")}</summary>
+          {fileInfo}
+        </details>
+      ) : (
+        <section className="insp-sec">
+          <h6>{t("inspector.file")}</h6>
+          {fileInfo}
+        </section>
+      )}
       <section className="insp-sec">
         <h6>{t("inspector.modules")} <span>{t("inspector.modulesOrder")}</span></h6>
         {editable && <Presets choice={choice} />}

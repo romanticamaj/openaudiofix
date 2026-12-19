@@ -33,6 +33,9 @@ python tests/check_all.py          # types, web, build, browser, Python (add --f
 - Web: `cd web && npm test`.
 - Use `.[server,dev]` for the public suite. The dev extra includes the same pydub version as the
   GPU stack, so the model-input precision and FFmpeg bypass regression can run on CPU.
+- For an optional offline long session, run `python -m tests.check_long_mix --minutes 60`.
+  Allow 16 GB free on the temporary volume (31 GB for 120 minutes). This checks timing estimates,
+  preview samples against the full mix, file headers, ZIP integrity, range reads and cleanup.
 - Native GPU checks are opt-in. Set `AFIX_PYTHON` to the absolute path of an isolated Python with
   the GPU stack, server and dev dependencies. Use that interpreter to run `python -m tests.check_gpu`
   from the root. In `web`, run `npm run build` and `npm run e2e:gpu` with the same model cache.

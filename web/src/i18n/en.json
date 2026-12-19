@@ -655,5 +655,7 @@
   "export.group.records": "Repair records",
   "export.savedOne": "Saved 1 file to {folder}",
   "export.ready": "Ready to download",
-  "export.openWork": "Open working folder"
+  "export.openWork": "Open working folder",
+  "scan.decode": "Reading the recording…",
+  "detect.all": "All scan results"
 }

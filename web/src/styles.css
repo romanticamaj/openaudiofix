@@ -734,6 +734,13 @@ button.newp-remove:hover, button.newp-remove:focus-visible { color: var(--text);
 /* Keep enough room for time fields and the microphone strip next to the fixed desktop sidebar. */
 @media (max-width: 939.98px) {
   .project-grid:not(.with-list) { grid-template-columns: minmax(0,1fr); }
+  .main:has(.project-grid:not(.with-list, .group-grid)) .topbar {
+    position: sticky; top: 0; z-index: 20; background: var(--bg);
+  }
+  .project-grid:not(.with-list) :focus { scroll-margin-top: 56px; }
+  .compact-file summary, .scan-all summary { cursor: pointer; color: var(--text-muted); }
+  .compact-file[open] summary { margin-bottom: 12px; }
+  .project-grid:not(.with-list) .project-centre > .creator-panel:last-child { margin-bottom: 0; }
   .group-grid .project-centre { order: -1; }
   .project-grid:not(.with-list) .mod-cards {
     display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 234px), 1fr)); align-items: start;

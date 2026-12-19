@@ -21,6 +21,21 @@ def _spectrum(x, sr):
     return np.fft.rfftfreq(nfft, 1 / rate), 2 * spectrum / taper.sum(), clips, rate
 
 
+def _harmonic_coherence(clips, rate, hz, k):
+    """Phase of an electrical overtone should follow k times the fundamental's phase.
+
+    Subtracting phases within each clip cancels its start time, even when the
+    fundamental is slightly off the FFT grid. Two nearby notes drift apart.
+    """
+    taper = np.hanning(clips.shape[1])
+    angle = (-2j * np.pi * hz / rate) * np.arange(clips.shape[1])
+
+    def phase(order):
+        return np.angle(np.sum(clips * (taper * np.exp(order * angle)), axis=1))
+
+    return abs(np.mean(np.exp(1j * (phase(k) - k * phase(1)))))
+
+
 def _lines(data, nominal, harmonics, strict):
     """Require a stable fundamental. Auto mode also needs at least one overtone."""
     freq, spectra, clips, rate = data
@@ -35,10 +50,20 @@ def _lines(data, nominal, harmonics, strict):
         i = candidates[np.argmax(level[candidates])]
         amp = level[i]
         nearby = level[(dist >= 2) & (dist <= 9)]
-        if amp < max(threshold, 10 * np.median(nearby)) or np.mean(spectra[:, i] > amp * .50) < .75:
+        floor = np.median(nearby)
+        if amp < max(threshold, (10 if k == 1 else 4) * floor) or np.mean(spectra[:, i] > amp * .50) < .75:
             if k == 1:
                 return []
             continue
+        if k > 1:
+            # Speech can mask a real harmonic. Only accept a lower contrast
+            # with consistent phase across several windows. In auto mode also
+            # veto a strong but independently drifting second note.
+            coherence = _harmonic_coherence(clips, rate, hz, k) if len(clips) >= 4 else None
+            if amp < 10 * floor and (coherence is None or coherence < .95):
+                continue
+            if strict and coherence is not None and coherence < .8:
+                continue
         # A vibrato or a played/pulsing bass note produces sidebands or a
         # changing envelope. Do not use it as evidence of electrical hum.
         if k == 1 and strict:
