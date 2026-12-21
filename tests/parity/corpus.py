@@ -23,7 +23,9 @@ def core_tool():
     """Path of the built afix_core. Missing is a skip, or a failure when the gate demands it."""
     given = os.environ.get("AFIX_NATIVE_CORE")
     exe = "afix_core.exe" if os.name == "nt" else "afix_core"
-    found = [Path(given)] if given else [REPO / "build" / d / "native" / "core" / exe for d in ("native", "dsp")]
+    # Visual Studio and Xcode put the tool in a Release folder, Ninja and Make beside the build files.
+    found = [Path(given)] if given else [REPO / "build" / d / "native" / "core" / sub / exe
+                                         for d in ("native", "dsp") for sub in ("", "Release")]
     for path in found:
         if path.is_file():
             return path

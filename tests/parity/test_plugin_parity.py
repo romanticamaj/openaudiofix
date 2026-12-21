@@ -28,7 +28,9 @@ HUM = {"auto": 1 / 3, "50": 2 / 3, "60": 1.0}
 def plugin_host():
     """The host tool and the VST3 bundle. Missing is a skip, or a failure when the gate demands it."""
     exe = "afix_host_smoke.exe" if os.name == "nt" else "afix_host_smoke"
-    host = os.environ.get("AFIX_PLUGIN_HOST") or REPO / "build" / "native" / "native" / "tests" / exe
+    tests = REPO / "build" / "native" / "native" / "tests"
+    built = [p for p in (tests / exe, tests / "Release" / exe) if p.is_file()]
+    host = os.environ.get("AFIX_PLUGIN_HOST") or (built[0] if built else tests / exe)
     bundle = os.environ.get("AFIX_PLUGIN_VST3")
     if not bundle:
         found = sorted((REPO / "build" / "native" / "native" / "plugin").glob("**/VST3/OpenAudioFix Voice.vst3"))

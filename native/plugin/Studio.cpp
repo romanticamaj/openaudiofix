@@ -76,8 +76,11 @@ juce::File Studio::folder()
     const auto given = juce::SystemStats::getEnvironmentVariable("AFIX_VOICE_DATA", {});
     if (given.isNotEmpty())
         return juce::File(given);
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("OpenAudioFix").getChildFile("Voice").getChildFile("takes");
+    auto data = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+   #if JUCE_MAC
+    data = data.getChildFile("Application Support"); // JUCE returns ~/Library here
+   #endif
+    return data.getChildFile("OpenAudioFix").getChildFile("Voice").getChildFile("takes");
 }
 
 void Studio::prepare(double sampleRate)
