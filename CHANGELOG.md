@@ -1,46 +1,68 @@
 # Changelog
 
-This project follows [Semantic Versioning](https://semver.org/).
+[繁體中文](CHANGELOG.zh-TW.md) · [Installation](README.md#quick-start) · [Published releases](https://github.com/romanticamaj/openaudiofix/releases)
+
+These notes describe the source tree. Check the published releases for available tags and builds. OpenAudioFix follows [Semantic Versioning](https://semver.org/).
 
 ## 0.5.0
 
-- Start with a disposable 10-second example, jump to known dropouts, and use the browser language until you select one in Settings. Expand file details on desktop or use the compact mobile header.
-- Group export links by use, distinguish working files from saved copies, retain partial saves and avoid overwriting files on concurrent saves.
-- Serialize first-run schema upgrades across workers. Exercise a real project through all five versions from 0.2.0.
-- Show progress and the suggested repair first on phones and tablets.
-- Keep the active project or group in view during imports. Ignore late inventory responses after renaming or deleting projects.
-- Serve the spectrogram even if a simultaneous viewer, cleanup or a full disk prevents caching the PNG.
-- Report blocked or failed playback and slow starts. Retry a broken preview without running the repair again.
-- Identify deferred and unsupported checks, show the correct difference gain and reserve local byte-preservation claims for local repairs.
-- Reject CLI output names that could overwrite a recording, preset, model or another result in the same run.
-- Check microphone timing against the first track. Inspect shared sound matches, offset, clock drift and polarity before applying estimates. Use manual controls when evidence is insufficient.
-- Compare original or repaired tracks on a shared waveform with mute, solo, gain, polarity and optional bleed reduction. Save the controls, audition up to 30 seconds and render a separate stereo mix, aligned stems and manifest.
-- Opt into mains hum, mouth click, plosive and sibilance repairs. Try suggested voice edits locally, set strength and keep individual edits you prefer untreated.
-- Check the phase relationship of hum harmonics over time to distinguish interference under speech from independently sustained bass notes.
-- Fix Glitch repair on low-rate speech recordings, include mix exports in project storage and release Windows source files after rejected requests. Discard unfinished mix files even when a cancellation arrives during the last write.
-- Add cross-version preset, review and export tests, six-width browser workflows, controlled defects on the public recording, an optional two-hour mix test and a real NVIDIA browser test.
+**Sync microphones, listen to the mix and export aligned tracks.** Four optional CPU repairs address mains hum, mouth clicks, plosives and sibilance. To try the editor without a recording, choose **New project → Try a 10-second example**.
+
+### Sync and mix
+
+- Check the original recordings against the first microphone. Review shared sounds, offset, clock drift and polarity before applying estimates. A single clap can establish the start time. Drift needs matches at different times. Inconclusive estimates leave manual settings intact.
+- Audition up to 30 seconds of original or repaired tracks on one timeline. Save gain, mute, solo, polarity and bleed reduction per microphone.
+- Export a separate 48 kHz stereo PCM24 mix, aligned float WAV stems and a JSON manifest. Stems include polarity and bleed reduction before gain, mute and solo. Standard track exports keep their original rates and lengths. Download older mixes before exporting again. Only the last successful mix is retained when the next export starts.
+
+### Repair and review
+
+- Try a suggested voice edit before processing the whole recording. Adjust the strength or keep the input to an individual edit. The four new modules stay off until selected.
+- Automatic hum detection checks the phase of harmonics over time to avoid treating sustained bass notes as interference. Sibilance repair requires a sample rate of at least 12 kHz.
+- Jump to known dropouts in the built-in example. The interface follows the browser language until you set a preference. Compact layouts put progress, suggested repairs and playback first.
+- Retry a failed preview without rerunning the repair. Scans distinguish checks deferred until repair from unsupported checks. Exports group files by use and show the actual difference gain, write mode and saved paths.
+
+### Fixes
+
+- Prevent duplicate SQLite migrations and retry transient database locks when workers start together. Release database handles on shutdown and prevent a late GPU worker restart.
+- Preserve completed folder saves if another file fails. Concurrent saves use distinct names. The CLI rejects output paths that collide with an input, preset, model or another output in the same run. Existing files from earlier runs can still be overwritten.
+- Keep the active project visible during imports. Discard stale responses after a rename or deletion. Serve the spectrogram even when the preview cache cannot be written.
+- Fix Glitch repair on low-rate speech recordings, include mix files in storage totals, release Windows file handles after rejected requests and discard unfinished renders on cancellation.
+
+### Upgrading from 0.2.x
+
+Stop the previous server and back up the **entire work data folder**, including `afix.db`, sources and results. For Docker, back up the `openaudiofix-data` volume. Start the new version with that data. Keep the backup for rollback. If cleanup in an older version already removed the input to **Keep speech only**, rerun the repair from the original before re-exporting.
+
+### Verification and known limits
+
+- On 2026-12-19, the Windows run at `92d8fac` passed 490 Python tests, 269 Vitest tests and 9 Chromium workflows (**768 total**), plus type checking and the production build. A staged upgrade from 0.2.0 preserved both WAV exports byte for byte. An eight-module run on an RTX 5070 Ti and a two-hour synthetic mix were checked separately.
+- Chrome and Edge passed the same nine workflows. Windows Playwright Firefox required muted playback. Windows Playwright WebKit failed audio playback. Safari and physical phones were not tested. Docker, private recordings and remote CI were outside this run. See the [verification report](docs/verification.zh-TW.md) and [test matrix](docs/test-matrix.zh-TW.csv) in Traditional Chinese.
 
 ## 0.4.0
 
-- Choose independent files on import to batch unrelated recordings. Retry failures, process new files, and download completed results with a per-file summary.
-- Save named presets, import and export versioned JSON, and use the same settings with `afix repair --preset`.
-- Try up to 30 seconds with context and original-file analysis, then compare before committing to a full run. Trials use the existing CPU and GPU queues.
-- Measure loudness, true and sample peaks, and silence. Save an optional fixed-gain PCM24 delivery copy with a checked true-peak ceiling.
-- Restore the repaired track to a new MP4 or MOV, copying compatible video, subtitle and other audio streams.
+**Process independent recordings in batches and prepare delivery copies.**
+
+- Select **Independent files** to process unrelated recordings. Start pending files, retry failed or cancelled items and download completed results with a per-file `batch-summary.json`.
+- Save named presets and exchange versioned JSON between the browser and `afix repair --preset`. Presets carry settings only.
+- Try up to 30 seconds before a full repair. The trial uses the original recording for analysis, up to three seconds of context on each side and the same CPU or GPU queues as a full job.
+- Measure loudness, true peak, sample peak and silence. Save a separate fixed-gain PCM24 WAV. The true-peak ceiling takes priority over target loudness. The app measures the copy again after writing it.
+- Replace the selected audio stream with repaired AAC in a new, compatible MP4 or MOV. Copy the video, other audio streams and subtitles without re-encoding them.
 
 ## 0.3.0
 
-- Loop a section with adjustable context (L), or compare Original and Processed on alternating passes (Shift+L).
-- Prioritize long speech gaps, high-energy edits and examples of each issue. Mark rows for review or as heard.
-- Keep the input to an individual edit, recalculate later steps and inspect the new version. Each completed version has its own previews, exports and settings. Restore or delete earlier versions explicitly.
-- Check available disk space without crediting retained results and sources. Preserve per-track history on interrupted group repairs.
+**Review a repair one edit at a time and restore earlier versions.**
+
+- Press **L** to loop a section with adjustable context or **Shift+L** to alternate Original and Processed. **Listen first** prioritizes long speech gaps, high-energy changes and examples of each issue. Mark edits as heard or flag them for review.
+- Choose **Keep original for this edit** to restore that step’s input in the affected region. Later steps run again in a new version. Previous versions retain their settings, previews and results.
+- Restore or delete old versions explicitly. Cleanup affects the active version only. Disk checks account for retained files, and interrupted group repairs preserve per-track history.
 
 ## 0.2.1
 
-- Keep the input to speech isolation during cleanup so re-export works after restarting. Older incomplete projects give a recovery hint before any track is written.
-- Match the module cards to execution order, distinguish individual fixes from listening segments, and navigate filtered and early segments.
-- Put playback first on narrow results pages. Show source size, project disk use and reclaimable data separately.
-- Show difference preview gain, export format, sample rate, channels, gain and byte preservation. Warn on overload even if the gain is zero or rounds to zero.
+**Fix re-export after cleanup and make repair results easier to check.**
+
+- Keep the input to **Keep speech only** through cleanup and restart. Warn about missing data in older projects before writing any tracks.
+- Show modules in processing order, separate individual edits from listening segments and fix navigation through filtered results and segments near the start.
+- Put playback first on narrow screens. Show source size, total project storage and reclaimable space separately.
+- Report difference preview gain, format, sample rate, channels, export gain and byte preservation. Warn about overload even if the displayed gain rounds to zero.
 
 ## 0.2.0
 

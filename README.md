@@ -1,47 +1,105 @@
 <div align="center">
   <img src="docs/assets/logo.svg" width="84" alt="">
   <h1>OpenAudioFix</h1>
-  <p><strong>Repair ruined recordings on your own computer.</strong><br>
-  Repair clipped peaks and dropouts locally. Optional filters reduce noise or silence non-speech intervals.</p>
+  <p><strong>Repair and mix recordings on your own computer.</strong><br>
+  Fix clipped peaks and dropouts, compare each edit and bring multiple microphones into sync.</p>
   <p>
     <a href="https://romanticamaj.github.io/openaudiofix/"><strong>Hear the demo</strong></a> ·
     <a href="#quick-start">Quick start</a> ·
+    <a href="CHANGELOG.md">Release notes</a> ·
     <a href="docs/how-it-works.md">How it works</a> ·
     <a href="README.zh-TW.md">繁體中文</a>
   </p>
   <p>
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml/badge.svg"></a>
     <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-8b7cf6"></a>
-    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/romanticamaj/openaudiofix?color=8b7cf6"></a>
+    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Latest published release" src="https://img.shields.io/github/v/release/romanticamaj/openaudiofix?color=8b7cf6"></a>
   </p>
 </div>
 
-<a href="https://romanticamaj.github.io/openaudiofix/"><img src="docs/screenshots/results.png" alt="The OpenAudioFix results workspace: a waveform with every fix marked, a spectrogram, and the list of repairs"></a>
+**[New in v0.5.0](CHANGELOG.md#050)** · Sync microphones, export a mix and aligned stems, or try four new CPU repairs for mains hum, mouth clicks, plosives and sibilance. [Upgrade an existing installation](#upgrading).
+
+![OpenAudioFix v0.5.0 with the waveform, spectrogram and 11 edits grouped into 8 listening segments](docs/screenshots/v050-studio-en.png)
 
 ## Why OpenAudioFix
 
-You recorded the perfect take, then found the clipping. Or the ticks from an interface that dropped samples. Most
-tools answer by regenerating the whole file. The local Declip and Glitch repairs leave samples outside the fix list alone before export.
+Listen to the same word before and after each step. Keep the edits you like, undo individual changes and restore an earlier version if needed. With a local installation, the browser sends audio to the server on your own computer. No cloud account is required.
 
-- **Sample-level repairs.** In the demo clip, 94.5% of the samples are exactly as recorded.
-- **You can check every fix.** Each repair is listed and marked on the waveform. Switch between the original, the
-  result after each step, and a gain-adjusted difference on the same word.
-- **Made for podcasts.** Recorded one mic per person? Drop all the tracks at once: one set of repairs for all of
-  them. Each track keeps its own length and gain policy. Existing alignment is preserved.
-- **Your audio stays with you.** In a local installation the browser sends recordings to your own server. No cloud account is required.
+**[Hear the 10-second recording](https://romanticamaj.github.io/openaudiofix/)** with 228 clipped peaks and 3 dropouts. In that example, 94.5% of samples stayed unchanged. Switch between the original, the repair and their difference during playback.
 
-<img src="docs/assets/peaks.svg" alt="18 milliseconds of a real recording. Before: peaks cut flat at full scale. After: the peaks rebuilt.">
+<img src="docs/assets/peaks.svg" alt="18 milliseconds of a recording showing clipped peaks before repair and the reconstructed waveform after repair.">
 
-**[Listen to it →](https://romanticamaj.github.io/openaudiofix/)** Ten seconds of a real recording with 228 clipped
-peaks and 3 dropouts. Switch between before, after and what was removed while it plays.
+| What you have | What to choose | What you get |
+|---|---|---|
+| One audio or video file | **New project** | [Review each edit](#reviewing-a-repair) and save a WAV or a new video. |
+| One mic per speaker | **One multitrack project** | [Align and mix](#sync-and-mix) the tracks or keep each at its own length. |
+| Several episodes | **Independent files** | [Run a batch](#batches-trials-and-delivery), retry failed files and save results in one ZIP. |
 
-### Export fidelity
+## Quick start
 
-With standard integer PCM WAV (format code 1, 16/24/32-bit) and zero gain, a successful byte patch preserves
-untouched regions. The export dialog reports the actual write mode. Other formats, whole-track processing or
-gain changes can affect the entire signal. Float WAV keeps peaks above full scale and may round higher precision
-samples. The difference preview uses its own gain. Speech and removed tracks together reconstruct the input
-to the speech step at export gain, within output precision. They retain their original timing.
+Run the commands below from the **v0.5.0 source folder** containing `pyproject.toml` and `web/`. For published versions, get the matching source archive from [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases). The [v0.2.0 Docker images](https://github.com/romanticamaj/openaudiofix/blob/v0.2.0/README.md#quick-start) predate review history, independent batches and mixing.
+
+### Upgrading
+
+Stop the old server and back up the **entire work data folder** shown in **Settings → Storage**. Keep `afix.db`, source recordings and results together. With Docker, back up the `openaudiofix-data` volume. Start the new build with the existing data. To roll back, restore the backup first. See [upgrade notes](CHANGELOG.md#upgrading-from-02x) for older speech projects.
+
+### Run from source
+
+Choose one setup below. For a native install, use Python 3.10–3.12, Node.js 22 with npm, and `ffmpeg` and `ffprobe` on `PATH`. To restart after setup, run just the command that sets `AFIX_WEB_DIST` and starts the server (two lines in PowerShell). Stop it with **Ctrl+C**.
+
+<details open>
+<summary><strong>Windows (PowerShell)</strong></summary>
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[server]"
+npm --prefix web ci
+npm --prefix web run build
+$env:AFIX_WEB_DIST = (Resolve-Path web/dist).Path
+.venv/Scripts/python -m server.launcher
+```
+
+</details>
+
+<details>
+<summary><strong>macOS or Linux</strong></summary>
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[server]"
+npm --prefix web ci
+npm --prefix web run build
+AFIX_WEB_DIST="$PWD/web/dist" .venv/bin/python -m server.launcher
+```
+
+</details>
+
+<details>
+<summary><strong>Docker Compose (build this checkout)</strong></summary>
+
+The CPU and NVIDIA configurations share the same `openaudiofix-data` volume. Choose one. This command builds and starts the CPU version.
+
+```bash
+docker compose up -d --build
+```
+
+For GPU background repair, install the NVIDIA driver and NVIDIA Container Toolkit on the host before starting the GPU version.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+```
+
+Stop the service with `docker compose stop`. Keep the data volume when you upgrade.
+
+</details>
+
+Open <http://127.0.0.1:8765/>. The default server listens on the local computer only. For **Background repair** on a native installation, open **Modules & models → Background repair**. The optional NVIDIA packages and model need about 6 GB. See [configuration](docs/configuration.md) for storage, host names and model locations.
+
+### Try it without a recording
+
+1. Choose **New project → Try a 10-second example**. The app generates stereo audio locally, inserts 32 dropouts and runs Glitch repair on the CPU. This built-in exercise is separate from the online recording above.
+2. Under the waveform, open **Example recording** and pick a time. Press **1** for Original, **2** for Processed or **3** for the gain-adjusted difference. Dropouts in quiet passages may need no repair.
+3. Choose **Export** and save or download a copy to keep. Expand the saved file count to see the actual paths, including numbered duplicates. Deleting the project removes its working files. You can delete the example like any other project.
 
 ## What it repairs
 
@@ -52,148 +110,105 @@ to the speech step at export gain, within output precision. They retain their or
 | **Mains hum** | Stable 50 or 60 Hz hum and its harmonics | CPU, opt in |
 | **Mouth clicks** | Brief isolated clicks between speech sounds | CPU, opt in |
 | **Plosives** | Low-frequency air blasts near speech | CPU, opt in |
-| **Background repair** | Noise and room sound, with MossFormer2 | NVIDIA GPU, optional |
-| **Sibilance** | Sustained high-frequency frication in recordings sampled at 12 kHz or above | CPU, opt in |
-| **Keep speech only** | Mutes gaps between detected speech intervals and saves the removed audio separately | CPU |
+| **Background repair** | Room noise and reverb | NVIDIA GPU |
+| **Sibilance** | Harsh “s” sounds in audio sampled at 12 kHz or above | CPU, opt in |
+| **Keep speech only** | Mutes gaps outside detected speech and saves the removed audio separately | CPU |
 
-The four opt-in modules start off, even when the scan suggests a problem. In **Try a section**, choose a suggested voice edit to enable its module and audition it. Set strength to zero for bypass. Automatic hum detection looks for a steady fundamental and an overtone. A manual frequency can also affect a sustained bass note. Check the recording before committing to the full track.
+The four opt-in modules stay off until you enable them, even when the scan suggests a problem. In **Try a section**, choose a suggested voice edit to enable its module and audition it. Set strength to zero for bypass. Automatic hum detection looks for a steady fundamental and an overtone. A manual frequency can also affect a sustained bass note. Check the recording before committing to the full track.
+
+**Background repair** uses MossFormer2 on an NVIDIA GPU. **Keep speech only** may download the Silero speech model on first use. Noise that overlaps speech can remain. For the best source quality, use WAV or FLAC when available.
 
 ## Reviewing a repair
 
-Pick an edit and press **L** to loop it with adjustable context, or **Shift+L** to alternate Original and Processed. Press the same shortcut to stop. Key 3 switches to a manual difference loop. Select **Listen first** for examples of each problem, with speech gaps ranked by duration and other edits by the energy of the change. Mark edits as heard or for a later check.
+Choose **Listen first** for a sample of each issue. The list prioritizes long speech gaps and edits with a large change in signal energy. Flag an edit with **Check later** or mark it as heard. Nearby edits can share a listening segment.
 
-Keeping the original for one edit restores that step's input in the affected channels and sample range. Later steps run again. The previous version stays available for playback, a float WAV download or restoration. Restore it to export all its files. Versions share the source and keep their own outputs. Cleanup affects only the active version. Delete old versions explicitly to reclaim their space. Starting a new chain resets review decisions.
+| Shortcut | Action |
+|---|---|
+| **Space** | Play or pause. |
+| **1** / **2** / **3** | Hear the original, processed audio or difference at the same position. |
+| **←** / **→** | Jump to the previous or next listening segment. |
+| **L** | Loop the selected segment with adjustable context. |
+| **Shift+L** | Alternate Original and Processed on each pass. Press again to stop looping. |
+
+**Keep original for this edit** restores the input to that step in the affected channels and time range. Later steps run again. The previous version stays available for playback, a float WAV download or restoration. Restore it to export all its files. Versions share the source and keep their own outputs. Cleanup affects only the active version. Delete old versions explicitly to reclaim space. A new repair chain starts with fresh review decisions.
 
 ## Batches, trials and delivery
 
-- Drop unrelated recordings together and choose **Independent files**. Start pending files, retry failures or export just the completed recordings. The ZIP includes `batch-summary.json` with per-file status, settings and errors. Leave the default multitrack option selected for microphones from one session.
-- Save or import **Repair presets** in the module panel. The same JSON works with `afix repair interview.wav --preset studio.json -o interview_fixed.wav`. The preset contains module settings. Install required modules separately. Speech can fetch its model on first use.
-- Choose **Try a section** before starting or reprocessing. The first trial analyzes the original for clip thresholds, dropout grid and speech noise floor as needed. Up to 3 seconds on each side of a 30-second selection provide context. A/B playback uses a common gain. Only the latest trial is kept. Boundary effects and earlier steps can make a full repair sound different.
-- **Loudness and delivery copy** compares the original and master before export gain. Save a separate PCM24 WAV at a fixed gain. Peak protection takes precedence over target loudness. The copy is measured again. Silence and clips below 400 ms have no loudness target.
-- For compatible MP4 and MOV uploads, save another video with only the selected audio track encoded as AAC. Video, other audio and subtitles are copied. Use a WAV export if stream layout or timing cannot be preserved.
+- **Independent files** lets you start pending episodes, retry failures or export just the completed recordings. The ZIP includes `batch-summary.json` with per-file status, settings and errors.
+- **Repair presets** store module choices and settings. Export a JSON preset to use in the CLI or import it on another machine. Install the required modules separately.
+- **Try a section** previews up to 30 seconds before a full repair. It uses the original for analysis, up to 3 seconds of context on each side and a common A/B gain. Only the latest trial is kept. Boundaries and earlier steps can affect the full result.
+- **Loudness and delivery copy** compares the original and master before export gain. Save a separate PCM24 WAV at fixed gain. True-peak protection takes precedence over target loudness. The app measures the copy again. Silence and clips shorter than 400 ms have no loudness target.
+- **Video** exports a new MP4 or MOV with the selected audio track encoded as AAC. Compatible video, other audio streams and subtitles are copied. Use WAV if the container, streams or timing cannot be preserved.
 
 ## Sync and mix
 
-Open a multitrack project after at least two microphones have finished scanning. In **Sync and mix**, choose **Check sync**. The first microphone is the reference. Review timing and polarity, then use **Apply estimates**. A single clap can establish position. Measuring clock drift takes several shared sounds. An inconclusive match leaves that track's controls alone.
+Open a multitrack project after at least two microphones have finished scanning. In **Sync and mix**, choose **Check sync**. The app searches up to 30 seconds in either direction for sounds shared with the first microphone. Review timing and polarity, then use **Apply estimates**. A single clap can establish position. Measuring clock drift takes several shared sounds. An inconclusive match leaves that track's controls alone.
 
 1. Choose the original tracks or, after all repairs finish, the repaired tracks. A positive offset starts a mic later. Positive drift stretches it. The overview scales each track independently.
 2. Drag on the shared waveform, choose up to 30 seconds and use **Preview mix**. Try gain, solo, mute or polarity. If a weaker microphone carries a close copy of a louder one, try 9 dB of bleed reduction and check overlapping speech before increasing it. **Save controls** keeps your settings.
 3. Use **Export mix and stems** to create a new 48 kHz stereo mix (PCM24, −1 dBFS sample-peak ceiling), aligned float stems and a JSON manifest. Stems include polarity and bleed reduction before fader, mute and solo. Preview and full mix protection are measured separately. The group’s normal track exports retain their own rates and lengths.
 
-A new render keeps the last successful mix. Download from this panel before deleting an input or changing versions. A mix based on superseded inputs cannot be downloaded until those inputs are active again. See [how the algorithms work](docs/how-it-works.md).
-
-These features are in the source checkout. The published 0.2.0 images below contain the earlier feature set. Use the source installation to test this checkout.
-
-## Quick start
-
-In the current checkout, open **New project → Try a 10-second example**. The app generates a stereo recording locally, inserts 32 dropouts and runs Glitch repair on CPU. Open **Example recording** below the waveform and select a time. Press **1** for Original, **2** for Processed or **3** for the gain-adjusted difference. Some dropouts in quiet passages need no repair. Delete the example like any other project.
-
-For an export you want to keep, select a folder or download a copy. The results window groups files by use. Expand the saved count to check the actual paths, including numbered duplicates. Deleting a project also removes its working downloads.
-
-For the current checkout use `docker compose up --build` or the local install below. The example image is a
-published baseline and may lack newer features.
-
-Start it with Docker, then open <http://127.0.0.1:8765/>:
-
-```bash
-docker run -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix:0.2.0
-```
-
-Drop in a file, choose the repairs, listen, export. Any format ffmpeg reads is accepted, and export gives you a WAV.
+When you start a new export, the project keeps only the last successful mix from earlier runs. Download any mixes you want to keep before starting another export, deleting an input or changing versions. A mix based on superseded inputs cannot be downloaded until those inputs are active again. See [how the algorithms work](docs/how-it-works.md).
 
 <details>
-<summary><strong>With an NVIDIA GPU (adds Background repair)</strong></summary>
+<summary>See a two-microphone sync check and mix preview</summary>
 
-You need the NVIDIA driver and the NVIDIA Container Toolkit. The image is about 9 GB because it carries PyTorch and
-the model.
+![Host and guest waveforms aligned using ten shared sounds, with per-mic controls and stereo preview](docs/screenshots/v050-mix-en.png)
 
-```bash
-docker run --gpus all -p 127.0.0.1:8765:8765 -v openaudiofix-data:/data ghcr.io/romanticamaj/openaudiofix-gpu:0.2.0
-```
-
-Both images use the same data volume, so switching keeps your projects.
 </details>
 
-<details>
-<summary><strong>Without Docker</strong></summary>
+## Export fidelity
 
-You need Python 3.10 to 3.12, Node.js and ffmpeg on `PATH`.
+For local repairs such as Declip and Glitch repair, a successful byte patch at zero gain preserves untouched regions in standard integer PCM WAV (format code 1, 16/24/32-bit). Check the write mode and gain shown in **Export**. Format conversion, whole-track processing or gain changes can affect the entire signal.
 
-```bash
-git clone https://github.com/romanticamaj/openaudiofix && cd openaudiofix
-python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e ".[server]"
-cd web && npm ci && npm run build && cd ..
-AFIX_WEB_DIST=web/dist python -m server.launcher  # Windows: set AFIX_WEB_DIST=web\dist first
-```
-
-Open **Modules & models → Background repair** to install the GPU module from the app (about 6 GB).
-</details>
-
-<details>
-<summary><strong>Build the images yourself</strong></summary>
-
-```bash
-git clone https://github.com/romanticamaj/openaudiofix && cd openaudiofix
-docker compose up -d --build
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build   # GPU version
-```
-</details>
-
-## Command line
-
-```bash
-pip install -e "."                            # run in this checkout for the current features
-afix scan interview.wav                       # report what was found, change nothing
-afix repair interview.wav -m glitch,declip    # repaired file, difference file and a CSV of every fix
-afix repair interview.wav -m declip --float   # 32-bit float, no gain reduction
-afix repair host.wav --preset studio.json -o host_fixed.wav
-afix speech episode.wav                       # episode_speech.wav, episode_removed.wav, episode_removed.txt
-afix speech host.wav guest.wav --out-dir edit # tracks of one session are split together
-```
-
-A scan labels deferred or unsupported checks. Use fresh output names. The CLI checks for collisions with inputs, the preset, the model and other outputs in the same run. Existing results from previous runs can still be overwritten.
-
-You need ffmpeg on `PATH`. `afix --help` lists every option. The web app runs from Docker or a clone.
+Float WAV keeps peaks above 0 dBFS and may round higher-precision samples. The difference track is the original minus the processed signal. Its listening gain is set separately. Speech and removed tracks added together reproduce the input to the speech step at export gain, within output precision.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/modules.png" alt="Detection results and module choice"></td>
-    <td><img src="docs/screenshots/export.png" alt="The export dialog"></td>
+    <th>Review on a narrow screen</th>
+    <th>Download the master, difference and repair records</th>
   </tr>
   <tr>
-    <td align="center">Scan first, then choose what to repair</td>
-    <td align="center">Export without overwriting anything</td>
+    <td width="32%"><img src="docs/screenshots/v050-mobile-en.png" alt="Playback controls and repair markers in a 390-pixel viewport"></td>
+    <td><img src="docs/screenshots/v050-export-en.png" alt="Export summary showing format, gain and separate download groups"></td>
   </tr>
 </table>
 
-## How it compares
+## Command line
 
-| | OpenAudioFix | Audacity | iZotope RX | Adobe Podcast |
-|---|---|---|---|---|
-| Open source | Yes (MIT) | Yes (GPL) | No | No |
-| Price | Free | Free | Paid | Free tier, paid plans |
-| Audio stays on your computer | Yes | Yes | Yes | No, it is uploaded |
-| Lists every change | Yes | No | Partly | No |
+The native install includes `afix`. For a CLI-only setup, run `python -m pip install -e .` in an active virtual environment with FFmpeg and ffprobe on `PATH`. Use `.venv/Scripts/python -m openaudiofix` instead of `afix` in PowerShell if you have not activated the environment.
 
-RX has far more tools and years of refinement. OpenAudioFix does a few repairs, in the open, and shows its work.
+```bash
+afix scan docs/demo/before.mp3
+afix repair interview.wav -m declip,glitch -o interview_fixed.wav
+afix repair interview.wav -m declip --float -o interview_float.wav
+afix repair host.wav --preset studio.json -o host_fixed.wav
+afix speech host.wav guest.wav --out-dir edit
+```
 
-## Good to know
+`scan` reports what can be checked before repair. `repair` writes a WAV and a CSV of edits. It also writes a difference WAV when the signal changed, unless you pass `--no-diff`. Export `studio.json` from **Repair presets** before using `--preset`.
 
-- **Peaks above 0 dBFS are expected.** Rebuilt peaks were above it before the clipping. Export offers a 32-bit float
-  file that keeps them, or your original bit depth lowered just enough to fit.
-- **Lossy files work**, but repairs are better from WAV or FLAC.
-- **It listens on `127.0.0.1` only.** To use your own hostname, set `AFIX_ALLOWED_HOSTS`. See
-  [configuration](docs/configuration.md), which also covers folders and environment variables.
-- **Unrelated names.** This project has no connection to the iOS and macOS app "AudioFix" or to the npm package `afix`.
+`speech` treats multiple inputs as one session and writes speech, removed audio and text labels for each track. Use the same sample rate and match track lengths to within 10 ms. See `afix --help`.
+
+Choose fresh output names. The CLI checks for collisions with inputs, presets, models and other outputs in the same run. **Results from previous runs can still be overwritten.**
+
+## Release notes and testing
+
+| Version | Main changes | Public test cases |
+|---|---|---:|
+| [0.5.0](CHANGELOG.md#050) | Microphone sync, mixes, stems, four CPU repairs and a built-in example | 768 |
+| [0.4.0](CHANGELOG.md#040) | Independent batches, presets, trials, loudness and video delivery | 616 |
+| [0.3.0](CHANGELOG.md#030) | A/B loops, per-edit decisions and restorable versions | 593 |
+| [0.2.1](CHANGELOG.md#021) | Speech re-export after cleanup, navigation and export details | 581 |
+
+Counts include cases carried forward from earlier versions. The 2026-12-19 Windows run passed all 768 public cases at `92d8fac`. The RTX 5070 Ti and two-hour mix checks ran separately. Docker was excluded. For playback, Chrome and Edge passed the full browser workflows. Windows Playwright Firefox required muted audio and WebKit failed playback. See [verification details](docs/verification.zh-TW.md) and the [case list](docs/test-matrix.zh-TW.csv) in Traditional Chinese.
 
 ## Contributing
 
-Bug reports with a short sample of the audio help most. New repair modules and UI languages are welcome: see
-[CONTRIBUTING.md](CONTRIBUTING.md). Every bug that gets fixed gets a test.
+Bug reports with a short recording you can share help most. New repair modules and UI languages are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Each bug fix gets a regression test.
 
 ## License
 
-[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). This project has no connection to the iOS and macOS app AudioFix or the npm package `afix`.
