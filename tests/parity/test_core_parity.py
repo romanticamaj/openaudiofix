@@ -18,7 +18,7 @@ from tests.parity import corpus
 
 VOICE = ("hum", "mouth", "plosive", "sibilance")
 # Modules the gate covers. AFIX_PARITY_MODULES narrows or widens it while a port is in progress.
-PORTED = tuple(os.environ.get("AFIX_PARITY_MODULES", ",".join(VOICE)).split(","))
+PORTED = tuple(os.environ.get("AFIX_PARITY_MODULES", ",".join(("glitch",) + VOICE)).split(","))
 PRESETS = sorted((REPO / "native" / "presets").glob("*.json"))
 
 

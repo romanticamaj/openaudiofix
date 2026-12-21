@@ -10,7 +10,7 @@ juce_add_plugin(OpenAudioFixPlugin
     PLUGIN_MANUFACTURER_CODE Oafx
     PLUGIN_CODE Ofvx
     PRODUCT_NAME "OpenAudioFix Voice"
-    DESCRIPTION "Real-time mains hum, plosive and sibilance control for speech"
+    DESCRIPTION "Speech repair: live hum, plosive and sibilance control, and the full offline repair chain"
     FORMATS ${voice_formats}
     VST3_CATEGORIES Fx Restoration
     IS_SYNTH FALSE
@@ -33,4 +33,14 @@ target_link_libraries(OpenAudioFixPlugin PRIVATE afix_dsp afix_core juce::juce_a
 
 if(MSVC)
     target_compile_options(OpenAudioFixPlugin PRIVATE /utf-8 /bigobj)
+endif()
+
+if(APPLE)
+    # JUCE writes moduleinfo.json into the VST3 after it has signed the bundle, which breaks the
+    # seal. Sign again as the last step so a strict verification, and Gatekeeper, accept it.
+    foreach(format IN LISTS voice_formats)
+        get_target_property(afix_artefact OpenAudioFixPlugin_${format} JUCE_PLUGIN_ARTEFACT_FILE)
+        add_custom_command(TARGET OpenAudioFixPlugin_${format} POST_BUILD
+            COMMAND codesign --force --sign - "${afix_artefact}" VERBATIM)
+    endforeach()
 endif()

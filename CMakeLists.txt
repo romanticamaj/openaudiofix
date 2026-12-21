@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OpenAudioFixNative VERSION 0.1.0 LANGUAGES C CXX)
+project(OpenAudioFixNative VERSION 1.0.0 LANGUAGES C CXX)
 
 # The existing CLI and web app do not depend on this optional native build.
 include(CTest)
