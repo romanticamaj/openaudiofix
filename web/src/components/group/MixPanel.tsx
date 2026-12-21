@@ -88,7 +88,9 @@ function ExportedMix({ job, previous, controls, busy, act, restore }: {
         </div>}
         <div className="mix-files">
           {job.files.map((f) => <a key={f.name} href={f.url} download>{f.name === "mix.zip" ? t("mix.download") : f.name}</a>)}
+          {job.markers?.url && <a href={job.markers.url} download>{t("mix.markers", { count: job.markers.count })}</a>}
         </div>
+        {job.markers && <p className="muted">{t(job.markers.count ? "mix.markerHint" : "mix.noMarkers")}</p>}
       </>}
     <div className="review-buttons">
       <button type="button" disabled={busy} onClick={() => confirm ? act("remove") : setConfirm(true)}>

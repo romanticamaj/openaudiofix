@@ -6,11 +6,14 @@
   <p>
     <a href="https://romanticamaj.github.io/openaudiofix/"><strong>聽範例</strong></a> ·
     <a href="#快速開始">快速開始</a> ·
+    <a href="native/README.zh-TW.md">Voice 外掛</a> ·
     <a href="CHANGELOG.zh-TW.md">版本更新</a> ·
     <a href="docs/how-it-works.md">運作原理</a> ·
     <a href="README.md">English</a>
   </p>
 </div>
+
+**[開發中](CHANGELOG.zh-TW.md#尚未發布)**　新增 DAW 用的 [OpenAudioFix Voice 外掛](native/README.zh-TW.md)，網頁版也可以下載對應混音時間軸的修復標記。兩項功能都在目前的原始碼中。
 
 **[v0.5.0 新功能](CHANGELOG.zh-TW.md#050)**　多支麥克風可以先對齊，再匯出混音與分軌。另新增電流嗡聲、嘴音、噴麥、齒音四個 CPU 修復模組。已有專案請先看[升級方式](#升級方式)。
 
@@ -29,6 +32,7 @@
 | 一份錄音或影片 | 「新增專案」拖入一個檔案 | [逐筆審聽](#審聽與版本)，另存 WAV 或相容的影片。 |
 | 同一集節目，每人一支麥克風 | 「同一集的多軌錄音」 | [對齊後混音](#同步與混聽)，也能依各軌原長分別匯出。 |
 | 多集節目或彼此無關的錄音 | 「獨立批次」 | [批次處理](#批次處理試修與交付)，只重試失敗檔案，先下載已完成的成果。 |
+| DAW 裡的人聲音軌 | [OpenAudioFix Voice](native/README.zh-TW.md) | 邊聽邊調整電流嗡聲、噴麥與齒音，再用 A／B 比較。 |
 
 ## 快速開始
 
@@ -143,7 +147,7 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 ## 批次處理、試修與交付
 
 - 使用**獨立批次**處理多集節目時，可只處理新加入的檔案、重試失敗項目，或先打包已完成的成果。ZIP 的 `batch-summary.json` 列出每個檔案的狀態、設定與錯誤。多支麥克風錄同一集時，沿用預設的多軌專案。
-- **修復預設**可儲存已勾選的模組和參數。匯出 JSON 後，可在另一台電腦匯入，或在命令列使用。預設不含錄音和模型，所需模組須另行安裝。
+- **修復預設**可儲存已勾選的模組和參數。匯出 JSON 後，可在另一台電腦匯入，或在命令列使用。匯入時遇到同名預設，可改名後「另存副本」，也可以取消。舊預設會保留，按「套用」才會修改目前的音軌設定。預設不含錄音和模型，所需模組須另行安裝。
 - 開始修復前或重新選擇模組時，可在**局部試修**輸入起訖秒數，最長 30 秒。系統會依需求分析全檔的削波門檻、跳音格點及噪音底，再取前後最多各 3 秒處理。只播放選取範圍，原音與結果共用試聽增益。只保留最後一次試修。邊界、模型及前序步驟可能讓完整修復略有不同。
 - **響度分析與發佈副本**可比較原音與修復母檔。指定目標響度和真峰值上限，另存 24-bit WAV。固定增益會先遵守峰值上限，可能比目標安靜。輸出後會重測。靜音或不足 400 毫秒的片段無法指定響度。
 - 匯入 **MP4 或 MOV** 時先選音軌。完成後可將該軌以 AAC 編碼換回，另存新影片。其他音軌、影像和字幕沿用原串流。若容器、編碼或時間軸無法保留，請另用 WAV。
@@ -155,6 +159,8 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 1. 選原始分軌，或所有分軌都修好後選修復後分軌。位移為正會延後起點，漂移為正會拉長音軌。各軌波形分別縮放，請以試聽判斷音量。
 2. 拖曳共同播放頭，選取最多 30 秒，按「試聽混音」。可改音量、獨聽、靜音或反轉極性。若某支麥克風收到另一支較小聲的副本，可按「試用 9 dB」，先試聽兩人同時說話的段落，再決定要不要加強抑制。按「儲存設定」留給下次使用。
 3. 「匯出混音與分軌」會另做 48 kHz 立體聲混音、對齊分軌和 JSON 紀錄。混音為 24-bit WAV，樣本峰值上限 −1 dBFS。浮點分軌包含極性與串音處理，保留調整音量、獨聽和靜音前的聲音。短段試聽與整份混音各自計算峰值保護。原本的分軌匯出保留原取樣率與長度。
+
+目前開發版可以另行下載[修復標記 CSV](docs/daw-markers.zh-TW.md)。使用修復後的分軌匯出混音，標記會換算到同一條 48 kHz 時間軸，包含每筆修復、保留原音的決定、軌名、是否送到混音和最新審聽狀態。原本的 ZIP 不變。各 DAW 接受的欄位和時間格式可能不同，請先校對一個已知位置。
 
 開始新一次混音匯出時，舊成果只會保留上一次成功的混音。請在再次匯出、更換修復版本或刪除輸入前，先下載要保留的成果。若輸入版本已變更，必須還原原版本或重新混音才能下載對應成果。
 
@@ -181,6 +187,19 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
     <td><img src="docs/screenshots/v050-export-zh-TW.png" alt="匯出視窗顯示格式、增益、寫檔結果及各類下載連結"></td>
   </tr>
 </table>
+
+## Voice 音訊外掛
+
+[OpenAudioFix Voice 的安裝與建置方式](native/README.zh-TW.md)也收在這個儲存庫。外掛有獨立版本與測試，使用網頁版、Python 或 Docker 不必編譯 JUCE。DAW 播放時不必開伺服器。兩邊可以交換[共用修復預設](native/presets/)，若使用嗡聲抑制，請明選 50 Hz 或 60 Hz。網頁和命令列保留完整的八個離線模組。
+
+開發者備妥前端、Python 與原生建置工具後，可在根目錄執行 `python tests/check_all.py --native --full`，一次驗證[外掛、網頁、共用預設和離線修復](CONTRIBUTING.md#optional-native-work)。
+
+<details>
+<summary>查看可縮放的繁中外掛與 A／B 比較</summary>
+
+![OpenAudioFix Voice 啟用 60 Hz、噴麥及齒音處理，顯示輸入輸出峰值](docs/screenshots/voice-zh-TW.png)
+
+</details>
 
 ## 命令列
 
@@ -217,4 +236,4 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 
 ## 授權
 
-[MIT](LICENSE)。第三方元件列在 [THIRD_PARTY.md](THIRD_PARTY.md)。本專案與 iOS、macOS 的 AudioFix 應用程式及 npm 的 `afix` 套件無關。
+本專案自行撰寫的程式採 [MIT](LICENSE)。包含 JUCE 的外掛另有[授權條件](native/README.zh-TW.md#授權與分發)。第三方元件列在 [THIRD_PARTY.md](THIRD_PARTY.md)。本專案與 iOS、macOS 的 AudioFix 應用程式及 npm 的 `afix` 套件無關。

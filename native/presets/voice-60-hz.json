@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "Voice 60 Hz",
+  "modules": [
+    "hum",
+    "plosive",
+    "sibilance"
+  ],
+  "params": {
+    "hum": {
+      "frequency": "60",
+      "harmonics": 4,
+      "strength": 85
+    },
+    "plosive": {
+      "strength": 55
+    },
+    "sibilance": {
+      "strength": 45
+    }
+  }
+}

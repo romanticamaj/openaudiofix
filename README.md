@@ -6,6 +6,7 @@
   <p>
     <a href="https://romanticamaj.github.io/openaudiofix/"><strong>Hear the demo</strong></a> ·
     <a href="#quick-start">Quick start</a> ·
+    <a href="native/README.md">Voice plug-in</a> ·
     <a href="CHANGELOG.md">Release notes</a> ·
     <a href="docs/how-it-works.md">How it works</a> ·
     <a href="README.zh-TW.md">繁體中文</a>
@@ -16,6 +17,8 @@
     <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Latest published release" src="https://img.shields.io/github/v/release/romanticamaj/openaudiofix?color=8b7cf6"></a>
   </p>
 </div>
+
+**[In development](CHANGELOG.md#unreleased)** · [OpenAudioFix Voice](native/README.md) is a JUCE speech insert for your DAW. The web app now exports repair markers on the mix timeline. Both are in this source tree.
 
 **[New in v0.5.0](CHANGELOG.md#050)** · Sync microphones, export a mix and aligned stems, or try four new CPU repairs for mains hum, mouth clicks, plosives and sibilance. [Upgrade an existing installation](#upgrading).
 
@@ -34,6 +37,7 @@ Listen to the same word before and after each step. Keep the edits you like, und
 | One audio or video file | **New project** | [Review each edit](#reviewing-a-repair) and save a WAV or a new video. |
 | One mic per speaker | **One multitrack project** | [Align and mix](#sync-and-mix) the tracks or keep each at its own length. |
 | Several episodes | **Independent files** | [Run a batch](#batches-trials-and-delivery), retry failed files and save results in one ZIP. |
+| Live speech in a DAW | [OpenAudioFix Voice](native/README.md) | Adjust hum, plosives and sibilance during playback. Compare settings in A/B. |
 
 ## Quick start
 
@@ -135,7 +139,7 @@ Choose **Listen first** for a sample of each issue. The list prioritizes long sp
 ## Batches, trials and delivery
 
 - **Independent files** lets you start pending episodes, retry failures or export just the completed recordings. The ZIP includes `batch-summary.json` with per-file status, settings and errors.
-- **Repair presets** store module choices and settings. Export a JSON preset to use in the CLI or import it on another machine. Install the required modules separately.
+- **Repair presets** store module choices and settings. Export a JSON preset to use in the CLI or import it on another machine. For an imported name already in use, choose **Save a copy** with a new name, or cancel. Click **Apply** to change the track. Install the required modules separately.
 - **Try a section** previews up to 30 seconds before a full repair. It uses the original for analysis, up to 3 seconds of context on each side and a common A/B gain. Only the latest trial is kept. Boundaries and earlier steps can affect the full result.
 - **Loudness and delivery copy** compares the original and master before export gain. Save a separate PCM24 WAV at fixed gain. True-peak protection takes precedence over target loudness. The app measures the copy again. Silence and clips shorter than 400 ms have no loudness target.
 - **Video** exports a new MP4 or MOV with the selected audio track encoded as AAC. Compatible video, other audio streams and subtitles are copied. Use WAV if the container, streams or timing cannot be preserved.
@@ -147,6 +151,8 @@ Open a multitrack project after at least two microphones have finished scanning.
 1. Choose the original tracks or, after all repairs finish, the repaired tracks. A positive offset starts a mic later. Positive drift stretches it. The overview scales each track independently.
 2. Drag on the shared waveform, choose up to 30 seconds and use **Preview mix**. Try gain, solo, mute or polarity. If a weaker microphone carries a close copy of a louder one, try 9 dB of bleed reduction and check overlapping speech before increasing it. **Save controls** keeps your settings.
 3. Use **Export mix and stems** to create a new 48 kHz stereo mix (PCM24, −1 dBFS sample-peak ceiling), aligned float stems and a JSON manifest. Stems include polarity and bleed reduction before fader, mute and solo. Preview and full mix protection are measured separately. The group’s normal track exports retain their own rates and lengths.
+
+On this development branch, a completed mix of repaired tracks also offers **Repair markers (CSV)**. Get precise 48 kHz positions for applied and kept edits, with each stem's name, mute/solo inclusion and current review status. The CSV is separate from the original ZIP. It uses a generic schema. Check the target DAW's time units before importing. [Column reference in Traditional Chinese](docs/daw-markers.zh-TW.md)
 
 When you start a new export, the project keeps only the last successful mix from earlier runs. Download any mixes you want to keep before starting another export, deleting an input or changing versions. A mix based on superseded inputs cannot be downloaded until those inputs are active again. See [how the algorithms work](docs/how-it-works.md).
 
@@ -175,6 +181,19 @@ Float WAV keeps peaks above 0 dBFS and may round higher-precision samples. The d
     <td><img src="docs/screenshots/v050-export-en.png" alt="Export summary showing format, gain and separate download groups"></td>
   </tr>
 </table>
+
+## Voice plug-in
+
+[Build or install Voice](native/README.md) from this monorepo. The optional native build has its own version and tests. Python, Web and Docker installations do not compile JUCE. Voice needs no running server. The app and plug-in exchange [JSON repair settings](native/presets/) for their three shared controls. Choose a fixed 50 or 60 Hz for hum. The offline app retains all eight file repair modules.
+
+With the web, Python and native development tools installed, run `python tests/check_all.py --native --full` from the repository root for the [combined checks](CONTRIBUTING.md#optional-native-work).
+
+<details>
+<summary>See the resizable plug-in and A/B controls</summary>
+
+![OpenAudioFix Voice with a 60 Hz filter and live input and output meters](docs/screenshots/voice-en.png)
+
+</details>
 
 ## Command line
 
@@ -211,4 +230,4 @@ Bug reports with a short recording you can share help most. New repair modules a
 
 ## License
 
-[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). This project has no connection to the iOS and macOS app AudioFix or the npm package `afix`.
+Project-authored sources use [MIT](LICENSE). Combined JUCE plug-ins have [additional licensing terms](native/README.md#licensing). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). This project has no connection to the iOS and macOS app AudioFix or the npm package `afix`.

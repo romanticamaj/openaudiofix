@@ -1,0 +1,3 @@
+﻿mix_start_frame,mix_end_frame,start_s,end_s,mix_rate_hz,stem,track_name,in_mix,module,kind,scope,decision,review,source_channel,source_start_sample,source_end_sample,source_rate_hz,mix_id
+36477,36521,0.759937500,0.760854167,48000,mic-02.wav,Guest.wav,yes,mouth,mouth,local,applied,unmarked,1,36477,36521,48000,f9d5b3b28681
+42237,42281,0.879937500,0.880854167,48000,mic-01.wav,Host.wav,yes,mouth,mouth,local,applied,unmarked,1,33513,33554,44100,f9d5b3b28681

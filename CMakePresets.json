@@ -1,0 +1,38 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "native",
+      "displayName": "OpenAudioFix Voice and native tests",
+      "binaryDir": "${sourceDir}/build/native",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "ON",
+        "AFIX_BUILD_PLUGIN": "ON",
+        "AFIX_BUILD_HOST_TESTS": "ON"
+      }
+    },
+    {
+      "name": "dsp",
+      "displayName": "Portable DSP only (no JUCE or network)",
+      "inherits": "native",
+      "binaryDir": "${sourceDir}/build/dsp",
+      "cacheVariables": { "AFIX_BUILD_PLUGIN": "OFF", "AFIX_BUILD_HOST_TESTS": "OFF" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "native", "configurePreset": "native", "configuration": "Release" },
+    { "name": "dsp", "configurePreset": "dsp", "configuration": "Release" }
+  ],
+  "testPresets": [
+    {
+      "name": "native",
+      "configurePreset": "native",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "dsp", "inherits": "native", "configurePreset": "dsp" }
+  ]
+}

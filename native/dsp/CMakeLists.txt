@@ -1,0 +1,10 @@
+add_library(afix_dsp STATIC VoiceProcessor.cpp VoiceProcessor.h)
+target_include_directories(afix_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(afix_dsp PUBLIC cxx_std_17)
+set_target_properties(afix_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+if(BUILD_TESTING)
+    add_executable(afix_dsp_tests VoiceProcessorTests.cpp)
+    target_link_libraries(afix_dsp_tests PRIVATE afix_dsp)
+    add_test(NAME afix_dsp_tests COMMAND afix_dsp_tests)
+endif()

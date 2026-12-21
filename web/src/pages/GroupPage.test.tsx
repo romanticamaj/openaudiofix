@@ -252,6 +252,29 @@ test("a running mix can be cancelled independently and stale previous files are 
   expect(apiMod.api.cancelGroup).not.toHaveBeenCalled();
 });
 
+test("marker links follow each completed mix, with an explicit empty state", async () => {
+  current = grp(two().map((p) => ({ ...p, ...done() })));
+  const job = { id: "latest", state: "done", settings: controlsFor(current), created: 0, pct: 100,
+    stale: false, files: [], frames: 48000, rate: 48000, gain_db: 0 };
+  const url = "/api/groups/g1/mix/older/markers.csv";
+  await mixer({ ...mixerState(), render: { ...job, markers: { count: 0, url: null } },
+    previous: { ...job, id: "older", markers: { count: 7, url } } });
+  expect(await screen.findByText("No repair markers in this mix.")).toBeTruthy();
+  const download = screen.getByRole("link", { name: "Repair markers (CSV, 7)" });
+  expect(download.getAttribute("href")).toBe(url);
+  expect(download.hasAttribute("download")).toBe(true);
+});
+
+test("stale and original mixes do not offer repair markers", async () => {
+  const job = { id: "latest", state: "done", settings: controlsFor(current), created: 0, pct: 100,
+    stale: false, files: [], frames: 48000, rate: 48000, gain_db: 0 };
+  await mixer({ ...mixerState(), render: job, previous: {
+    ...job, id: "earlier", stale: true, markers: { count: 3, url: "/wrong" },
+  } });
+  expect(screen.getByText(/The tracks or their repairs have changed/)).toBeTruthy();
+  expect(screen.queryByText(/repair markers/i)).toBeNull();
+});
+
 test("one track too short for hum cannot hide a detection on another", () => {
   const short = mk({ scan: { hum: { module: "hum", detected: false, count: 0, summary: { min_duration_s: 1.5 } } } });
   const full = mk({ scan: { hum: { module: "hum", detected: true, count: 1, summary: { mains_hz: 60 } } } });

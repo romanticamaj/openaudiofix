@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "Spoken word",
+  "modules": [
+    "plosive",
+    "sibilance"
+  ],
+  "params": {
+    "plosive": {
+      "strength": 55
+    },
+    "sibilance": {
+      "strength": 45
+    }
+  }
+}

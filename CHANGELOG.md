@@ -4,6 +4,21 @@
 
 These notes describe the source tree. Check the published releases for available tags and builds. OpenAudioFix follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### OpenAudioFix Voice 0.1.0 preview
+
+- Insert the optional JUCE VST3 on mono or stereo speech tracks. Adjust manual 50/60 Hz hum and harmonics, plosives, sibilance and the dry/wet mix. Use Difference or Bypass to check each change. Voice reports zero added samples and a four-second tail for the decay after a steady hum stops. Hosts that append tails automatically may extend the render.
+- Compare and copy A/B settings, automate eight controls and restore both settings and the editor language with the session. The resizable editor supports English and Traditional Chinese.
+- Exchange shared [JSON presets](native/presets/) with the app and CLI. Incompatible settings are rejected before changing the active controls. The real-time processor has its own signal path. File repair, speech analysis and GPU jobs stay in the offline app.
+- Import a revised JSON preset in the web app under a new name. Save a copy or cancel without overwriting the original or changing the current track. Both forms accept up to 100 Unicode code points, including emoji.
+- [Native build and testing](native/README.md) have their own version and CMake presets. Windows x64 VST3 was exercised locally. The Apple AU target and Linux builds still need platform verification. No public binary is attached to these notes.
+
+### Multitrack handoff
+
+- Download a separate repair-marker CSV for completed mixes made with repaired tracks. Locate each applied or kept edit at the aligned 48 kHz position, including drift and timeline origin. Review marks can be refreshed without re-exporting the audio.
+- CSV availability follows each mix's source version. The original ZIP stays intact. Track names with spreadsheet formula prefixes are escaped. See the [timeline and field guide](docs/daw-markers.zh-TW.md).
+
 ## 0.5.0
 
 **Sync microphones, listen to the mix and export aligned tracks.** Four optional CPU repairs address mains hum, mouth clicks, plosives and sibilance. To try the editor without a recording, choose **New project → Try a 10-second example**.

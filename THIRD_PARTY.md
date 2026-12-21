@@ -24,6 +24,22 @@ Installed only when you choose it, or included in the GPU image. The complete li
 | ClearerVoice-Studio / MossFormer2_SE_48K | background repair model | Apache-2.0 |
 | PyTorch | GPU inference | BSD-3-Clause |
 
+## Optional native voice plug-in
+
+The Python packages and web application do not bundle JUCE. The native build pins
+[JUCE 9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) by archive checksum.
+[JUCE modules](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md) are available under
+[AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html) or the [JUCE licence](https://juce.com/legal/juce-9-licence/).
+The native evaluation ZIP uses the AGPLv3 option. It includes the upstream archive, build sources,
+JUCE licence and SPDX notices, AGPLv3 text, the repository MIT licence and the bundled
+[Steinberg VST3 SDK](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html)
+MIT notice. The repository licence alone does not cover the combined plug-in.
+
+[pluginval](https://github.com/Tracktion/pluginval), [Pedalboard](https://github.com/spotify/pedalboard)
+and [REAPER](https://www.reaper.fm/) were used as external validation tools. Their executables and
+libraries are excluded from the package. The [optional REAPER preset writer](native/tools/export_presets.py)
+uses the observed format for this plug-in and references [ProjectConverter's format description](https://github.com/git-moss/ProjectConverter/blob/main/src/main/java/de/mossgrabers/projectconverter/format/reaper/model/VstChunkHandler.java).
+
 ## Algorithms
 
 The declipper averages a frame-joint constrained AR solve with A-SPADE (Kitić, Bertin, Gribonval, "Sparsity and

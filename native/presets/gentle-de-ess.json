@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "Gentle de-ess",
+  "modules": [
+    "sibilance"
+  ],
+  "params": {
+    "sibilance": {
+      "strength": 35
+    }
+  }
+}

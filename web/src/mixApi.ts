@@ -18,6 +18,7 @@ export type MixInfo = {
 export type Render = Partial<MixInfo> & {
   id: string; state: string; settings: Controls; pct: number; error?: ApiErr | null;
   stale: boolean; files: { name: string; url: string }[]; created: number;
+  markers?: { count: number; url: string | null };
 };
 export type PanelState = { settings: Controls | null; analysis: Analysis | null; render: Render | null; previous: Render | null };
 

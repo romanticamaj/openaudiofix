@@ -1,0 +1,33 @@
+OpenAudioFix Voice @VOICE@ | Windows x64 | VST3 | 本機測試版
+
+使用方式
+1. 先解壓縮。關閉 DAW。將整個「OpenAudioFix Voice.vst3」資料夾複製到
+   %LOCALAPPDATA%\Programs\Common\VST3
+   若 DAW 不掃描此位置，請指定該目錄，或改用 C:\Program Files\Common Files\VST3。
+   只保留一份。若已有同名版本，先自行備份。別只複製裡面那個同名檔案。
+2. 開啟 DAW 並重新掃描 VST3。將 OpenAudioFix Voice 插入單聲道或立體聲人聲軌。
+3. 初始設定會保留原音。按「繁中」，從「預設 → 口白」開始。若有穩定嗡聲，
+   可選擇 50 Hz 或 60 Hz。A → B 會覆寫 B，切到 B 後再調強度比較。
+4. 用「差異音」聽哪些聲音被移除。正式匯出前請關掉差異音與旁路。
+5. Presets/JSON 可在外掛或網頁匯入。若有 VST3 和 REAPER 子目錄，
+   請在對應宿主載入 .vstpreset 或 .RfxChain。說明見 Source/native/README.zh-TW.md。
+若找不到 MSVCP140 或 VCRUNTIME140，請從 Microsoft 安裝 Visual C++ x64 執行階段。
+解除安裝時請先關閉 DAW，再移除你複製的 .vst3 資料夾。現有專案可能仍引用該外掛。
+
+Getting started
+Extract first. Close your DAW. Copy the WHOLE OpenAudioFix Voice.vst3 directory to one
+VST3 folder above. Rescan, insert it on a mono or stereo track and choose Presets > Spoken
+word. Defaults pass audio through. Turn off Difference and Bypass before rendering.
+See Source/native/README.md for details. No administrator service, Python or GPU required.
+
+Local evaluation build. The project's own source is MIT. This combined JUCE build uses
+the GNU AGPLv3 option. See Licences/ for notices and the licence texts, including the
+Steinberg VST3 SDK licence. Source/ contains native code, build scripts and unmodified
+JUCE @JUCE@ sources. No warranty. Review applicable obligations before redistribution.
+
+Rebuild offline in a Windows x64 C++ development shell with CMake 3.22 or later
+  cd Source
+  cmake --preset native
+  cmake --build --preset native --parallel 2
+  ctest --preset native
+The optional Python interoperability and recording demo checks use the full monorepo.

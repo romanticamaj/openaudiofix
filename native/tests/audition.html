@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenAudioFix Voice　10 秒試聽</title>
+<style>
+:root{color-scheme:dark;--base:#101117;--surface:#191b23;--edge:#343640;--muted:#b2b6c9;--fg:#f7f7fc;--violet:#ad9bff;--mint:#58e1c9;--gold:#ffbd7a}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);font:16px/1.65 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif;background:var(--base)}
+main{width:min(900px,92%);margin:auto;padding:32px 0}
+header,.brand,.bar,.controls,.row,.scale,.card-head{display:flex;align-items:center}
+header,.row,.scale,.card-head{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:20px;margin-bottom:23px}
+.brand{gap:10px;font-weight:700;letter-spacing:-.65px;font-size:20px}
+.brand svg{width:32px;color:var(--violet)}
+.tag{letter-spacing:1.2px;font-size:11px;font-weight:bold;line-height:20px;padding:0 8px;border:1px solid #54477d;border-radius:6px;background:#211f33;color:#c3b7ff}
+.note,.scale,.key,small,summary{font-size:14px;color:var(--muted)}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.4;margin:0;font-weight:680;letter-spacing:-.6px}
+p{margin:5px 0;color:var(--muted)}
+.player{background:var(--surface);border:1px solid var(--edge);border-radius:18px;padding:24px;margin:20px 0}
+button,a,summary,input[type=range]{cursor:pointer}
+button{color:var(--fg);background:#121319;border:1px solid #3d404e;border-radius:9px;font-weight:600;line-height:1.5;padding:11px;transition:background .12s}
+button{font-family:inherit;font-size:15px}
+button:hover,button:focus-visible{border-color:var(--muted);background:#292b39}
+:focus-visible{outline:2px solid var(--violet);outline-offset:3px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+button[aria-pressed=true]{color:var(--violet);background:#312c47;border-color:#9987eb}
+.key{font-family:inherit;margin-right:10px;opacity:.74;font-variant-numeric:tabular-nums}
+button[aria-pressed=true] .key{color:inherit}
+#wave{position:relative;margin-top:21px;height:123px;background:#101118;border-radius:8px;overflow:hidden}
+canvas,.scrub,#needle{position:absolute;inset:0;width:100%;height:100%}
+.scrub{margin:0;opacity:0}
+#wave:focus-within{outline:2px solid var(--violet)}
+#needle{pointer-events:none;background:white;width:2px;left:0;box-shadow:0 0 7px #eee9ff66}
+.scale{font-variant-numeric:tabular-nums;font-size:12px;margin:3px 0 13px}
+.bar{gap:14px}
+#play{display:flex;align-items:center;justify-content:center;padding:0;width:46px;height:46px;background:var(--violet);color:#121319;border-radius:50%;font-size:19px;font-weight:700}
+#play:hover{background:#c9beff}
+time{font:600 17px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.controls{gap:10px}
+#loop{padding:7px 13px;font-size:14px}
+#status{min-height:26px;margin-top:13px;color:var(--muted);font-size:14px}
+.divider{height:1px;background:var(--edge);margin:15px 0 14px}
+.card-head h2{font-size:16px;font-weight:600;margin:0}
+.events{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:11px}
+.events button{display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.6;padding:7px 2px;font-variant-numeric:tabular-nums}
+.events button b{font-size:14px;color:var(--mint)}
+.events button:nth-child(even) b{color:var(--gold)}
+.events span{color:var(--muted);font-size:13px}
+a{color:#c5bbff;text-underline-offset:4px}
+details{margin:18px 0;padding:0 4px}
+details p{font-size:14px;margin:12px 0}
+summary{color:var(--fg)}
+img{display:block;width:100%;border-radius:12px;margin-top:15px}
+small{font-size:13px}
+@media (max-width:620px){
+main{padding:18px 0}
+header{margin-bottom:16px;padding-bottom:16px}
+.brand{font-size:17px;gap:6px}
+.tag{letter-spacing:.5px}
+header .note,.key,.hideSmall{display:none}
+p{font-size:14px}
+.tabs,.events{gap:7px}
+.tabs{grid-template-columns:repeat(2,1fr)}
+.events{grid-template-columns:repeat(3,1fr)}
+.player{padding:15px;margin:16px 0}
+#wave{height:91px}
+.bar{gap:9px}
+time{font-size:15px}
+#play{width:42px;height:42px}
+#status{min-height:44px}
+#loop{font-size:13px;padding:6px 10px}
+}
+</style>
+</head>
+<body><main>
+<header><div class="brand"><svg viewBox="0 0 36 32" aria-hidden="true"><path d="M2 13v6m4-11v16m4-20v24m4-18v12m4-15v18m4-22v26m4-21v16m4-14v12m4-9v6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>OpenAudioFix <span class="tag">VOICE</span></div><div class="note">離線試聽　·　VST3　/　48 kHz</div></header>
+<h1>同一句話，聽聽修復前後的差別</h1>
+<p>播放時切換音軌，或選下方的噴麥、齒音片段反覆聽。<span class="hideSmall">空白鍵暫停，數字鍵 1–4 切換。</span></p>
+<div class="player">
+<div class="tabs" role="group" aria-label="試聽音軌">
+<button aria-pressed="true"><span class="key">1</span>處理前</button>
+<button aria-pressed="false"><span class="key">2</span>處理後</button>
+<button aria-pressed="false"><span class="key">3</span>差異音</button>
+<button aria-pressed="false"><span class="key">4</span>參考錄音</button>
+</div>
+<div id="wave"><canvas aria-hidden="true"></canvas><div id="needle"></div><input class="scrub" aria-label="播放位置，秒" type="range" min="0" max="10" value="0" step=".01"></div>
+<div class="scale"><span>0 s</span><span>2 s</span><span>4 s</span><span>6 s</span><span>8 s</span><span>10 s</span></div>
+<div class="row"><div class="bar"><button id="play" aria-label="播放">▶</button><time>0.00 <small>/ 10.00 s</small></time></div>
+<div class="controls"><button id="loop" aria-pressed="false">循環播放</button></div></div>
+<div id="status" role="status">處理前加入了 60 / 120 Hz 嗡聲、三處噴麥與三處齒音。</div>
+<div class="divider"></div>
+<div class="card-head"><h2>定位測試片段</h2><small>選取後自動循環</small></div>
+<div class="events" role="group" aria-label="跳至測試片段"></div>
+</div>
+<details><summary>查看外掛設定與量測方法</summary>
+<p>使用同一段 10 秒公開錄音，加入已知干擾，交給實際建置的 OpenAudioFix Voice 處理。使用「人聲及 60 Hz 嗡聲」預設，電流嗡聲 85%，含基頻共四個頻率，噴麥 55%，齒音 45%，混合 100%。所有音軌使用相同增益。</p>
+<p id="measurement"></p>
+<img alt="外掛介面與這次測試的參數" src="data:image/png;base64,__EDITOR__">
+</details>
+<details><summary>下載四條對齊的 WAV 音軌</summary><p id="downloads"></p></details>
+<small>這是本機試聽檔，聲音已預先處理。參考錄音保留原有的削波與斷音，試聽僅評估額外加入的干擾。請從較低音量開始。</small>
+</main>
+<script>
+"use strict";
+const files = __FILES__;
+const measurement = __MEASUREMENT__;
+const waveform = __PEAKS__;
+
+const $ = q => document.querySelector(q);
+const tabs = Array.from(document.querySelectorAll(".tabs button"));
+const notes = [$("#status").textContent,
+    "處理後使用 60 Hz 人聲預設。留意低頻嗡聲與子音是否自然。",
+    "差異音是處理前減去處理後。若聽到清晰的人聲，試著降低修復強度。",
+    "原始的公開範例，沒有另外加入測試用的干擾。"];
+const colors = ["#b3a2ff","#62ddc8","#ffbf80","#ced1df"];
+const events = measurement.events;
+const cues = [];
+const play = $("#play"), loop = $("#loop"), seek = $(".scrub");
+let audio, buffers, sources = [], gains = [], selected = 0;
+let running = false, offset = 0, anchor = 0, cue = -1, repeat = false;
+let desired = false, pending, frame = 0;
+const duration = 10;
+function unpack(input) {
+    return Uint8Array.from(atob(input), v => v.charCodeAt(0));
+}
+function draw() {
+    const canvas = $("canvas"), g = canvas.getContext("2d"), dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    g.scale(dpr, dpr);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    events.forEach((e, i) => {
+        g.fillStyle = e.kind === "plosive" ? "#58e1c92a" : "#ffbd7a2a";
+        g.fillRect(e.start_s / duration * w, 0, .015 * w, h);
+        if (cue === i) {
+            g.fillStyle = "#ffffff15";
+            g.fillRect((e.start_s - .4) * w / duration, 0, w * .11, h);
+        }
+    });
+    const peaks = waveform[selected];
+    const step = Math.max(1, Math.ceil(2 * peaks.length / w));
+    g.fillStyle = colors[selected];
+    for (let i=0; i < peaks.length; i += step) {
+        const half = Math.max(1, h * Math.max(...peaks.slice(i,i+step)) / 2);
+        g.fillRect(i / peaks.length * w, h / 2 - half, Math.max(1, step * w / peaks.length - .8), 2*half);
+    }
+}
+function region() {
+    return cue < 0 ? [0, duration] : [events[cue].start_s - .4, events[cue].start_s + .7];
+}
+function position() {
+    if (!running) return offset;
+    let value = offset + Math.max(0, audio.currentTime - anchor);
+    if (repeat) {
+        const [start,end] = region();
+        if (value >= end) value = start + (value - start) % (end - start);
+    }
+    return Math.min(duration, value);
+}
+function show() {
+    const pos = position();
+    seek.value = pos;
+    $("#needle").style.left = (pos * 100 / duration)+"%";
+    $("time").firstChild.nodeValue = pos.toFixed(2)+" ";
+}
+function tick() {
+    show();
+    if (!running) return;
+    if (!repeat && position() >= duration) { halt(0); return; }
+    frame = requestAnimationFrame(tick);
+}
+function halt(at) {
+    desired = false;
+    offset = at;
+    running = false;
+    for (const src of sources) { src.stop(); src.disconnect(); }
+    sources = [];
+    for (const gain of gains) gain.disconnect();
+    gains = [];
+    play.textContent = "▶";
+    play.setAttribute("aria-label","播放");
+    cancelAnimationFrame(frame);
+    show();
+}
+async function start(at) {
+    halt(at >= duration ? 0 : at);
+    desired = true;
+    try {
+        if (!audio) audio = new AudioContext();
+        await audio.resume();
+        if (!pending) pending = Promise.all(files.map(s => audio.decodeAudioData(unpack(s).buffer)));
+        buffers = await pending;
+        if (!desired || running) return;
+        const [begin,end] = region();
+        anchor = audio.currentTime + .025;
+        for (const [i, buffer] of buffers.entries()) {
+            const src = audio.createBufferSource(), gain = audio.createGain();
+            src.buffer = buffer;
+            src.loop = repeat;
+            src.loopStart = begin;
+            src.loopEnd = end;
+            gain.gain.value = i === selected ? 1 : 0;
+            src.connect(gain).connect(audio.destination);
+            src.start(anchor, offset);
+            sources.push(src);
+            gains.push(gain);
+        }
+        play.textContent = "Ⅱ";
+        play.setAttribute("aria-label","暫停");
+        running = true;
+        tick();
+    } catch (err) {
+        halt(0);
+        $("#status").textContent = "這個瀏覽器無法播放。請改用下方的 WAV 音軌。";
+    }
+}
+function toggle() {
+    if (desired) halt(position()); else start(offset);
+}
+function change(index) {
+    selected = index;
+    tabs.forEach((tab,i) => tab.setAttribute("aria-pressed", String(i === selected)));
+    gains.forEach((g,i) => g.gain.setTargetAtTime(i === selected ? 1 : 0, audio.currentTime, .004));
+    $("#status").textContent = notes[index];
+    draw();
+}
+function selectCue(index, enabled) {
+    repeat = enabled;
+    cue = index;
+    loop.setAttribute("aria-pressed",String(repeat));
+    loop.textContent = cue < 0 ? "循環播放" : "取消片段循環";
+    cues.forEach((b,i) => b.setAttribute("aria-pressed",String(i === cue)));
+    draw();
+}
+tabs.forEach((tab,i) => {
+    tab.onclick = () => change(i);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([unpack(files[i])],{type:"audio/wav"}));
+    link.download = "OpenAudioFix-"+["input","processed","difference","reference"][i]+".wav";
+    link.textContent = tab.lastChild.textContent;
+    $("#downloads").append(link,"　");
+});
+events.forEach((e,i) => {
+    const b = document.createElement("button");
+    b.innerHTML = "<b>"+(e.kind === "plosive" ? "噴麥" : "齒音")+"</b><span>"+ e.start_s.toFixed(2)+" s</span>";
+    b.setAttribute("aria-pressed","false");
+    b.onclick = () => {
+        if (cue === i) { loop.click(); return; }
+        selectCue(i,true);
+        start(region()[0]);
+    };
+    cues.push(b);
+    $(".events").append(b);
+});
+loop.onclick = () => {
+    const at = position();
+    selectCue(-1,!repeat);
+    if (desired) start(at);
+};
+play.onclick = toggle;
+seek.oninput = () => {
+    const pos = Number(seek.value);
+    if (cue >= 0) selectCue(-1,false);
+    if (desired) start(pos); else halt(pos);
+};
+document.addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    if (/^[1-4]$/.test(e.key)) change(Number(e.key)-1);
+    if (e.key === " " && !e.target.closest("button,input,summary,a")) {
+        e.preventDefault();
+        toggle();
+    }
+});
+$("#measurement").textContent = "以參考錄音為基準，整段均方根誤差降低 "+
+    (-measurement.rms_error_change_db).toFixed(1)+" dB。這是人工加入干擾的單一案例，無法代表所有錄音。";
+window.addEventListener("resize",draw);
+draw();
+</script>
+</body></html>

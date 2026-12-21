@@ -50,9 +50,48 @@ python tests/check_all.py          # types, web, build, browser, Python (add --f
 - End-to-end: `cd web && npm run build && npx playwright test` (set `AFIX_PYTHON` to the Python that has
   `.[server]` installed if it is not `.venv`).
 
-Regression references for the synthetic test signals are in `tests/regression/public_refs.json`. The
-output hash is compared only on the platform the references were recorded on (OS + NumPy + SciPy version); other
-platforms compare fix counts and gain.
+Regression references for the synthetic test signals are in `tests/regression/public_refs.json`. A matching
+OS, NumPy version and SciPy version triggers a strict output hash check. Other platforms compare
+fix counts and gain. For the Windows declip reference, use the default BLAS thread settings.
+With `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1`, one of 384,000 PCM24 samples
+changed by one least significant bit on both the previous and current code. If this check
+fails, record the thread settings and compare the PCM before updating any reference.
+See the [local validation notes](docs/voice-and-workflow.zh-TW.md#驗證紀錄).
+
+## Optional native work
+
+The native CMake project is independent of the Python and web builds. For core DSP changes,
+run `cmake --preset dsp`, `cmake --build --preset dsp` and `ctest --preset dsp`.
+For plug-in changes, repeat with `native`. Include `-DAFIX_TEST_PYTHON:FILEPATH=<absolute path>`
+at configure time to exercise the shared schema against the Python environment. See the
+[native guide](native/README.md) for plug-in validation, editor snapshots, audition files
+and the local packaging check.
+
+To check both parts of the monorepo in one run, install the app's `.[server,dev]` extra,
+the web dependencies and Playwright Chromium, then use a shell with CMake and the C++
+toolchain on PATH. Run from the repository root. Use `xvfb-run -a` before the command
+on headless Linux.
+
+```bash
+python tests/check_all.py --native --full
+```
+
+The `--native` option configures the Release build, builds Voice and runs the native
+tests, including the Python preset exchange. It also sends a real Chromium download to
+the compiled JUCE preset reader. Without `--full` the slow Python tests are excluded.
+If the native step fails, the app checks still run and the combined command fails.
+GPU, Docker, private fixtures and third-party hosts are separate checks.
+
+When running Playwright directly, set `AFIX_NATIVE_PRESET_TOOL` to the absolute path of
+the built `afix_editor_snapshot` to enable the same preset check. The Linux native job
+uses this approach.
+
+Preserve the existing plug-in IDs and automation keys when extending saved state. Test
+both supported and malformed sessions. Keep allocations, file and network access, locks
+and UI work off the audio callback. A native binary requires its own licensing and platform
+checks. The [app release workflow](.github/workflows/release.yml) matches **all** tags
+starting with `v`, including `voice-…`. Keep plug-in tags outside that pattern
+(for example `native-voice-0.1.0`). The workflow does not publish native binaries.
 
 ## Release checklist
 

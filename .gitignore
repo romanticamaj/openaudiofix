@@ -11,3 +11,7 @@ web/dist/
 test-results/
 playwright-report/
 private-audio/
+
+# Out-of-tree CMake builds, JUCE and local validation bundles
+/build/
+/CMakeUserPresets.json

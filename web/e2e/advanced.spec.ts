@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const PYTHON = process.env.AFIX_PYTHON ?? (process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python");
@@ -85,6 +86,45 @@ sf.write(sys.argv[2], .18*sample(x, 16000, 48000, -.120, 118), 48000, subtype="P
   await fit(page);
 });
 
+test("download aligned repair markers for a processed mix without changing the ZIP", async ({ page }, info) => {
+  const files = [info.outputPath("Host.wav"), info.outputPath("Guest.wav")];
+  execFileSync(PYTHON, ["-c", `
+import sys, soundfile as sf
+from tests.test_voice_repairs import scene
+for path, sr in zip(sys.argv[1:], (44100, 48000)):
+    sf.write(path, scene(sr, 'mouth')[0], sr, subtype='PCM_24')
+`, ...files], { cwd: ".." });
+  await create(page, files);
+  const mouth = page.getByRole("switch", { name: "Mouth clicks", exact: true });
+  await expect(mouth).toBeEnabled({ timeout: 60_000 });
+  await mouth.check();
+  await page.getByRole("button", { name: "Start all", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Export all", exact: true })).toBeVisible({ timeout: 90_000 });
+  const panel = page.locator(".mix-panel");
+  await panel.locator("summary").first().click();
+  await expect(panel.getByLabel("Use audio from")).toHaveValue("processed");
+  await panel.getByRole("group", { name: "Guest.wav" }).getByLabel("Offset (ms)").fill("-120");
+  await panel.getByRole("button", { name: "Export mix and stems" }).click();
+  const csv = panel.getByRole("link", { name: /Repair markers \(CSV,/ });
+  await expect(csv).toBeVisible({ timeout: 90_000 });
+  await fit(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), csv.click()]);
+  expect(download.suggestedFilename()).toMatch(/^mix-.+-markers\.csv$/);
+  const output = info.outputPath("markers.csv");
+  await download.saveAs(output);
+  execFileSync(PYTHON, ["-c", `
+import csv, sys
+with open(sys.argv[1], newline='', encoding='utf-8-sig') as f:
+    rows = [r for r in csv.DictReader(f) if r['kind'] == 'mouth']
+assert {r['stem'] for r in rows} == {'mic-01.wav', 'mic-02.wav'}
+for r in rows:
+    t = int(r['source_start_sample']) / int(r['source_rate_hz'])
+    expected = t + (.12 if r['stem'] == 'mic-01.wav' else 0)
+    assert abs(expected * 48000 - int(r['mix_start_frame'])) <= .500001
+`, output], { cwd: ".." });
+  await expect(panel.getByRole("link", { name: /Download mix and stems/ })).toBeVisible();
+});
+
 test("new voice modules are optional, preview a scan suggestion then verify the exported edits", async ({ page }, info) => {
   const file = info.outputPath("Spoken.wav");
   execFileSync(PYTHON, ["-c", `
@@ -134,4 +174,81 @@ sf.write(sys.argv[1], x, sr, subtype='PCM_24')
   expect(wav.subarray(0, 4).toString()).toBe("RIFF");
   expect(wav.readUInt32LE(24)).toBe(48000);
   await fit(page);
+});
+
+test("import a shared Voice preset → apply its three modules → export and repair", async ({ page }, info) => {
+  const source = JSON.parse(readFileSync("../native/presets/voice-60-hz.json", "utf8"));
+  // Parallel browsers, retries and repeat runs can share one test server.
+  const token = [info.project.name, info.workerIndex, info.repeatEachIndex, info.retry].join("-");
+  const preset = { ...source, name: source.name + " " + token };
+  const jsonFile = (doc: object) => ({
+    name: "voice-60-hz.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await create(page, ["../docs/demo/before.mp3"]);
+  const toggle = (name: string) => page.getByRole("switch", { name, exact: true });
+  await expect(toggle("Mains hum")).toBeEnabled({ timeout: 60_000 });
+  await page.getByText("Repair presets", { exact: true }).click();
+  const file = page.getByLabel("Import JSON");
+  const stored = () => page.waitForResponse((r) => r.url().endsWith("/api/presets") && r.request().method() === "POST");
+  await expect(file).toBeEnabled();
+  const [original] = await Promise.all([stored(), file.setInputFiles(jsonFile(preset))]);
+  expect(original.ok()).toBe(true);
+  const originalId = (await original.json()).id;
+  const created = [originalId];
+  try {
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    for (const name of ["Mains hum", "Plosives", "Sibilance"]) await expect(toggle(name)).toBeChecked();
+    for (const name of ["Declip", "Glitch repair", "Mouth clicks"]) await expect(toggle(name)).not.toBeChecked();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "JSON", exact: true }).click(),
+    ]);
+    const out = info.outputPath("voice-from-web.json");
+    await download.saveAs(out);
+    const exported = JSON.parse(readFileSync(out, "utf8"));
+    expect(exported).toMatchObject(preset);
+    // In a combined native/web checkout, also pass the actual browser download through the JUCE codec.
+    const native = process.env.AFIX_NATIVE_PRESET_TOOL;
+    if (native) {
+      const lines = execFileSync(native, ["--preset-tests", "--exchange"], {
+        input: JSON.stringify(exported) + "\n", encoding: "utf8", timeout: 30_000,
+      }).trim().split(/\r?\n/);
+      expect(lines).toHaveLength(2);
+      expect(JSON.parse(lines[1])).toEqual(preset);
+    }
+
+    // A second trip from the DAW can use the same name but different settings.
+    const updated = { ...preset, params: { ...preset.params, sibilance: { strength: 72 } } };
+    const changedFile = jsonFile(updated);
+    const [collision] = await Promise.all([stored(), file.setInputFiles(changedFile)]);
+    expect(collision.status()).toBe(409);
+    const name = page.getByLabel("Imported preset name");
+    await expect(name).toHaveValue(preset.name + " (2)");
+    await fit(page);
+    await page.locator(".presets").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByLabel("Choose a preset")).toHaveValue(originalId);
+    await file.setInputFiles(changedFile);
+    const copyName = "人聲 60 Hz B " + token;
+    await name.fill(copyName);
+    const [copy] = await Promise.all([stored(), page.getByRole("button", { name: "Save a copy" }).click()]);
+    expect(copy.ok()).toBe(true);
+    const copyId = (await copy.json()).id;
+    created.push(copyId);
+    expect(copyId).not.toBe(originalId);
+    await expect(page.getByLabel("Choose a preset")).toHaveValue(copyId);
+    const readPreset = async (id: string) => (await page.request.get("/api/presets/" + id + "/file")).json();
+    expect(await readPreset(copyId)).toMatchObject({ ...updated, name: copyName });
+    expect(await readPreset(originalId)).toMatchObject(preset);
+    // Selecting the newly saved copy must not apply it to the live track.
+    const complete = page.waitForResponse((r) => r.url().endsWith("/run") && r.request().method() === "POST");
+    await page.locator(".topbar").getByRole("button", { name: "Start repair" }).click();
+    const result = await complete;
+    expect(result.ok()).toBe(true);
+    expect(result.request().postDataJSON()).toMatchObject({ modules: preset.modules, params: preset.params });
+    expect((await result.json()).modules).toEqual(["hum", "plosive", "sibilance"]);
+    await expect(page.locator(".ws-play")).toBeVisible({ timeout: 90_000 });
+  } finally {
+    for (const id of created)
+      expect((await page.request.delete("/api/presets/" + id)).ok()).toBe(true);
+  }
 });

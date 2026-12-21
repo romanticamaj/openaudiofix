@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from openaudiofix import __version__, mix, sync
 from openaudiofix.errors import InputError
-from . import db
+from . import db, mix_markers
 from .errors import ApiError
-from .ranges import file_response
+from .ranges import content_disposition, file_response
 from .storage import write_text_atomic
 
 
@@ -211,6 +211,9 @@ def mount(app, cx, st, group_or_404, disk_full):
         stale = not _fresh(p["mix_request"], tracks)
         files = [dict(name=name, url=f"/api/groups/{gid}/mix/{mid}/files/{name}")
                  for name in result.pop("names", []) if not stale]
+        if not stale and p["state"] == "done" and p["mix_request"]["settings"]["source"] == "processed":
+            n = sum(mix_markers.count(track) for track in tracks)
+            result["markers"] = dict(count=n, url=f"/api/groups/{gid}/mix/{mid}/markers.csv" if n else None)
         jobs = db.jobs_for(cx(), mid)
         return dict(result, id=mid, state=p["state"], settings=p["mix_request"]["settings"], stale=stale,
                     created=p["created"], files=files, error=p.get("error"),
@@ -348,6 +351,30 @@ def mount(app, cx, st, group_or_404, disk_full):
         db.delete_project(cx(), mid)
         st.delete(mid)
         return {"ok": True}
+
+    @app.get("/api/groups/{gid}/mix/{mid}/markers.csv")
+    def markers(gid: str, mid: str):
+        p = own(gid, mid)
+        if p["state"] != "done" or p["mix_request"]["settings"]["source"] != "processed":
+            raise ApiError(404, "file_not_found", "Only completed processed mixes have repair markers.")
+        tracks = members(gid, ready=False)
+        if not _fresh(p["mix_request"], tracks):
+            raise ApiError(409, "mix_stale", "The microphone inputs have changed.")
+        try:
+            data = mix_markers.export_csv(st, p, tracks)
+        except FileNotFoundError:
+            raise ApiError(404, "file_not_found", "Mix files no longer available.") from None
+        except (KeyError, ValueError, TypeError, OverflowError):
+            raise ApiError(409, "integrity_failed", "Could not read the mix or its repair markers.") from None
+        # A version change or a concurrent deletion must not expose stale review data.
+        own(gid, mid)
+        if not _fresh(p["mix_request"], members(gid, ready=False)):
+            raise ApiError(409, "mix_stale", "The microphone inputs have changed.")
+        headers = {"Cache-Control": "no-store"}
+        if data is None:
+            return Response(status_code=204, headers=headers)
+        headers["Content-Disposition"] = content_disposition(f"mix-{mid}-markers.csv")
+        return Response(data, media_type="text/csv", headers=headers)
 
     @app.get("/api/groups/{gid}/mix/{mid}/files/{name}")
     def file(gid: str, mid: str, name: str, request: Request):
