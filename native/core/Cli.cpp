@@ -2,18 +2,25 @@
 //
 //   afix_core --sr 48000 --channels 2 --in in.f64 --out out.f64 --fixes fixes.json
 //             --module hum:frequency=50,harmonics=4,strength=85 --module plosive:strength=55
+//             --module speech:sensitivity=mid,pad_before_ms=50,pad_after_ms=100,min_gap_ms=300
 //
 // Audio is interleaved little-endian float64 with no header, so no decoder can change a sample.
+//
+//   --speech-notes notes.json   what the speech module decided: floor, gate, islands and a label per fix
+//   --vad probs.f32             run no module: write the speech detector's probability (little-endian
+//                               float32) for every 512-sample frame of a 16 kHz mono input
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <sstream>
 #include <string>
 
 #include "Core.h"
+#include "Speech.h"
 
 using namespace afix::core;
 
@@ -45,7 +52,7 @@ int number(const std::map<std::string, std::string>& values, const char* key, in
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string in, out, fixes;
+    std::string in, out, fixes, notes, vad;
     int sr = 0, channels = 0;
     ChainSettings settings;
     for (int i = 1; i < argc; ++i) {
@@ -56,6 +63,8 @@ int main(int argc, char** argv) {
         if (flag == "--in") in = value;
         else if (flag == "--out") out = value;
         else if (flag == "--fixes") fixes = value;
+        else if (flag == "--speech-notes") notes = value;
+        else if (flag == "--vad") vad = value;
         else if (flag == "--sr") sr = std::atoi(value.c_str());
         else if (flag == "--channels") channels = std::atoi(value.c_str());
         else if (flag == "--module") {
@@ -78,11 +87,19 @@ int main(int argc, char** argv) {
             } else if (id == "sibilance") {
                 settings.sibilance = true;
                 settings.sibilanceStrength = number(given, "strength", settings.sibilanceStrength);
+            } else if (id == "speech") {
+                settings.speech = true;
+                if (given.count("sensitivity")) settings.speechParams.sensitivity = given.at("sensitivity");
+                settings.speechParams.padBeforeMs = number(given, "pad_before_ms", settings.speechParams.padBeforeMs);
+                settings.speechParams.padAfterMs = number(given, "pad_after_ms", settings.speechParams.padAfterMs);
+                settings.speechParams.minGapMs = number(given, "min_gap_ms", settings.speechParams.minGapMs);
             } else fail("unknown module " + id);
         } else fail("unknown option " + flag);
     }
-    if (in.empty() || out.empty() || sr <= 0 || channels <= 0)
+    if (in.empty() || (out.empty() && vad.empty()) || sr <= 0 || channels <= 0)
         fail("--in, --out, --sr and --channels are required");
+    if (!vad.empty() && (sr != 16000 || channels != 1))
+        fail("--vad needs a 16 kHz mono input");
 
     std::ifstream file(in, std::ios::binary | std::ios::ate);
     if (!file)
@@ -96,6 +113,23 @@ int main(int argc, char** argv) {
     for (std::size_t i = 0; i < frames; ++i)
         for (std::size_t c = 0; c < audio.size(); ++c)
             audio[c][i] = raw[i * audio.size() + c];
+
+    if (!vad.empty()) {
+        std::vector<float> probabilities, x16(frames);
+        for (std::size_t i = 0; i < frames; ++i)
+            x16[i] = static_cast<float>(audio[0][i]);
+        try {
+            probabilities = sileroProbabilities(x16);
+        } catch (const std::exception& e) {
+            fail(e.what());
+        }
+        std::ofstream written(vad, std::ios::binary);
+        written.write(reinterpret_cast<const char*>(probabilities.data()),
+                      static_cast<std::streamsize>(probabilities.size() * sizeof(float)));
+        if (!written)
+            fail("cannot write " + vad);
+        return 0;
+    }
 
     ChainResult done;
     try {
@@ -124,6 +158,28 @@ int main(int argc, char** argv) {
                 first = false;
             }
         list << "\n]\n";
+    }
+
+    if (!notes.empty()) {
+        const SpeechAnalysis& speech = done.speech;
+        std::ofstream doc(notes);
+        doc << std::setprecision(17) << "{\"floor_db\": " << speech.floorDb << ", \"speech_floor_db\": ";
+        if (speech.hasSpeechFloor)
+            doc << speech.speechFloorDb;
+        else
+            doc << "null";
+        doc << ", \"open_db\": " << speech.openDb << ", \"close_db\": " << speech.closeDb << ", \"calibrated\": "
+            << (speech.calibrated ? "true" : "false") << ",\n \"islands\": [";
+        for (std::size_t i = 0; i < speech.islands.size(); ++i)
+            doc << (i ? ", " : "") << "[" << speech.islands[i].start << ", " << speech.islands[i].end << ", \""
+                << speech.islands[i].kind << "\"]";
+        doc << "],\n \"spans\": [";
+        for (std::size_t i = 0; i < speech.spans.size(); ++i)
+            doc << (i ? ", " : "") << "[" << speech.spans[i].first << ", " << speech.spans[i].second << "]";
+        doc << "],\n \"labels\": [";
+        for (std::size_t i = 0; i < speech.labels.size(); ++i)
+            doc << (i ? ", " : "") << "\"" << speech.labels[i] << "\"";
+        doc << "]}\n";
     }
     return 0;
 }

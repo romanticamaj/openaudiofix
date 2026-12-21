@@ -10,7 +10,9 @@ ChainResult runChain(const Audio& source, int sr, const ChainSettings& settings,
         bool enabled;
         std::function<Result(const Audio&, const Progress&)> run;
     };
-    // default_order in the Python modules: declip 10, glitch 20, hum 23, mouth 25, plosive 26, sibilance 40.
+    ChainResult out;
+    // default_order in the Python modules: declip 10, glitch 20, hum 23, mouth 25, plosive 26, sibilance 40,
+    // speech 90.
     const Step steps[] = {
         {"declip", settings.declip, [&](const Audio& a, const Progress& p) { return repairDeclip(a, sr, p); }},
         {"glitch", settings.glitch, [&](const Audio& a, const Progress& p) { return repairGlitch(a, sr, source, p); }},
@@ -18,11 +20,11 @@ ChainResult runChain(const Audio& source, int sr, const ChainSettings& settings,
         {"mouth", settings.mouth, [&](const Audio& a, const Progress& p) { return repairMouth(a, sr, settings.mouthStrength, p); }},
         {"plosive", settings.plosive, [&](const Audio& a, const Progress& p) { return repairPlosive(a, sr, settings.plosiveStrength, p); }},
         {"sibilance", settings.sibilance, [&](const Audio& a, const Progress& p) { return repairSibilance(a, sr, settings.sibilanceStrength, p); }},
+        {"speech", settings.speech, [&](const Audio& a, const Progress& p) { return repairSpeech(a, sr, settings.speechParams, out.speech, p); }},
     };
     int total = 0;
     for (const auto& step : steps)
         total += step.enabled;
-    ChainResult out;
     bool first = true;
     int index = 0;
     for (const auto& step : steps) {

@@ -16,7 +16,8 @@ from tests.test_voice_repairs import scene
 
 # Largest absolute sample difference allowed between the engines, per module, at full scale 1.0.
 # Tighten a value when a port gets closer. Never loosen one to make a failure pass.
-TOLERANCE = {"hum": 1e-10, "mouth": 1e-12, "plosive": 1e-10, "sibilance": 1e-10, "declip": 1e-6, "glitch": 1e-6}
+TOLERANCE = {"hum": 1e-10, "mouth": 1e-12, "plosive": 1e-10, "sibilance": 1e-10, "declip": 1e-6, "glitch": 1e-6,
+             "speech": 1e-15}
 
 
 def core_tool():
@@ -71,6 +72,65 @@ def _scene(sr, event):
     return scene(sr, event)[0], sr
 
 
+def _quietest(x, sr, start, end):
+    """Sample at the middle of the quietest 50 ms between two times (s): a place to cut between phrases."""
+    width = sr // 20
+    frames = (x[int(start * sr):int(end * sr)] ** 2).sum(axis=1)
+    count = len(frames) // width
+    energy = frames[:count * width].reshape(count, width).sum(axis=1)
+    return int(start * sr) + int(np.argmin(energy)) * width + width // 2
+
+
+def _speech_scene(sr, stereo):
+    """The demo recording cut into three phrases, with what the speech module must tell apart in between:
+    room tone, digital silence, a thud, clicks, a noise burst, a sustained chord, a hummed note, a whistle,
+    and pauses on both sides of min_gap. Seeded, so both engines always see the same samples."""
+    from scipy.signal import butter, resample_poly, sosfilt
+    rng = np.random.default_rng(20261222)
+    voice, voice_sr = demo()
+    voice = voice.mean(axis=1)
+    if sr != voice_sr:
+        voice = resample_poly(voice, sr, voice_sr)
+    cuts = [0, _quietest(voice[:, None], sr, 2.5, 4.0), _quietest(voice[:, None], sr, 6.0, 7.5), len(voice)]
+    edge = np.sin(np.linspace(0, np.pi / 2, sr // 200)) ** 2
+    phrases = []
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        part = voice[a:b].copy()
+        part[:len(edge)] *= edge
+        part[-len(edge):] *= edge[::-1]
+        phrases.append(part)
+
+    def quiet(seconds):
+        return np.zeros(int(seconds * sr))
+
+    def t(seconds):
+        return np.arange(int(seconds * sr)) / sr
+
+    def shaped(x, attack=0.01):
+        ramp = np.minimum(np.arange(len(x)) / (attack * sr), 1.0)
+        return x * ramp * ramp[::-1]
+
+    thud = (0.9 * np.sin(2 * np.pi * 80 * t(0.6)) * np.exp(-t(0.6) / 0.012)
+            + 0.03 * np.sin(2 * np.pi * 70 * t(0.6)) * np.exp(-t(0.6) / 0.2))
+    click = 0.5 * sosfilt(butter(4, 4000, "highpass", fs=sr, output="sos"), rng.standard_normal(int(0.004 * sr)))
+    burst = shaped(0.08 * rng.standard_normal(int(0.45 * sr)))
+    chord = shaped(sum(0.05 / h * np.sin(2 * np.pi * f * h * t(6.5) + h)
+                       for f in (220.0, 277.18, 329.63) for h in (1, 2, 3)), 0.05)
+    hum = shaped(sum(0.12 / h * np.sin(2 * np.pi * 185 * h * t(0.7) + 0.2 * h * np.sin(2 * np.pi * 5 * t(0.7)))
+                     for h in (1, 2, 3, 4)), 0.03)
+    whistle = shaped(0.1 * np.sin(2 * np.pi * 660 * t(0.8)) + 0.02 * np.sin(2 * np.pi * 1320 * t(0.8)), 0.03)
+    parts = [quiet(1.2), phrases[0], quiet(0.2), phrases[0][:sr], quiet(0.9), thud, quiet(0.6), click, quiet(0.35),
+             click, quiet(0.5), phrases[1], quiet(0.7), burst, quiet(0.8), hum, quiet(0.9), chord, quiet(0.6),
+             whistle, quiet(0.5), phrases[2], quiet(0.25), click, quiet(1.0)]
+    x = np.concatenate(parts)
+    x = x + 10 ** (-62 / 20) * rng.standard_normal(len(x))       # room tone
+    x = np.concatenate([x, np.zeros(sr)])                          # then the recorder stops: digital silence
+    if stereo:
+        other = 0.8 * x + 10 ** (-66 / 20) * rng.standard_normal(len(x))
+        return np.ascontiguousarray(np.column_stack([x, other])), sr
+    return np.ascontiguousarray(x[:, None]), sr
+
+
 def _public(name):
     def build():
         with tempfile.TemporaryDirectory() as folder:
@@ -85,6 +145,8 @@ PUBLIC = {
     "demo-hum60": lambda: _demo_hum(60.07),
     "session-48k": lambda: _session(48000),
     "session-44k": lambda: _session(44100),
+    "speech-48k": lambda: _speech_scene(48000, True),
+    "speech-44k": lambda: _speech_scene(44100, False),
     **{f"hum-{sr}-{base}": (lambda sr=sr, base=base: _hum(sr, base))
        for sr, base in ((16000, 50), (44100, 60), (48000, 49.85), (96000, 60.08))},
     **{f"{event}-{sr}": (lambda sr=sr, event=event: _scene(sr, event))
@@ -112,8 +174,8 @@ def reference(audio, sr, modules, params):
     return stages[-1].audio, fixes
 
 
-def native(audio, sr, modules, params, folder):
-    """The same chain through the built C++ engine."""
+def native(audio, sr, modules, params, folder, extra=()):
+    """The same chain through the built C++ engine. extra: more options for the tool."""
     import json
     folder = Path(folder)
     np.ascontiguousarray(audio, dtype="<f8").tofile(folder / "in.f64")
@@ -122,6 +184,7 @@ def native(audio, sr, modules, params, folder):
     for mid in modules:
         given = ",".join(f"{k}={v}" for k, v in params.get(mid, {}).items())
         cmd += ["--module", mid + (":" + given if given else "")]
+    cmd += [str(arg) for arg in extra]
     done = subprocess.run(cmd, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     out = np.fromfile(folder / "out.f64", dtype="<f8").reshape(-1, audio.shape[1])

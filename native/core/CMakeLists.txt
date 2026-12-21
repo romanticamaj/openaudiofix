@@ -3,8 +3,22 @@
 file(GLOB afix_core_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Chain.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Declip*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Glitch*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Hum.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Numeric.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Voice.cpp")
-add_library(afix_core STATIC ${afix_core_sources})
+    "${CMAKE_CURRENT_SOURCE_DIR}/Numeric.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/Speech*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Voice.cpp")
+
+# The speech detector's weights (Silero VAD v5.1.2, MIT) are compiled in: the build turns the committed
+# binary into a source file in the build tree. native/tools/extract_silero.py regenerates the binary.
+set(afix_silero_bin "${CMAKE_CURRENT_SOURCE_DIR}/third_party/silero_vad_v5_16k.bin")
+set(afix_silero_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/SileroVadData.cpp")
+add_custom_command(
+    OUTPUT "${afix_silero_cpp}"
+    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${afix_silero_bin}" "-DOUTPUT=${afix_silero_cpp}"
+        -DNAMESPACE=afix::core::embedded -DSYMBOL=sileroVad -P "${CMAKE_CURRENT_SOURCE_DIR}/EmbedWords.cmake"
+    DEPENDS "${afix_silero_bin}" "${CMAKE_CURRENT_SOURCE_DIR}/EmbedWords.cmake"
+    COMMENT "Embedding the speech detector's weights"
+    VERBATIM)
+
+add_library(afix_core STATIC ${afix_core_sources} "${afix_silero_cpp}")
 target_include_directories(afix_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(afix_core PUBLIC cxx_std_17)
 set_target_properties(afix_core PROPERTIES POSITION_INDEPENDENT_CODE ON)

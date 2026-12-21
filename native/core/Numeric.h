@@ -48,8 +48,28 @@ inline Vec sosfiltfilt(const Sos& sos, const Vec& x, long long padlen = -1) {
     return sosfiltfilt(sos, x.data(), x.size(), padlen);
 }
 
+// scipy.signal.sosfilt(sos, x): one causal pass from rest.
+Vec sosfilt(const Sos& sos, const double* x, std::size_t length);
+inline Vec sosfilt(const Sos& sos, const Vec& x) { return sosfilt(sos, x.data(), x.size()); }
+
 // scipy.signal.resample_poly(x, 1, down) with the default Kaiser (beta 5) design.
 Vec decimate(const double* x, std::size_t length, int down);
+
+// scipy.signal.resample_poly(x, up, down) with the default Kaiser (beta 5) design and zero padding.
+// Each output sample adds its products in the order SciPy's upfirdn does: oldest input sample first.
+Vec resamplePoly(const double* x, std::size_t length, int up, int down);
+inline Vec resamplePoly(const Vec& x, int up, int down) { return resamplePoly(x.data(), x.size(), up, down); }
+
+// scipy.ndimage.uniform_filter1d(x, size) with the default mode "reflect" and origin 0.
+Vec uniformFilter1d(const Vec& x, int size);
+
+// numpy.percentile(values, percent) with the default linear interpolation. NaN for an empty input.
+double percentile(Vec values, double percent);
+
+// The sum numpy.add.reduce gives for a contiguous run: pairwise in blocks of up to 128, eight partial
+// sums per block. numpy.sum and numpy.mean over a 1-D array or over the last axis use it.
+double pairwiseSum(const double* x, std::size_t length);
+float pairwiseSum(const float* x, std::size_t length);
 
 // Root mean square, 0 for an empty range: the Python helper `rms`.
 double rms(const double* x, std::size_t length);

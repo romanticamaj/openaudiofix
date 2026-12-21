@@ -7,6 +7,7 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Numeric.h"
@@ -41,6 +42,32 @@ struct HumParams {
     int strength = 85;              // 0 to 100
 };
 
+// The "keep speech only" module (id speech). Margins and the shortest removed pause are in milliseconds.
+struct SpeechParams {
+    std::string sensitivity = "mid"; // "low", "mid" or "high"
+    int padBeforeMs = 50;            // 0 to 1000, kept before each speech island
+    int padAfterMs = 100;            // 0 to 1000, kept after each speech island
+    int minGapMs = 300;              // 0 to 2000, pauses shorter than this are kept
+};
+
+// One island of sound the speech module's level gate found.
+struct SpeechIsland {
+    double start = 0, end = 0; // seconds
+    std::string kind;          // speech, voiced, thud, click, noise, music or short
+};
+
+// What the speech module decided: TrackAnalysis of the Python module, plus a label for every fix.
+struct SpeechAnalysis {
+    double floorDb = -110;          // noise floor, dBFS
+    double speechFloorDb = 0;       // 5th percentile of the level where the detector hears speech
+    bool hasSpeechFloor = false;    // false when the detector hears no speech at all
+    double openDb = 0, closeDb = 0; // gate thresholds over the floor, after calibration
+    bool calibrated = false;        // the gate was lowered because the speech is quiet
+    std::vector<SpeechIsland> islands;
+    std::vector<std::pair<double, double>> spans; // seconds kept
+    std::vector<std::string> labels;              // per fix: the main class of what was removed, or "removed"
+};
+
 // Python's round(): halves go to the even neighbour.
 long long pyround(double value);
 
@@ -52,6 +79,10 @@ Result repairHum(const Audio& audio, int sr, const HumParams& params, const Prog
 Result repairMouth(const Audio& audio, int sr, int strength = 65, const Progress& progress = {});
 Result repairPlosive(const Audio& audio, int sr, int strength = 65, const Progress& progress = {});
 Result repairSibilance(const Audio& audio, int sr, int strength = 65, const Progress& progress = {});
+// Fades everything that is not speech to silence. Every fix has channel -1 and kind "removed".
+Result repairSpeech(const Audio& audio, int sr, const SpeechParams& params, const Progress& progress = {});
+Result repairSpeech(const Audio& audio, int sr, const SpeechParams& params, SpeechAnalysis& analysis,
+                    const Progress& progress = {});
 
 // Hum lines the detector finds per channel, as HumModule.scan reports them.
 std::vector<Vec> detectHum(const Audio& audio, int sr, const std::string& frequency, int harmonics);
@@ -59,8 +90,10 @@ std::vector<Vec> detectHum(const Audio& audio, int sr, const std::string& freque
 // A chain in the fixed module order of the offline app.
 struct ChainSettings {
     bool declip = false, glitch = false, hum = false, mouth = false, plosive = false, sibilance = false;
+    bool speech = false;
     HumParams humParams;
     int mouthStrength = 65, plosiveStrength = 65, sibilanceStrength = 65;
+    SpeechParams speechParams;
 };
 
 // The fixes of one module, in the order the modules ran.
@@ -72,6 +105,7 @@ struct StageFixes {
 struct ChainResult {
     Audio audio; // output of the last enabled module, or the source when none is enabled
     std::vector<StageFixes> stages;
+    SpeechAnalysis speech; // filled when the speech module ran
 };
 
 // Runs the enabled modules. Each one receives the previous module's audio. Only the

@@ -288,18 +288,9 @@ double sinc(double x) {
     return std::sin(pi * x) / (pi * x);
 }
 
-} // namespace
-
-Vec decimate(const double* x, std::size_t length, int down) {
-    if (down <= 1)
-        return Vec(x, x + length);
-    const long long nIn = static_cast<long long>(length);
-    const long long nOut = nIn / down + (nIn % down != 0);
-    const long long half = 10LL * down;
+// scipy.signal.firwin(2 * half + 1, cutoff, window=("kaiser", 5.0)), unit gain at 0 Hz.
+Vec kaiserLowpass(long long half, double cutoff) {
     const long long taps = 2 * half + 1;
-    const double cutoff = 1.0 / down;
-
-    // scipy.signal.firwin(taps, cutoff, window=("kaiser", 5.0)), unit gain at 0 Hz.
     Vec h(static_cast<std::size_t>(taps));
     const double alpha = 0.5 * static_cast<double>(taps - 1);
     const double norm = besselI0(5.0);
@@ -313,6 +304,19 @@ Vec decimate(const double* x, std::size_t length, int down) {
     }
     for (auto& v : h)
         v /= sum;
+    return h;
+}
+
+} // namespace
+
+Vec decimate(const double* x, std::size_t length, int down) {
+    if (down <= 1)
+        return Vec(x, x + length);
+    const long long nIn = static_cast<long long>(length);
+    const long long nOut = nIn / down + (nIn % down != 0);
+    const long long half = 10LL * down;
+    const long long taps = 2 * half + 1;
+    const Vec h = kaiserLowpass(half, 1.0 / down);
 
     const long long prePad = down - half % down;
     const long long preRemove = (half + prePad) / down;
@@ -329,5 +333,125 @@ Vec decimate(const double* x, std::size_t length, int down) {
     }
     return out;
 }
+
+Vec resamplePoly(const double* x, std::size_t length, int up, int down) {
+    if (up < 1 || down < 1)
+        throw std::invalid_argument("resamplePoly needs positive rates");
+    const int common = std::gcd(up, down);
+    up /= common;
+    down /= common;
+    if (up == 1 && down == 1)
+        return Vec(x, x + length);
+    const long long nIn = static_cast<long long>(length);
+    const long long nOut = nIn * up / down + (nIn * up % down != 0);
+    const long long rate = std::max(up, down);
+    const long long half = 10 * rate;
+    const long long taps = 2 * half + 1;
+    Vec h = kaiserLowpass(half, 1.0 / static_cast<double>(rate));
+    for (auto& v : h)
+        v *= static_cast<double>(up);
+
+    const long long prePad = down - half % down;
+    const long long preRemove = (half + prePad) / down;
+    // upfirdn output k is the sum over i of x[i] * hp[k * down - i * up], hp being h delayed by prePad.
+    Vec out(static_cast<std::size_t>(nOut));
+    for (long long k = 0; k < nOut; ++k) {
+        const long long centre = (k + preRemove) * down - prePad; // x[i] meets h[centre - i * up]
+        long long first = centre - (taps - 1);
+        first = first <= 0 ? 0 : (first + up - 1) / up;
+        const long long last = std::min(nIn - 1, centre >= 0 ? centre / up : -1);
+        double acc = 0.0;
+        for (long long i = first; i <= last; ++i)
+            acc += x[i] * h[static_cast<std::size_t>(centre - i * up)];
+        out[static_cast<std::size_t>(k)] = acc;
+    }
+    return out;
+}
+
+Vec sosfilt(const Sos& sos, const double* x, std::size_t length) {
+    Vec out(x, x + length);
+    run(sos, out, std::vector<std::array<double, 2>>(sos.size(), std::array<double, 2>{0.0, 0.0}));
+    return out;
+}
+
+Vec uniformFilter1d(const Vec& x, int size) {
+    const long long n = static_cast<long long>(x.size());
+    if (n == 0 || size <= 1)
+        return x;
+    const long long before = size / 2, after = size - before - 1;
+    // "reflect": d c b a | a b c d | d c b a, repeated for windows longer than the input.
+    auto at = [&](long long i) {
+        i %= 2 * n;
+        if (i < 0)
+            i += 2 * n;
+        return x[static_cast<std::size_t>(i < n ? i : 2 * n - 1 - i)];
+    };
+    Vec line(static_cast<std::size_t>(n + before + after));
+    for (long long i = 0; i < static_cast<long long>(line.size()); ++i)
+        line[static_cast<std::size_t>(i)] = at(i - before);
+    // The running mean of ndimage's NI_UniformFilter1D, updated in the same order.
+    Vec out(x.size());
+    double mean = 0.0;
+    for (int l = 0; l < size; ++l)
+        mean += line[static_cast<std::size_t>(l)];
+    mean /= static_cast<double>(size);
+    out[0] = mean;
+    for (long long l = 1; l < n; ++l) {
+        mean += (line[static_cast<std::size_t>(l + size - 1)] - line[static_cast<std::size_t>(l - 1)])
+                / static_cast<double>(size);
+        out[static_cast<std::size_t>(l)] = mean;
+    }
+    return out;
+}
+
+double percentile(Vec values, double percent) {
+    if (values.empty())
+        return std::nan("");
+    std::sort(values.begin(), values.end());
+    const double count = static_cast<double>(values.size());
+    const double position = (count - 1.0) * (percent / 100.0);
+    if (position >= count - 1.0)
+        return values.back();
+    if (position < 0.0)
+        return values.front();
+    const double below = std::floor(position);
+    const double a = values[static_cast<std::size_t>(below)], b = values[static_cast<std::size_t>(below) + 1];
+    const double t = position - below, difference = b - a;
+    // numpy's _lerp: from the nearer end, so the result is monotonic in t.
+    return t >= 0.5 ? b - difference * (1.0 - t) : a + difference * t;
+}
+
+namespace {
+
+template <typename T>
+T pairwise(const T* x, std::size_t n) {
+    if (n < 8) {
+        T sum = 0;
+        for (std::size_t i = 0; i < n; ++i)
+            sum += x[i];
+        return sum;
+    }
+    if (n <= 128) {
+        T r[8];
+        for (std::size_t j = 0; j < 8; ++j)
+            r[j] = x[j];
+        std::size_t i = 8;
+        for (; i < n - n % 8; i += 8)
+            for (std::size_t j = 0; j < 8; ++j)
+                r[j] += x[i + j];
+        T sum = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+        for (; i < n; ++i)
+            sum += x[i];
+        return sum;
+    }
+    std::size_t half = n / 2;
+    half -= half % 8;
+    return pairwise(x, half) + pairwise(x + half, n - half);
+}
+
+} // namespace
+
+double pairwiseSum(const double* x, std::size_t length) { return pairwise(x, length); }
+float pairwiseSum(const float* x, std::size_t length) { return pairwise(x, length); }
 
 } // namespace afix::core
