@@ -67,7 +67,7 @@ DAW ⇄ JUCE 外掛 → 原生 C++ 處理 → 混合、差異音、旁路 → DA
 
 ## 驗證紀錄
 
-以下結果屬於這次的 Windows x64 本機開發版。專案根目錄的 [測試指令](../CONTRIBUTING.md#optional-native-work) `python tests/check_all.py --native --full` 可以一併執行原生、網頁、瀏覽器和 Python 公開測試。GPU、外部宿主與打包另行驗證。舊版的 [0.2.1 至 0.5.0 驗證紀錄](verification.zh-TW.md)另行保留。
+以下結果屬於這次的 Windows x64 本機開發版。專案根目錄的 [測試指令](../CONTRIBUTING.md#optional-native-work) `python tests/check_all.py --native --full` 可以一併執行原生、網頁、瀏覽器和 Python 公開測試。在本機提交 `4c407e5` 使用預設執行緒執行這條指令，六個階段全部通過，結束碼為 0。以 pytest 收集測試清單，確認 504 項中唯一未執行的是 [Docker 映像啟動測試](../tests/test_docker.py)。GPU、外部宿主與打包另行驗證。舊版的 [0.2.1 至 0.5.0 驗證紀錄](verification.zh-TW.md)另行保留。
 
 | 層級 | 已驗證內容 |
 |---|---|
@@ -79,7 +79,8 @@ DAW ⇄ JUCE 外掛 → 原生 C++ 處理 → 混合、差異音、旁路 → DA
 | 外部音訊測試 | [Pedalboard](https://spotify.github.io/pedalboard/reference/pedalboard.html) 0.9.26 與 REAPER 7.74 在 6 秒 48 kHz 雙聲道中處理 50 Hz 與 997 Hz。取第 3–5 秒量測，50 Hz 下降約 124.7 dB，997 Hz 變化小於 0.001 dB。只開第一個陷波器、強度 100%，不代表真實錄音的平均效果。 |
 | 四組交付預設 | [REAPER 批次測試](../native/tests/reaper_batch.py)以 480,000 幀雙聲道逐組比對 `.RfxChain` 與另一宿主的 `.vstpreset`。最大樣本差約 5.96 × 10⁻⁸。此處驗證的是批次轉檔。REAPER 一般視窗的隔離啟動未能跑到存檔與重開腳本，這一段尚未驗證。 |
 | 試聽頁 | [產生器](../native/tests/audition.py)與 [Chromium 測試](../native/tests/check_audition.cjs)驗證 1440 和 390 像素寬度、離線播放、同位置切換、循環、定位和四個 WAV 下載。 |
-| Web 及 CLI | TypeScript 與正式建置成功，277 項 Vitest、11 項 Chromium 及 496 項 Python 公開測試通過，另補 7 項整合測試指令的回歸驗證並通過。 |
+| Web 及 CLI | TypeScript 與正式建置成功，37 份測試檔共 277 項 Vitest、11 項 Chromium 全數通過。 |
+| Python | 503 項公開測試全數通過，包含 7 項[整合測試指令回歸](../tests/test_checks.py)、慢速音訊案例和既有位元比對。Python 階段耗時 40 分 32 秒。 |
 | 跨瀏覽器 | Chrome、Edge、Firefox 各跑一次下載混音標記、一次預設匯入及實際修復，6 項全過。兩個平行 Chromium 在同一伺服器交換預設也通過。繁中額外驗證 320、390、1440 像素、100 字新名稱、101 字提示、同時另存衝突與取消。 |
 | 安裝與 GPU | 新環境安裝 wheel，CLI、Unicode 預設、API、CPU、36 次並行頻譜與 ZIP 通過。RTX 5070 Ti 隔離環境完成雙取樣率八模組處理，清理後重開，兩次匯出有 10 個相同檔案。獨立 Chromium GPU 流程通過。外掛本身不使用這些 GPU 套件。 |
 | 封裝 | 套件內 54 個檔案逐一比對校驗值，包含四組設定各三種格式。解壓後的 VST3 與送入兩個宿主的檔案相同。從 ZIP 內的程式和 JUCE 原始碼重新用 Visual Studio 建置，八項無需 Python 的測試全過。 |
