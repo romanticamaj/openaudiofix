@@ -1,33 +1,56 @@
-OpenAudioFix Voice @VOICE@ | Windows x64 | VST3 | 本機測試版
+OpenAudioFix Voice @VOICE@ | Windows x64 VST3 | macOS 11+ universal VST3 與 Audio Unit
 
-使用方式
-1. 先解壓縮。關閉 DAW。將整個「OpenAudioFix Voice.vst3」資料夾複製到
-   %LOCALAPPDATA%\Programs\Common\VST3
-   若 DAW 不掃描此位置，請指定該目錄，或改用 C:\Program Files\Common Files\VST3。
-   只保留一份。若已有同名版本，先自行備份。別只複製裡面那個同名檔案。
-2. 開啟 DAW 並重新掃描 VST3。將 OpenAudioFix Voice 插入單聲道或立體聲人聲軌。
-3. 初始設定會保留原音。按「繁中」，從「預設 → 口白」開始。若有穩定嗡聲，
-   可選擇 50 Hz 或 60 Hz。A → B 會覆寫 B，切到 B 後再調強度比較。
+安裝
+Windows
+1. 先解壓縮並關閉 DAW。將整個「OpenAudioFix Voice.vst3」資料夾複製到
+   C:\Program Files\Common Files\VST3
+   或 %LOCALAPPDATA%\Programs\Common\VST3（若 DAW 不掃描此處，請加入掃描路徑）。
+   只保留一份。別只複製裡面那個同名檔案。
+2. 若找不到 MSVCP140 或 VCRUNTIME140，請從 Microsoft 安裝 Visual C++ x64 執行階段。
+macOS（Apple 晶片與 Intel，macOS 11 以上）
+1. 先解壓縮並關閉 DAW。將「OpenAudioFix Voice.vst3」複製到 ~/Library/Audio/Plug-Ins/VST3，
+   將「OpenAudioFix Voice.component」複製到 ~/Library/Audio/Plug-Ins/Components。
+2. 若這份封裝未經 Apple 公證，macOS 會擋下從網路下載的外掛。請在「終端機」執行下面兩行，
+   移除下載時加上的隔離標記，再重新掃描：
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"OpenAudioFix Voice.vst3"
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"OpenAudioFix Voice.component"
+
+使用
+1. 重新掃描外掛，將 OpenAudioFix Voice 插入單聲道或立體聲人聲軌。初始設定會保留原音。按「繁中」可切換語言。
+2. 即時模式：邊播放邊處理電流嗡聲、噴麥和齒音，零延遲。從「預設 → 口白」開始。
+3. 完整模式：離線版的修復項目，結果與離線版相同。選擇修復項目，按「擷取」，
+   把要修的段落從頭到尾播放一次再停止。修復完成後，同一段落播放時會以修復結果取代。
+   修復結果存在這台電腦上，DAW 專案會記住它。更動音軌內容或換電腦後請重新擷取。
 4. 用「差異音」聽哪些聲音被移除。正式匯出前請關掉差異音與旁路。
-5. Presets/JSON 可在外掛或網頁匯入。若有 VST3 和 REAPER 子目錄，
-   請在對應宿主載入 .vstpreset 或 .RfxChain。說明見 Source/native/README.zh-TW.md。
-若找不到 MSVCP140 或 VCRUNTIME140，請從 Microsoft 安裝 Visual C++ x64 執行階段。
-解除安裝時請先關閉 DAW，再移除你複製的 .vst3 資料夾。現有專案可能仍引用該外掛。
+5. Presets/JSON 可在外掛或網頁匯入。說明見 Source/native/README.zh-TW.md。
+解除安裝時請先關閉 DAW，再移除你複製的外掛。現有專案可能仍引用該外掛。
 
-Getting started
-Extract first. Close your DAW. Copy the WHOLE OpenAudioFix Voice.vst3 directory to one
-VST3 folder above. Rescan, insert it on a mono or stereo track and choose Presets > Spoken
-word. Defaults pass audio through. Turn off Difference and Bypass before rendering.
-See Source/native/README.md for details. No administrator service, Python or GPU required.
+Install
+Windows: extract first and close your DAW. Copy the WHOLE "OpenAudioFix Voice.vst3" directory to
+C:\Program Files\Common Files\VST3 or %LOCALAPPDATA%\Programs\Common\VST3. Keep one copy.
+macOS 11 or later, Apple silicon and Intel: copy "OpenAudioFix Voice.vst3" to
+~/Library/Audio/Plug-Ins/VST3 and "OpenAudioFix Voice.component" to ~/Library/Audio/Plug-Ins/Components.
+If this archive was not notarised by Apple, macOS blocks plug-ins downloaded from the web. Remove the
+quarantine mark in Terminal with the two xattr lines above, then rescan.
 
-Local evaluation build. The project's own source is MIT. This combined JUCE build uses
-the GNU AGPLv3 option. See Licences/ for notices and the licence texts, including the
-Steinberg VST3 SDK licence. Source/ contains native code, build scripts and unmodified
-JUCE @JUCE@ sources. No warranty. Review applicable obligations before redistribution.
+Use
+Insert it on a mono or stereo voice track. Defaults pass audio through.
+Live mode controls mains hum, plosives and sibilance while you play, with no added latency.
+Full mode runs the repairs of the offline app with the same result. Choose repairs, press Capture, play
+the part once from start to end and stop. From then on the repaired take plays in its place. The take is
+kept on this computer and the DAW project remembers it. Capture again after you change the track or move
+the project to another computer.
+Turn off Difference and Bypass before rendering. See Source/native/README.md for details.
+No administrator service, Python or GPU is required.
 
-Rebuild offline in a Windows x64 C++ development shell with CMake 3.22 or later
+Licence
+The project's own source is MIT. This combined JUCE build uses the GNU AGPLv3 option. See Licences/ for
+the notices and licence texts, including the Steinberg VST3 SDK licence. Source/ contains the native code,
+build scripts and unmodified JUCE @JUCE@ sources. No warranty.
+
+Rebuild offline with CMake 3.22 or later and a C++17 compiler
   cd Source
   cmake --preset native
   cmake --build --preset native --parallel 2
   ctest --preset native
-The optional Python interoperability and recording demo checks use the full monorepo.
+The parity gate against the offline engine (tests/parity) needs the full repository.

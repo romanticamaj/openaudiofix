@@ -38,8 +38,12 @@ Transport transportOf(juce::AudioPlayHead* head) noexcept
 
 } // namespace
 
-Studio::Studio(std::function<void()> onChange) : juce::Thread("OpenAudioFix repair"), changed(std::move(onChange))
+Studio::Studio(std::function<void()> onChange)
+    : juce::Thread("OpenAudioFix repair"), changed(std::move(onChange)), fifo(ringFrames)
 {
+    // Allocated once, so arming never resizes memory the audio thread may still be writing.
+    for (auto& channel : ring)
+        channel.assign(static_cast<size_t>(ringFrames), 0.0f);
     startThread();
 }
 
@@ -150,13 +154,16 @@ void Studio::render(juce::AudioBuffer<float>& buffer, int channels, juce::AudioP
     if (!lock.isLocked() || take == nullptr || !transport.playing || !transport.known)
         return silenceIfDifference();
     const Take& t = *take;
-    if (t.channels != channels || t.sampleRate != juce::roundToInt(rate.load(std::memory_order_relaxed)))
-    {
-        mismatch.store(true, std::memory_order_relaxed);
+    const bool fits = t.channels == channels && t.sampleRate == juce::roundToInt(rate.load(std::memory_order_relaxed));
+    mismatch.store(!fits, std::memory_order_relaxed);
+    if (!fits)
         return silenceIfDifference();
-    }
 
     const juce::int64 from = transport.position, to = from + count;
+    // Each new pass over the song judges afresh whether the track still matches the capture.
+    if (from != renderedTo)
+        stale.store(false, std::memory_order_relaxed);
+    renderedTo = to;
     auto region = std::upper_bound(t.regions.begin(), t.regions.end(), from,
         [](juce::int64 at, const Region& r) { return at < r.start + r.length; });
     // Outside a repaired range the output is the input, so the difference is silence.
@@ -199,8 +206,7 @@ void Studio::render(juce::AudioBuffer<float>& buffer, int channels, juce::AudioP
 
 void Studio::arm(const core::ChainSettings& chain)
 {
-    const int busy = phase.load();
-    if (busy == capturing || busy == finishing)
+    if (phase.load() != idle)
         return;
     cancel.store(true);
     ++generation;
@@ -209,9 +215,7 @@ void Studio::arm(const core::ChainSettings& chain)
         settings = chain;
         for (auto& channel : recorded)
             channel.clear();
-        for (auto& channel : ring)
-            channel.assign(static_cast<size_t>(ringFrames), 0.0f);
-        fifo.setTotalSize(ringFrames);
+        fifo.reset();
         recordedFrames.store(0);
         overflowed.store(false);
         timelineMissing.store(false);

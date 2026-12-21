@@ -113,32 +113,45 @@ bool settle(Ready ready, int tries = 600)
     return false;
 }
 
-// One capture pass of a voice-like signal with mains hum, starting twelve seconds into the song.
+// A voice-like signal with mains hum, as the track would deliver it at the transport position.
+void feed(afix::VoicePlugin& voice, Timeline& head, bool playing, int blocks, float gain = 1.0f)
+{
+    juce::MidiBuffer midi;
+    juce::AudioBuffer<float> block(2, 256);
+    head.playing = playing;
+    for (int i = 0; i < blocks; ++i)
+    {
+        for (int n = 0; n < block.getNumSamples(); ++n)
+        {
+            const double t = tau * static_cast<double>(head.position + n) / 48000.0;
+            const auto sample = gain * static_cast<float>(0.3 * std::sin(60 * t) + 0.2 * std::sin(443 * t));
+            block.setSample(0, n, playing ? sample : 0.0f);
+            block.setSample(1, n, playing ? sample * 0.75f : 0.0f);
+        }
+        voice.processBlock(block, midi);
+        if (playing)
+            head.position += block.getNumSamples();
+    }
+}
+
+// Plays the start of the captured part again, as it was or at another level.
+void replay(afix::VoicePlugin& voice, float gain)
+{
+    Timeline head;
+    head.position = 48000 * 12;
+    voice.setPlayHead(&head);
+    feed(voice, head, true, 40, gain);
+    voice.setPlayHead(nullptr);
+}
+
+// One capture pass, starting twelve seconds into the song.
 void captureTake(afix::VoicePlugin& voice, double seconds)
 {
     using State = afix::Studio::State;
     Timeline head;
     head.position = 48000 * 12;
     voice.setPlayHead(&head);
-    juce::MidiBuffer midi;
-    juce::AudioBuffer<float> block(2, 256);
-    const auto run = [&](bool playing, int blocks)
-    {
-        head.playing = playing;
-        for (int i = 0; i < blocks; ++i)
-        {
-            for (int n = 0; n < block.getNumSamples(); ++n)
-            {
-                const double t = tau * static_cast<double>(head.position + n) / 48000.0;
-                const auto sample = static_cast<float>(0.3 * std::sin(60 * t) + 0.2 * std::sin(443 * t));
-                block.setSample(0, n, playing ? sample : 0.0f);
-                block.setSample(1, n, playing ? sample * 0.75f : 0.0f);
-            }
-            voice.processBlock(block, midi);
-            if (playing)
-                head.position += block.getNumSamples();
-        }
-    };
+    const auto run = [&](bool playing, int blocks) { feed(voice, head, playing, blocks); };
     automate(voice, "Capture", 1.0f);
     require(settle([&] { return voice.studioStatus().state == State::armed; }), "Capture did not arm");
     run(true, static_cast<int>(seconds * 48000 / 256));
@@ -269,6 +282,11 @@ int exerciseControls()
             && std::abs(first.seconds - 2.0) < 0.01,
             "Take summary: hum fixes " + std::to_string(first.fixes[2]) + ", outdated " + std::to_string(voice.repairOutdated())
                 + ", start " + std::to_string(first.startSeconds) + ", length " + std::to_string(first.seconds));
+    require(!first.stale && !first.mismatch, "A track that still matches was reported as changed");
+    replay(voice, 0.5f);
+    require(voice.studioStatus().stale, "A changed track must be noticed");
+    replay(voice, 1.0f);
+    require(!voice.studioStatus().stale, "The warning must clear once the track matches again");
     lookup<juce::TextButton>(*editor, "Full hum Off")->onClick();
     require(voice.repairOutdated(), "A settings change must mark the take as outdated");
     press("Repair again");

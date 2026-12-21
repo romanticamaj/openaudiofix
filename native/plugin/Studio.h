@@ -97,12 +97,13 @@ private:
     const std::function<void()> changed;
 
     // Audio thread to worker.
-    juce::AbstractFifo fifo { 1 };
+    juce::AbstractFifo fifo;
     std::vector<float> ring[2];
     std::atomic<int> phase { idle };
     std::atomic<juce::int64> captureStart { 0 };
     std::atomic<bool> overflowed { false }, timelineMissing { false };
-    juce::int64 expected = 0; // audio thread only
+    juce::int64 expected = 0;    // audio thread only
+    juce::int64 renderedTo = -1; // audio thread only: where the last rendered block ended
     int captureChannels = 0;  // written while armed, before the worker reads it
 
     // Worker and message thread, under `job`.
