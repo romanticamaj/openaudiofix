@@ -21,6 +21,9 @@ add_custom_command(
 add_library(afix_core STATIC ${afix_core_sources} "${afix_silero_cpp}")
 target_include_directories(afix_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(afix_core PUBLIC cxx_std_17)
+# Declip solves its frames on several threads.
+find_package(Threads REQUIRED)
+target_link_libraries(afix_core PUBLIC Threads::Threads)
 set_target_properties(afix_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(afix_core PRIVATE /utf-8 /bigobj)

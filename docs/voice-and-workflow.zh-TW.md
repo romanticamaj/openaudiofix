@@ -25,9 +25,10 @@ DAW ⇄ JUCE 外掛 → 原生 C++ 處理 → 混合、差異音、旁路 → DA
 |---|---|
 | [openaudiofix](../openaudiofix/)、[server](../server/)、[web](../web/) | 完整的離線修復、工作佇列、審聽、混音和交付。Python 套件和 Docker 不需要編譯 JUCE。 |
 | [native/dsp](../native/dsp/) | 可單獨編譯的 C++17 核心，接受一或兩個聲道，在原緩衝區處理。兩組陷波器保持運作，切頻率時平滑過渡。 |
-| [native/plugin](../native/plugin/) | JUCE 介面、音訊處理器、八個自動化參數、A／B、語言及專案狀態。音訊回呼只讀取控制值、執行 DSP 和送出量測資料。 |
+| [native/plugin](../native/plugin/) | JUCE 介面、音訊處理器、即時與完整兩種模式的參數、A／B、語言及專案狀態。音訊回呼只讀取控制值、執行即時 DSP、把擷取的樣本交給背景執行緒，並播放已完成的修復結果。 |
+| [native/core](../native/core/)、[tests/parity](../tests/parity/) | 離線修復模組的 C++ 移植，供外掛的完整模式使用。一致性檢查確保它和 Python 版的修復清單與樣本一致。 |
 | [native/presets](../native/presets/)、[native/tests](../native/tests/) | 驗證兩邊支援的設定、真實 VST3 載入與差異音。JSON 只跨程式共用修復意圖。專案狀態留在 DAW。 |
-| [打包工具](../native/tools/)、[原生 CI](../.github/workflows/native.yml) | 原生版編號 0.1.0，Python 和網頁仍為 0.5.0。可分開建置、測試與決定何時發布。 |
+| [打包工具](../native/tools/)、[原生 CI](../.github/workflows/native.yml) | 原生版編號 1.0.0，Python 和網頁仍為 0.5.0。可分開建置、測試與決定何時發布。 |
 
 外掛回報零個額外樣本。48 kHz 下 128 幀的區塊約有 2.67 ms。實測一組雙聲道、開啟三種處理與八個諧波的核心迴圈，每輪處理 3,000 塊。本機原生建置、僅 DSP 建置和測試包離線重建各測一輪，平均用時依序為 8.24、9.95、9.46 µs／塊，會隨主機負載變動。這是單一核心演算法的平均計時，未涵蓋 DAW 排程、其他外掛、硬體輸出或最慢一次呼叫。聲卡緩衝與約 5 ms 的偵測分析窗仍會影響監聽感受。相關程式見 [VoiceProcessor](../native/dsp/VoiceProcessor.cpp) 與[計時測試](../native/dsp/VoiceProcessorTests.cpp)。
 

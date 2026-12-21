@@ -16,7 +16,7 @@ from tests.test_voice_repairs import scene
 
 # Largest absolute sample difference allowed between the engines, per module, at full scale 1.0.
 # Tighten a value when a port gets closer. Never loosen one to make a failure pass.
-TOLERANCE = {"hum": 1e-10, "mouth": 1e-12, "plosive": 1e-10, "sibilance": 1e-10, "declip": 1e-6, "glitch": 1e-6,
+TOLERANCE = {"hum": 1e-10, "mouth": 1e-12, "plosive": 1e-10, "sibilance": 1e-10, "declip": 1e-9, "glitch": 1e-9,
              "speech": 1e-15}
 
 

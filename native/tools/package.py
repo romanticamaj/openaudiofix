@@ -37,14 +37,14 @@ def read_sources(files):
         files[f"Source/{name}"] = (ROOT / name).read_bytes()
     for name in ("README.md", "README.zh-TW.md"):
         files[f"Source/native/{name}"] = (ROOT / "native" / name).read_bytes()
-    kinds = (".cpp", ".h", ".hpp", ".py", ".html", ".json", ".cjs", ".md", ".txt")
+    kinds = (".cpp", ".h", ".hpp", ".py", ".html", ".json", ".cjs", ".md", ".txt", ".cmake", ".bin")
     for section in ("dsp", "core", "core/third_party", "plugin", "tests", "tools", "presets"):
         for src in sorted((ROOT / "native" / section).iterdir()):
             if src.is_file() and not src.is_symlink() and src.suffix in kinds:
                 files[f"Source/native/{section}/{src.name}"] = src.read_bytes()
     for lang in ("en", "zh-TW"):
-        image = f"docs/screenshots/voice-{lang}.png"
-        files[f"Source/{image}"] = (ROOT / image).read_bytes()
+        for image in (f"docs/screenshots/voice-{lang}.png", f"docs/screenshots/voice-full-{lang}.png"):
+            files[f"Source/{image}"] = (ROOT / image).read_bytes()
 
 
 def add_licences(files, vendor, config):

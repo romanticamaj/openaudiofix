@@ -30,10 +30,20 @@ The Python packages and web application do not bundle JUCE. The native build pin
 [JUCE 9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) by archive checksum.
 [JUCE modules](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md) are available under
 [AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html) or the [JUCE licence](https://juce.com/legal/juce-9-licence/).
-The native evaluation ZIP uses the AGPLv3 option. It includes the upstream archive, build sources,
+The released plug-in archives use the AGPLv3 option. They include the upstream archive, build sources,
 JUCE licence and SPDX notices, AGPLv3 text, the repository MIT licence and the bundled
 [Steinberg VST3 SDK](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html)
 MIT notice. The repository licence alone does not cover the combined plug-in.
+
+The repair core in [native/core](native/core/) carries code from other projects. Their licence texts are in
+[native/core/third_party](native/core/third_party/) and in the `Licences` folder of each plug-in archive.
+
+| Component | Used for | Licence |
+|---|---|---|
+| [PocketFFT](https://gitlab.mpcdf.mpg.de/mtr/pocketfft) (C++ header, and a port of part of the C edition that NumPy 1.26 uses) | Fourier transforms | BSD-3-Clause |
+| [NumPy](https://github.com/numpy/numpy) 1.26.4 (ported: seeding, the PCG64 generator, the normal sampler and its tables, sorting and summation order) | Glitch repair gives the same samples as the app | BSD-3-Clause. PCG64 itself: MIT or Apache-2.0 |
+| [SciPy](https://github.com/scipy/scipy) 1.15.3 (ported: filter design and filtering, the Levinson recursion, bounded least squares) | Every repair gives the same samples as the app | BSD-3-Clause |
+| [Silero VAD](https://github.com/snakers4/silero-vad) v5.1.2 (the 16 kHz network's weights, compiled in; the forward pass is our own code) | Keep speech only | MIT |
 
 [pluginval](https://github.com/Tracktion/pluginval), [Pedalboard](https://github.com/spotify/pedalboard)
 and [REAPER](https://www.reaper.fm/) were used as external validation tools. Their executables and

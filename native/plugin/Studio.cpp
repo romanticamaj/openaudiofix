@@ -11,7 +11,8 @@ constexpr int joinGap = 256;          // changed samples closer than this share 
 constexpr float staleLimit = 1.0e-6f; // the live input must match the capture this closely
 constexpr char magic[] = "AFIXTAKE";
 constexpr int fileVersion = 1;
-const char* const moduleIds[Studio::moduleCount] { "declip", "glitch", "hum", "mouth", "plosive", "sibilance" };
+const char* const moduleIds[Studio::moduleCount] { "declip", "glitch", "hum", "mouth", "plosive", "sibilance",
+                                                    "speech" };
 
 struct Transport
 {

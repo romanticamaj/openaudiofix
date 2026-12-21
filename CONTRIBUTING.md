@@ -62,6 +62,20 @@ See the [local validation notes](docs/voice-and-workflow.zh-TW.md#驗證紀錄).
 
 The native CMake project is independent of the Python and web builds. For core DSP changes,
 run `cmake --preset dsp`, `cmake --build --preset dsp` and `ctest --preset dsp`.
+
+[native/core](native/core/) is a C++ port of the repair modules in `openaudiofix/`, and the
+plug-in's Full mode must give the same result as the app. A change to a repair module, to
+`openaudiofix/algorithms` or to `native/core` therefore has to pass the parity gate on public
+audio, and on your own recordings if you have some:
+
+```bash
+python -m pytest tests/parity -q
+AFIX_PRIVATE_AUDIO=<folder of WAV files> python -m pytest tests/parity -m private -q
+```
+
+Change both engines in the same pull request. Never loosen a tolerance in
+`tests/parity/corpus.py` to make a failure pass. See [the parity gate](native/README.md#the-parity-gate).
+
 For plug-in changes, repeat with `native`. Include `-DAFIX_TEST_PYTHON:FILEPATH=<absolute path>`
 at configure time to exercise the shared schema against the Python environment. See the
 [native guide](native/README.md) for plug-in validation, editor snapshots, audition files
@@ -78,7 +92,8 @@ python tests/check_all.py --native --full
 
 The `--native` option configures the Release build, builds Voice and runs the native
 tests, including the Python preset exchange. It also sends a real Chromium download to
-the compiled JUCE preset reader. Without `--full` the slow Python tests are excluded.
+the compiled JUCE preset reader, and the parity gate then has to run: a missing build is a
+failure, not a skip. Without `--full` the slow Python tests are excluded.
 If the native step fails, the app checks still run and the combined command fails.
 GPU, Docker, private fixtures and third-party hosts are separate checks.
 
@@ -90,8 +105,9 @@ Preserve the existing plug-in IDs and automation keys when extending saved state
 both supported and malformed sessions. Keep allocations, file and network access, locks
 and UI work off the audio callback. A native binary requires its own licensing and platform
 checks. The [app release workflow](.github/workflows/release.yml) matches **all** tags
-starting with `v`, including `voice-…`. Keep plug-in tags outside that pattern
-(for example `native-voice-0.1.0`). The workflow does not publish native binaries.
+starting with `v`, including `voice-…`. Plug-in tags are `plugin-v<version>`, outside that
+pattern. The [plug-in release workflow](.github/workflows/plugin-release.yml) builds, tests and
+packages Voice for Windows and macOS and drafts the release for such a tag.
 
 ## Release checklist
 

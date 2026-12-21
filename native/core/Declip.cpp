@@ -22,13 +22,16 @@ Threshold estimateThreshold(const Vec& x) {
         peak = std::max(peak, std::abs(v));
     if (!(peak > 0.0))
         return {1.0, -1.0, false};
+    // A non-finite sample has no place in a histogram: report the channel as not clipped.
+    if (!std::isfinite(peak))
+        return {peak, -peak, false};
     // The top 2% of the range in 40 bins: clipping piles samples into the last one.
     const double low = peak * 0.98;
     Vec top;
     for (double v : x)
         if (std::abs(v) >= low)
             top.push_back(std::abs(v));
-    if (top.size() < 20)
+    if (top.size() < 20 || !(peak - low > 0.0))
         return {peak, -peak, false};
 
     // numpy.histogram(top, bins=40, range=(low, peak)), with its correction at the bin edges.
@@ -41,9 +44,8 @@ Threshold estimateThreshold(const Vec& x) {
     Vec counts(bins, 0.0);
     for (double v : top) {
         int index = static_cast<int>(((v - low) / (peak - low)) * bins);
-        if (index == bins)
-            --index;
-        if (v < edges[index])
+        index = std::clamp(index, 0, bins - 1);
+        if (v < edges[index] && index > 0)
             --index;
         else if (v >= edges[index + 1] && index != bins - 1)
             ++index;

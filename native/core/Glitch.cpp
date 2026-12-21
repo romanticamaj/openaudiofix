@@ -658,7 +658,7 @@ bool guardOk(const Patch& patch) {
     const Index j1 = std::min(patch.junctionHi - patch.lo + 12, len(d2) - 1);
     const double junction = maxOf(slice(d2, j0, j1)) / scale;
     const Vec far = concat(slice(d2, 0, std::max<Index>(j0 - 200, 1)), slice(d2, j1 + 200, len(d2)));
-    const double reference = len(far) > 500 ? percentile(far, 99.9) / scale : 8.0;
+    const double reference = len(far) > 500 ? glitch::percentile(far, 99.9) / scale : 8.0;
     return junction <= std::max(guardAbsolute, guardRelative * reference);
 }
 

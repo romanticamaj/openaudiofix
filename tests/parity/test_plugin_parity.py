@@ -52,6 +52,11 @@ def settings(modules, params):
             out["Full declip"] = 1
         elif mid == "glitch":
             out["Full glitch repair"] = 1
+        elif mid == "speech":
+            out["Full keep speech only"] = {"low": 1, "mid": 2, "high": 3}[given.get("sensitivity", "mid")] / 3
+            out["Full speech lead-in"] = given.get("pad_before_ms", 50) / 1000
+            out["Full speech tail"] = given.get("pad_after_ms", 100) / 1000
+            out["Full shortest pause removed"] = given.get("min_gap_ms", 300) / 2000
         elif mid == "hum":
             out["Full mains hum"] = HUM[given.get("frequency", "auto")]
             out["Full harmonics"] = (given.get("harmonics", 5) - 1) / 7

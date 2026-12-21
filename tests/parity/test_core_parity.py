@@ -18,7 +18,7 @@ from tests.parity import corpus
 
 VOICE = ("hum", "mouth", "plosive", "sibilance")
 # Modules the gate covers. AFIX_PARITY_MODULES narrows or widens it while a port is in progress.
-PORTED = tuple(os.environ.get("AFIX_PARITY_MODULES", ",".join(("glitch",) + VOICE + ("speech",))).split(","))
+PORTED = tuple(os.environ.get("AFIX_PARITY_MODULES", ",".join(("declip", "glitch") + VOICE + ("speech",))).split(","))
 PRESETS = sorted((REPO / "native" / "presets").glob("*.json"))
 
 
@@ -142,3 +142,13 @@ def test_speech_detector(tmp_path):
         assert actual.shape == expected.shape, name
         # float32 sums in another order than ONNX Runtime's: about 2.5e-6 at worst on these signals
         assert float(np.max(np.abs(actual.astype(np.float64) - expected))) <= 1e-5, name
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_non_finite_samples_are_refused(bad, tmp_path):
+    """A host can deliver NaN or infinity. The engine must stop with an error, never read out of bounds."""
+    audio = np.random.default_rng(7).normal(0, 0.1, (48000, 1))
+    audio[1234, 0] = bad
+    for mid in PORTED:
+        with pytest.raises(AssertionError, match="finite"):
+            corpus.native(audio, 48000, [mid], {}, tmp_path)

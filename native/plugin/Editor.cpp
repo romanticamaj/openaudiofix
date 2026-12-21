@@ -130,8 +130,20 @@ public:
     }
 
     void drawLinearSlider(Graphics& g, int x, int y, int w, int h, float pos,
-                          float, float, Slider::SliderStyle, Slider& slider) override
+                          float, float, Slider::SliderStyle style, Slider& slider) override
     {
+        if (style == Slider::LinearBar)
+        {
+            // A value field: the fill shows the position, the text on top says the value.
+            const Rectangle<float> box(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
+            g.setColour(inset);
+            g.fillRoundedRectangle(box, 5);
+            g.setColour(violet.withAlpha(0.32f));
+            g.fillRoundedRectangle(box.withWidth(jlimit(0.0f, box.getWidth(), pos - x)), 5);
+            g.setColour(slider.hasKeyboardFocus(false) ? ink : edge);
+            g.drawRoundedRectangle(box.reduced(0.5f), 5, 1);
+            return;
+        }
         const float mid = y + h * 0.5f;
         g.setColour(Colour(0xff3b3e49));
         g.fillRoundedRectangle(static_cast<float>(x), mid - 2, static_cast<float>(w), 4, 2);
@@ -273,6 +285,23 @@ public:
             addAndMakeVisible(levels[i]);
             levelLinks[i] = std::make_unique<Tree::SliderAttachment>(owner.parameters, levelKeys[i], levels[i]);
         }
+        for (int j = 0; j < 4; ++j)
+        {
+            initButton(speech[j], violet);
+            speech[j].onClick = [this, j] { setPlain(id::fullSpeech, static_cast<float>(j)); refresh(); };
+        }
+        const char* timeKeys[] { id::fullPadBefore, id::fullPadAfter, id::fullMinGap };
+        for (int i = 0; i < 3; ++i)
+        {
+            times[i].setSliderStyle(Slider::LinearBar);
+            times[i].setColour(Slider::trackColourId, violet.withAlpha(0.35f));
+            times[i].setColour(Slider::textBoxTextColourId, ink);
+            times[i].setWantsKeyboardFocus(true);
+            addAndMakeVisible(times[i]);
+            timeLinks[i] = std::make_unique<Tree::SliderAttachment>(owner.parameters, timeKeys[i], times[i]);
+            times[i].textFromValueFunction = [this, i](double v) { return timeLabel(i) + " " + String(roundToInt(v)) + " ms"; };
+            times[i].valueFromTextFunction = [](const String& t) { return t.retainCharacters("0123456789").getDoubleValue(); };
+        }
         initButton(capture, mint);
         initButton(again, violet);
         initButton(discard, amber);
@@ -314,14 +343,19 @@ public:
 
         modeLive.setBounds(229, 17, 42, 33);
         modeFull.setBounds(273, 17, 42, 33);
-        const auto row = [](int i) { return 76 + i * 36; };
-        repairs[0].setBounds(230, row(0) + 3, 84, 26);
-        repairs[1].setBounds(230, row(1) + 3, 84, 26);
+        const auto row = [](int i) { return 75 + i * 28; };
+        repairs[0].setBounds(230, row(0) + 2, 84, 24);
+        repairs[1].setBounds(230, row(1) + 2, 84, 24);
         for (int j = 0; j < 4; ++j)
-            mains[j].setBounds(230 + j * 58, row(2) + 3, 54, 26);
-        fullHarmonics.setBounds(466, row(2) + 3, 60, 26);
+        {
+            mains[j].setBounds(230 + j * 58, row(2) + 2, 54, 24);
+            speech[j].setBounds(230 + j * 58, row(7) + 2, 54, 24);
+        }
+        fullHarmonics.setBounds(466, row(2) + 2, 60, 24);
         for (int i = 0; i < 4; ++i)
-            levels[i].setBounds(230, row(3 + i) + 3, 240, 26);
+            levels[i].setBounds(230, row(3 + i) + 2, 240, 24);
+        for (int i = 0; i < 3; ++i)
+            times[i].setBounds(230 + i * 100, row(8) + 2, 96, 24);
         capture.setBounds(570, 226, 220, 40);
         again.setBounds(570, 276, 106, 34);
         discard.setBounds(684, 276, 106, 34);
@@ -397,8 +431,9 @@ private:
     int lastRate = 0;
 
     // Full repair.
-    TextButton modeLive, modeFull, repairs[2], mains[4], capture, again, discard;
-    Slider levels[4];
+    TextButton modeLive, modeFull, repairs[2], mains[4], speech[4], capture, again, discard;
+    Slider levels[4], times[3];
+    std::unique_ptr<Tree::SliderAttachment> timeLinks[3];
     ComboBox fullHarmonics;
     std::unique_ptr<Tree::SliderAttachment> levelLinks[4];
     std::unique_ptr<Tree::ButtonAttachment> repairLinks[2];
@@ -423,7 +458,7 @@ private:
         const auto now = processor.studioStatus();
         const bool busy = now.state == Studio::State::armed || now.state == Studio::State::capturing;
         const auto c = processor.fullSettings();
-        if (!busy && !(c.declip || c.glitch || c.hum || c.mouth || c.plosive || c.sibilance))
+        if (!busy && !(c.declip || c.glitch || c.hum || c.mouth || c.plosive || c.sibilance || c.speech))
             return flash(tr("Turn on at least one repair first.", u8"請先啟用至少一項修復。"), true);
         setPlain(id::capture, busy ? 0.0f : 1.0f);
         notice.clear();
@@ -434,7 +469,14 @@ private:
     {
         const String names[] { tr("Declip", u8"削波修復"), tr("Glitch repair", u8"Glitch 修復"),
                                tr("Mains hum", u8"電流嗡聲"), tr("Mouth clicks", u8"嘴音"),
-                               tr("Plosives", u8"噴麥"), tr("Sibilance", u8"齒音") };
+                               tr("Plosives", u8"噴麥"), tr("Sibilance", u8"齒音"),
+                               tr("Keep speech only", u8"只保留人聲") };
+        return names[index];
+    }
+
+    String timeLabel(int index) const
+    {
+        const String names[] { tr("Pre", u8"前"), tr("Post", u8"後"), tr("Gap", u8"停頓") };
         return names[index];
     }
 
@@ -523,21 +565,23 @@ private:
         using State = Studio::State;
         panel(g, { 22, 68, 518, 265 }, surface, edge, 12);
         const String labels[] { moduleName(0), moduleName(1), moduleName(2), tr("Hum reduction", u8"嗡聲衰減量"),
-                                moduleName(3), moduleName(4), moduleName(5) };
-        for (int i = 0; i < 7; ++i)
+                                moduleName(3), moduleName(4), moduleName(5), moduleName(6),
+                                tr("Speech margins", u8"人聲前後保留") };
+        for (int i = 0; i < 9; ++i)
         {
-            const int y = 76 + i * 36;
-            text(g, labels[i], { 38, y, 186, 32 }, 14.5f, i == 3 ? quiet : ink, i != 3);
-            if (i >= 3)
+            const int y = 75 + i * 28;
+            const bool detail = i == 3 || i == 8;
+            text(g, labels[i], { 38, y, 186, 28 }, 14, detail ? quiet : ink, !detail);
+            if (i >= 3 && i <= 6)
             {
                 const bool on = levels[i - 3].isEnabled() && levels[i - 3].getValue() > 0;
                 const auto value = on || i == 3 ? String(roundToInt(levels[i - 3].getValue() * 100.0)) + "%" : tr("Off", u8"關閉");
-                text(g, value, { 474, y, 52, 32 }, 14, on ? violet : quiet, true, Justification::centredRight);
+                text(g, value, { 474, y, 52, 28 }, 14, on ? violet : quiet, true, Justification::centredRight);
             }
             if (i > 0)
             {
                 g.setColour(edge.withAlpha(0.6f));
-                g.fillRect(38, y - 2, 488, 1);
+                g.fillRect(38, y, 488, 1);
             }
         }
 
@@ -554,10 +598,10 @@ private:
         else if (take.state == State::ready)
             for (int i = 0; i < Studio::moduleCount; ++i)
             {
-                const int x = 570 + (i % 2) * 112, y = 158 + (i / 2) * 21;
+                const int x = 570 + (i % 2) * 112, y = 155 + (i / 2) * 17;
                 const int n = take.fixes[static_cast<size_t>(i)];
-                text(g, moduleName(i), { x, y, 78, 20 }, 12.5f, n > 0 ? ink : quiet);
-                text(g, String(n), { x + 78, y, 26, 20 }, 12.5f, n > 0 ? mint : quiet, true, Justification::centredRight);
+                text(g, moduleName(i), { x, y, 78, 17 }, 12, n > 0 ? ink : quiet);
+                text(g, String(n), { x + 78, y, 26, 17 }, 12, n > 0 ? mint : quiet, true, Justification::centredRight);
             }
     }
 
@@ -643,6 +687,26 @@ private:
             mains[j].setButtonText(mainsText[j]);
             mains[j].setTitle(String("Full hum ") + mainsTitle[j]);
         }
+        const String speechText[] { tr("Off", u8"關閉"), tr("Low", u8"低"), tr("Mid", u8"中"), tr("High", u8"高") };
+        const char* speechTitle[] { "Off", "Low", "Mid", "High" };
+        for (int j = 0; j < 4; ++j)
+        {
+            speech[j].setButtonText(speechText[j]);
+            speech[j].setTitle(String("Full speech ") + speechTitle[j]);
+            if (j > 0)
+                speech[j].setTooltip(tr("Silence everything that is not speech. Higher keeps quieter speech.",
+                                        u8"把人聲以外的段落靜音。靈敏度越高，越能保留小聲的人聲。"));
+        }
+        const char* timeTitles[] { "Full speech lead-in", "Full speech tail", "Full shortest pause removed" };
+        const String timeTips[] { tr("Time kept before each phrase.", u8"每段人聲之前保留的時間。"),
+                                  tr("Time kept after each phrase.", u8"每段人聲之後保留的時間。"),
+                                  tr("Pauses shorter than this stay in.", u8"比這更短的停頓會保留。") };
+        for (int i = 0; i < 3; ++i)
+        {
+            times[i].setTitle(timeTitles[i]);
+            times[i].setTooltip(timeTips[i]);
+            times[i].updateText();
+        }
         mains[1].setTooltip(tr("Find the mains frequency from the captured audio.", u8"從擷取的音訊偵測電流頻率。"));
         fullHarmonics.setTitle("Full harmonics");
         fullHarmonics.setTooltip(tr("Number of filtered tones, including the fundamental.", u8"包含基頻在內的濾除頻率數。"));
@@ -691,7 +755,8 @@ private:
             for (auto& option : group)
                 option.setVisible(!full);
         for (auto* control : std::initializer_list<Component*> { &repairs[0], &repairs[1], &mains[0], &mains[1], &mains[2],
-                 &mains[3], &fullHarmonics, &levels[0], &levels[1], &levels[2], &levels[3], &capture, &again, &discard })
+                 &mains[3], &fullHarmonics, &levels[0], &levels[1], &levels[2], &levels[3], &speech[0], &speech[1],
+                 &speech[2], &speech[3], &times[0], &times[1], &times[2], &capture, &again, &discard })
             control->setVisible(full);
         // A and B hold live settings.
         for (auto* control : std::initializer_list<Component*> { &slotA, &slotB, &copy })
@@ -700,6 +765,15 @@ private:
         for (int j = 0; j < 4; ++j)
             mains[j].setToggleState(j == mainsIndex, dontSendNotification);
         fullHarmonics.setEnabled(chain.hum);
+        const int speechIndex = !chain.speech ? 0 : chain.speechParams.sensitivity == "low" ? 1
+                              : chain.speechParams.sensitivity == "high" ? 3 : 2;
+        for (int j = 0; j < 4; ++j)
+            speech[j].setToggleState(j == speechIndex, dontSendNotification);
+        for (auto& time : times)
+        {
+            time.setEnabled(chain.speech);
+            time.setAlpha(chain.speech ? 1.0f : 0.45f);
+        }
         levels[0].setEnabled(chain.hum);
         levels[0].setAlpha(chain.hum ? 1.0f : 0.45f);
         for (int i = 0; i < 2; ++i)
@@ -749,7 +823,11 @@ private:
         const int settingsHash = c.declip + 2 * c.glitch + 4 * c.hum + 8 * c.mouth + 16 * c.plosive + 32 * c.sibilance
             + 64 * c.humParams.harmonics + 1024 * c.humParams.strength + 131072 * (c.humParams.frequency == "50")
             + 262144 * (c.humParams.frequency == "60");
+        const int speechHash = !c.speech ? 0 : 1 + (c.speechParams.sensitivity == "low") + 2 * (c.speechParams.sensitivity == "high")
+            + 4 * c.speechParams.padBeforeMs + 4096 * c.speechParams.padAfterMs + 4194304 * (c.speechParams.minGapMs % 500)
+            + 13 * c.speechParams.minGapMs;
         return h ^ (settingsHash * 31) ^ (c.mouthStrength * 7919) ^ (c.plosiveStrength * 104729) ^ (c.sibilanceStrength * 1299709)
+             ^ (speechHash * 15485863)
              ^ (now.state == Studio::State::ready && processor.repairOutdated() ? 0x5a5a5a : 0);
     }
 
@@ -852,7 +930,7 @@ private:
         const auto message = result == Error::autoFrequency
             ? tr("Pick 50 or 60 Hz in the web preset. Auto needs offline analysis.", u8"自動偵測需離線分析，請先在網頁預設選 50 或 60 Hz。")
             : result == Error::unsupportedModule && full
-            ? tr("Denoise and keep-speech-only run only in the offline app.", u8"降噪和只保留人聲僅能在離線版使用。")
+            ? tr("Background repair runs only in the offline app.", u8"背景修復僅能在離線版使用。")
             : result == Error::unsupportedModule
             ? tr("Live mode takes mains hum, plosives and sibilance. Switch to Full for the rest.", u8"即時模式只接受電流嗡聲、噴麥和齒音，其餘請切換到完整模式。")
             : result == Error::noRepair

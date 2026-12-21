@@ -32,6 +32,10 @@ inline constexpr auto fullHumAmount = "fullHumAmount";
 inline constexpr auto fullMouth = "fullMouth";
 inline constexpr auto fullPlosive = "fullPlosive";
 inline constexpr auto fullSibilance = "fullSibilance";
+inline constexpr auto fullSpeech = "fullSpeech";
+inline constexpr auto fullPadBefore = "fullPadBefore";
+inline constexpr auto fullPadAfter = "fullPadAfter";
+inline constexpr auto fullMinGap = "fullMinGap";
 }
 
 class VoicePlugin final : public juce::AudioProcessor, private juce::Timer
@@ -97,7 +101,8 @@ private:
     {
         std::atomic<float> *mains, *harmonics, *hum, *plosive, *sibilance, *mix, *difference, *bypass;
         std::atomic<float> *full, *capture, *fullDeclip, *fullGlitch, *fullHum, *fullHarmonics, *fullHumAmount,
-                           *fullMouth, *fullPlosive, *fullSibilance;
+                           *fullMouth, *fullPlosive, *fullSibilance, *fullSpeech, *fullPadBefore,
+                           *fullPadAfter, *fullMinGap;
     };
     const Values values;
     std::atomic<float> peakIn { 0 }, peakOut { 0 }, reduction { 0 };

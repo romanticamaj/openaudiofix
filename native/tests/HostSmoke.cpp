@@ -273,7 +273,15 @@ int exerciseControls()
             "Full repair settings");
     lookup<juce::TextButton>(*editor, "Full hum Auto")->onClick();
     require(voice.fullSettings().humParams.frequency == "auto" && fullOrder->isEnabled(), "Automatic mains frequency");
-    declip->setToggleState(false, juce::sendNotificationSync);
+    auto* tail = lookup<juce::Slider>(*editor, "Full speech tail");
+    require(tail && !tail->isEnabled() && !voice.fullSettings().speech, "Speech margins without keep speech only");
+    lookup<juce::TextButton>(*editor, "Full speech High")->onClick();
+    tail->setValue(240, juce::sendNotificationSync);
+    chain = voice.fullSettings();
+    require(tail->isEnabled() && chain.speech && chain.speechParams.sensitivity == "high" && chain.speechParams.padAfterMs == 240
+            && chain.speechParams.padBeforeMs == 50 && chain.speechParams.minGapMs == 300, "Keep speech only settings");
+    // The test signal is a tone, which keep speech only would silence.
+    lookup<juce::TextButton>(*editor, "Full speech Off")->onClick();
     lookup<juce::TextButton>(*editor, "Full hum 60 Hz")->onClick();
     captureTake(voice, 2.0);
     require(waitFor([&] { return button("Repair again").isEnabled() && button("Clear").isEnabled(); }), "Take controls");
@@ -339,7 +347,7 @@ int run(const juce::StringArray& argv)
     if (full)
     {
         afix::core::ChainSettings chain;
-        chain.hum = chain.mouth = chain.plosive = chain.sibilance = true;
+        chain.declip = chain.glitch = chain.hum = chain.mouth = chain.plosive = chain.sibilance = true;
         chain.humParams.frequency = "60";
         chain.plosiveStrength = 55;
         chain.sibilanceStrength = 45;

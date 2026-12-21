@@ -117,8 +117,8 @@ Error decodeChain(const juce::String& json, core::ChainSettings& destination)
         if (!module.isString())
             return Error::invalid;
         const auto name = module.toString();
-        // Denoise and keep-speech-only need neural models that the plug-in does not carry.
-        if (!juce::StringArray { "declip", "glitch", "hum", "mouth", "plosive", "sibilance" }.contains(name))
+        // Denoise needs a neural model that the plug-in does not carry.
+        if (!juce::StringArray { "declip", "glitch", "hum", "mouth", "plosive", "sibilance", "speech" }.contains(name))
             return Error::unsupportedModule;
         if (seen.contains(name))
             return Error::invalid;
@@ -126,6 +126,23 @@ Error decodeChain(const juce::String& json, core::ChainSettings& destination)
         const auto opts = params.getProperty(name, object());
         if (!opts.isObject())
             return Error::invalid;
+        if (name == "speech")
+        {
+            for (const auto& item : opts.getDynamicObject()->getProperties())
+                if (!juce::StringArray { "sensitivity", "pad_before_ms", "pad_after_ms", "min_gap_ms" }
+                         .contains(item.name.toString()))
+                    return Error::invalid;
+            const auto sensitivity = opts.getProperty("sensitivity", "mid");
+            const auto before = opts.getProperty("pad_before_ms", 50), after = opts.getProperty("pad_after_ms", 100);
+            const auto gap = opts.getProperty("min_gap_ms", 300);
+            if (!sensitivity.isString() || !juce::StringArray { "low", "mid", "high" }.contains(sensitivity.toString())
+                || !integer(before, 0, 1000) || !integer(after, 0, 1000) || !integer(gap, 0, 2000))
+                return Error::invalid;
+            next.speech = true;
+            next.speechParams = { sensitivity.toString().toStdString(), static_cast<int>(before),
+                                  static_cast<int>(after), static_cast<int>(gap) };
+            continue;
+        }
         const bool levelled = name != "declip" && name != "glitch";
         for (const auto& item : opts.getDynamicObject()->getProperties())
             if (!(levelled && item.name == juce::Identifier("strength"))
@@ -174,7 +191,11 @@ Error encodeChain(const core::ChainSettings& settings, juce::String name, juce::
     if (!validName(name) || settings.humParams.harmonics < 1 || settings.humParams.harmonics > 8
         || !level(settings.humParams.strength) || !level(settings.mouthStrength)
         || !level(settings.plosiveStrength) || !level(settings.sibilanceStrength)
-        || !juce::StringArray { "auto", "50", "60" }.contains(juce::String(settings.humParams.frequency)))
+        || !juce::StringArray { "auto", "50", "60" }.contains(juce::String(settings.humParams.frequency))
+        || !juce::StringArray { "low", "mid", "high" }.contains(juce::String(settings.speechParams.sensitivity))
+        || settings.speechParams.padBeforeMs < 0 || settings.speechParams.padBeforeMs > 1000
+        || settings.speechParams.padAfterMs < 0 || settings.speechParams.padAfterMs > 1000
+        || settings.speechParams.minGapMs < 0 || settings.speechParams.minGapMs > 2000)
         return Error::invalid;
     juce::Array<juce::var> modules;
     auto params = object();
@@ -198,6 +219,16 @@ Error encodeChain(const core::ChainSettings& settings, juce::String name, juce::
     if (settings.mouth) add("mouth", settings.mouthStrength);
     if (settings.plosive) add("plosive", settings.plosiveStrength);
     if (settings.sibilance) add("sibilance", settings.sibilanceStrength);
+    if (settings.speech)
+    {
+        auto opts = object();
+        opts.getDynamicObject()->setProperty("sensitivity", juce::String(settings.speechParams.sensitivity));
+        opts.getDynamicObject()->setProperty("pad_before_ms", settings.speechParams.padBeforeMs);
+        opts.getDynamicObject()->setProperty("pad_after_ms", settings.speechParams.padAfterMs);
+        opts.getDynamicObject()->setProperty("min_gap_ms", settings.speechParams.minGapMs);
+        modules.add(juce::var("speech"));
+        params.getDynamicObject()->setProperty("speech", opts);
+    }
     if (modules.isEmpty())
         return Error::noRepair;
     auto root = object();

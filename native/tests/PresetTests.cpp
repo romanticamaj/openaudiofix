@@ -151,7 +151,7 @@ void checkPresets()
 void checkState()
 {
     VoicePlugin source, destination;
-    check(source.getParameters().size() == 20, "Expected eight live and twelve full repair parameters");
+    check(source.getParameters().size() == 24, "Expected eight live and sixteen full repair parameters");
     juce::MemoryBlock saved;
     const auto restore = [&](const juce::MemoryBlock& data)
     {
@@ -259,7 +259,8 @@ void checkState()
     mutate([&](auto& xml)
     {
         for (const char* id : { "full", "capture", "progress", "status", "fullDeclip", "fullGlitch", "fullHum",
-                                "fullHarmonics", "fullHumAmount", "fullMouth", "fullPlosive", "fullSibilance" })
+                                "fullHarmonics", "fullHumAmount", "fullMouth", "fullPlosive", "fullSibilance", "fullSpeech",
+                                "fullPadBefore", "fullPadAfter", "fullMinGap" })
             xml.removeChildElement(parameter(xml, id), true);
         xml.removeChildElement(xml.getChildByName("Studio"), true);
     });
@@ -283,8 +284,49 @@ void checkState()
     check(!destination.usesChinese(), "Legacy session should default to English");
 }
 
-// One independent native fixture followed by one result per Python JSON line.
-// This runs the production codec in both directions without a second JUCE build.
+// Full mode exchanges whole chains with the offline app.
+void checkChains()
+{
+    using afix::core::ChainSettings;
+    ChainSettings chain;
+    chain.declip = chain.glitch = chain.hum = chain.mouth = chain.speech = true;
+    chain.humParams = { "auto", 3, 70 };
+    chain.mouthStrength = 40;
+    chain.speechParams = { "high", 20, 250, 1500 };
+    String json;
+    check(afix::preset::encodeChain(chain, "Everything", json) == Error::none, "Chain export");
+    ChainSettings back;
+    check(afix::preset::decodeChain(json, back) == Error::none, "Chain import");
+    check(back.declip && back.glitch && back.hum && back.mouth && !back.plosive && !back.sibilance && back.speech
+          && back.humParams.frequency == "auto" && back.humParams.harmonics == 3 && back.humParams.strength == 70
+          && back.mouthStrength == 40 && back.speechParams.sensitivity == "high" && back.speechParams.padBeforeMs == 20
+          && back.speechParams.padAfterMs == 250 && back.speechParams.minGapMs == 1500, "Chain round trip");
+    check(afix::preset::decodeChain(String(R"({"name":"x","modules":["speech"]})"), back) == Error::none
+          && back.speech && back.speechParams.sensitivity == "mid" && back.speechParams.padBeforeMs == 50
+          && back.speechParams.padAfterMs == 100 && back.speechParams.minGapMs == 300, "Speech defaults");
+    const auto refuse = [&](const char* text, Error expected)
+    {
+        ChainSettings untouched;
+        untouched.plosive = true;
+        check(afix::preset::decodeChain(String(text), untouched) == expected && untouched.plosive && !untouched.speech,
+              std::string("Chain preset should be refused: ") + text);
+    };
+    refuse(R"({"name":"x","modules":["denoise"]})", Error::unsupportedModule);
+    refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"sensitivity":"max"}}})", Error::invalid);
+    refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"pad_before_ms":1001}}})", Error::invalid);
+    refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"min_gap_ms":2.5}}})", Error::invalid);
+    refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"strength":50}}})", Error::invalid);
+    refuse(R"({"name":"x","modules":["declip"],"params":{"declip":{"strength":50}}})", Error::invalid);
+
+    // The values reach the parameters and come back unchanged.
+    VoicePlugin voice;
+    voice.applyFullSettings(chain);
+    const auto applied = voice.fullSettings();
+    check(applied.speech && applied.speechParams.sensitivity == "high" && applied.speechParams.padBeforeMs == 20
+          && applied.speechParams.padAfterMs == 250 && applied.speechParams.minGapMs == 1500 && applied.declip
+          && applied.glitch && applied.humParams.harmonics == 3, "Chain settings through the parameters");
+}
+
 void checkComparison()
 {
     VoicePlugin source, restored;
@@ -337,6 +379,8 @@ void checkComparison()
     expectSettings(restored.settings(), {}, "Single-slot session stale B");
 }
 
+// One independent native fixture followed by one result per Python JSON line.
+// This runs the production codec in both directions without a second JUCE build.
 void exchange()
 {
     const auto write = [](const String& json)
@@ -376,6 +420,7 @@ int runPresetTests(const juce::StringArray& args)
     check(args.size() == 1, "Usage: afix_editor_snapshot --preset-tests [--exchange]");
     checkPresets();
     checkState();
+    checkChains();
     checkComparison();
     std::cout << "PASS shared presets and DAW session state\n";
     return 0;

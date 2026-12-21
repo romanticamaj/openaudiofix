@@ -1,41 +1,86 @@
-# OpenAudioFix Voice 0.1.0
+# OpenAudioFix Voice 1.0.0
 
-[繁體中文](README.zh-TW.md) · [Shared presets](presets/) · [Signal path](dsp/VoiceProcessor.cpp)
+[繁體中文](README.zh-TW.md) · [Shared presets](presets/) · [Live signal path](dsp/VoiceProcessor.cpp) · [Repair core](core/)
 
-A mono or stereo speech insert for mains hum, plosives and sibilance. Voice runs inside the DAW. It needs no Python server, network, GPU or Docker at playback. **[Download the Windows x64 VST3](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)**, an unsigned evaluation build.
+A mono or stereo plug-in for speech tracks, for Windows and macOS. It has two modes.
 
-![OpenAudioFix Voice with the 60 Hz starting point, plosives at 55% and sibilance at 45%](../docs/screenshots/voice-en.png)
+- **Live** reduces mains hum, plosives and sibilance while you play, with no added latency.
+- **Full** runs the repairs of the offline app inside the DAW and gives the same result as the app: declip, glitch repair, mains hum with automatic frequency, mouth clicks, plosives, sibilance and keep speech only.
 
-## Try it on Windows x64
+Voice needs no Python, server, network, GPU or Docker. **[Download it from the release page](https://github.com/romanticamaj/openaudiofix/releases)**: a VST3 for Windows x64, and a VST3 and Audio Unit for macOS 11 or later on Apple silicon and Intel.
 
-1. Download `OpenAudioFix-Voice-0.1.0-Windows-x64.zip` from the [release page](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0) and check it against the `.sha256` file beside it. Extract first and close the DAW. Copy the **whole** `OpenAudioFix Voice.vst3` directory to `%LOCALAPPDATA%\Programs\Common\VST3`. If necessary, add that location to the host's scan paths or use `C:\Program Files\Common Files\VST3`. Keep one copy. Back up an existing version before replacing it. [VST3 locations](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)
-2. Rescan VST3 and insert **OpenAudioFix Voice** on a voice track. Missing `MSVCP140` or `VCRUNTIME140`? Check Microsoft's [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
-3. The initial state passes audio through. Choose **Presets → Spoken word**. For stable mains noise, use the 50 or 60 Hz starting point and adjust the harmonic count. Check low notes for unwanted changes.
-4. **A → B** overwrites B with the current repairs and mix. Select B, adjust it, then switch between A and B to compare. These changes notify the host, so check automation write mode first.
-5. **Difference** plays the original minus the current mix. If whole words come through, try less processing. **Bypass** takes priority and returns the original signal. Turn both off before a final render.
-6. To uninstall, close the host and remove the bundle you copied. Sessions using Voice still need it to reproduce the result.
+![OpenAudioFix Voice in Full mode with a repaired take](../docs/screenshots/voice-full-en.png)
 
-## Controls and saved state
+## Install
+
+**Windows x64.** Download `OpenAudioFix-Voice-1.0.0-Windows-x64.zip` and check it against the `.sha256` file beside it. Extract it and close the DAW. Copy the **whole** `OpenAudioFix Voice.vst3` directory to `C:\Program Files\Common Files\VST3`, or to `%LOCALAPPDATA%\Programs\Common\VST3` and add that folder to the host's scan paths. Keep one copy. If `MSVCP140` or `VCRUNTIME140` is missing, install Microsoft's [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+
+**macOS.** Download `OpenAudioFix-Voice-1.0.0-macOS-universal.zip`. Copy `OpenAudioFix Voice.vst3` to `~/Library/Audio/Plug-Ins/VST3` and `OpenAudioFix Voice.component` to `~/Library/Audio/Plug-Ins/Components`. An archive that Apple has not notarised is blocked after a download from the web. The release notes say whether a build is notarised. If it is not, remove the quarantine mark in Terminal and rescan:
+
+```sh
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"OpenAudioFix Voice.vst3"
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"OpenAudioFix Voice.component"
+```
+
+Rescan plug-ins and insert **OpenAudioFix Voice** on a voice track. The initial state passes audio through. To uninstall, close the host and remove what you copied. Sessions that use Voice still need it.
+
+## Live mode
+
+![OpenAudioFix Voice in Live mode with the 60 Hz starting point, plosives at 55% and sibilance at 45%](../docs/screenshots/voice-en.png)
+
+1. Choose **Presets → Spoken word**. For stable mains noise, use the 50 or 60 Hz starting point and adjust the harmonic count. Check low notes for unwanted changes.
+2. **A → B** overwrites B with the current repairs and mix. Select B, adjust it, then switch between A and B to compare. These changes notify the host, so check automation write mode first.
+3. **Difference** plays the original minus the current mix. If whole words come through, try less processing. **Bypass** takes priority and returns the original signal. Turn both off before a final render.
 
 | Automation | What it does |
 |---|---|
 | Mains, Harmonics, Hum reduction | Off, 50 Hz or 60 Hz. The count includes the fundamental, from 1 to 8. Fixed notches may affect sustained musical notes. |
 | Plosives, Sibilance | Dynamic attenuation of low-frequency bursts and sustained noisy consonants. Light is 35%, Strong is 70%. Sibilance requires a sample rate of at least 12 kHz. |
-| Mix, Difference, Bypass | Blend dry to wet, audition what changed and check the original. With no change, Difference is silent. |
+| Mix, Difference, Bypass | Blend dry to wet, audition what changed and check the original. With no change, Difference is silent. Both modes use these three. |
 
-The two meters show the largest sample peak across channels in dBFS. Check final loudness and true peak in the host. The processor reports zero added samples. The device and host still buffer audio. The plug-in reports a four-second tail to accommodate the decay after a sustained mains tone stops. An automatic render-tail setting in your DAW may extend the exported file. Controls ramp for about 10 ms. The detectors use past samples and can miss the start of short events.
+The two meters show the largest sample peak across channels in dBFS. Check final loudness and true peak in the host. The plug-in reports zero added samples and a four-second tail for the decay after a sustained mains tone stops. Controls ramp for about 10 ms. The live detectors use past samples only, so they can miss the start of a short event and their result differs from the offline app's. Use Full mode when the result has to match.
 
-- **DAW session** saves all eight parameters, language, selected A/B slot and the other slot's repairs and mix. Both slots share monitoring switches.
-- **Presets → Export JSON** saves just the current repair controls. Choose a `.json` filename to set the preset name. Enable at least one repair first.
-- **Presets → Import JSON** accepts UTF-8 v1 files up to 64 KiB. Use only `hum`, `plosive` or `sibilance`, with manual `"50"` or `"60"` for hum. Auto detection and other modules require offline analysis. Rejected imports leave the current settings intact. A successful import resets Mix to 100% and clears Difference and Bypass.
-- The [four examples](presets/) work with the web app and CLI. The real-time and offline detectors have different timing and gain curves. Their audio can differ with identical settings.
+## Full mode
+
+The offline repairs look at the whole recording, forwards and backwards. A plug-in only sees audio as the host plays it, so Full mode works in two passes.
+
+1. Press **Full**, then choose the repairs. Each one has the same settings as in the app.
+2. Press **Capture** and play the part once from its start to its end. Stop the host, or press **Stop and repair**. The capture is the audio that reaches the plug-in, after the plug-ins before it on the track.
+3. The repair runs in the background and shows its progress. An offline bounce is captured as well, as fast as the host renders.
+4. From then on, playing that part plays the repaired take in its place, at any block size and from any position. Outside the captured range, and wherever a repair changed nothing, the track passes through untouched.
+
+**Repair again** applies changed settings to the audio already captured. **Clear** removes the take. The take summary lists how many places each repair fixed.
+
+| Repair | Settings | Notes |
+|---|---|---|
+| Declip | on or off | Rebuilds peaks flattened by too much input gain. Peaks may then exceed 0 dBFS. |
+| Glitch repair | on or off | Fixes ticks and skips where samples were lost. |
+| Mains hum | Off, Auto, 50 Hz, 60 Hz. Harmonics 1 to 8. Reduction 0 to 100%. | Auto finds the frequency in the capture. It reports no fix when it finds no steady hum. |
+| Mouth clicks, Plosives, Sibilance | 0 to 100%. 0% is off. | The same detectors as the app, which look ahead as well as back. |
+| Keep speech only | Off, Low, Mid, High sensitivity. Padding before and after, shortest gap. | Fades out everything between speech. Difference plays what was removed. |
+
+Things to know:
+
+- **The result matches the offline app.** A host works with 32-bit samples, so the comparison is made on those. The [parity gate](#the-parity-gate) checks it on every change.
+- **The take belongs to the audio it was captured from.** If the track changes, or a plug-in before Voice changes, the status line says that the track no longer matches. Capture again. The same goes for a new sample rate or channel count.
+- **Takes are stored on this computer.** The DAW project remembers which take it uses. Only the samples a repair changed are stored, in `%APPDATA%\OpenAudioFix\Voice\takes` on Windows and `~/Library/Application Support/OpenAudioFix/Voice/takes` on macOS. After moving a project to another computer, capture again. A take that a saved project has used is never deleted by the plug-in. Empty the folder yourself when the projects that used it are gone.
+- **One continuous pass.** A loop, a jump or a stop ends the capture. A capture can hold 30 minutes of mono or 15 minutes of stereo at 48 kHz. A longer pass is repaired up to that point and the rest plays unrepaired.
+- **Mix, Difference and Bypass work on the take.** At 100% Mix the stored samples are played as they are.
+- **Background repair** (the GPU denoiser) stays in the offline app. Its model needs PyTorch and several hundred megabytes of weights, which do not fit a plug-in.
+
+Hosts can automate **Full repair** (the mode) and **Capture**. **Repair status** and **Repair progress** are read-only. The repair choices are parameters too, saved with the session, but they cannot be automated: changing them mid-song would not change a take that already exists.
+
+## Presets and saved state
+
+- **DAW session** saves every parameter of both modes, the language, the selected A/B slot, the other slot's repairs and mix, and which take Full mode plays. Sessions saved by 0.1.0 open in Live mode with their settings intact.
+- **Presets → Export JSON** saves the repair controls of the mode you are in. Choose a `.json` filename to set the preset name. Enable at least one repair first.
+- **Presets → Import JSON** accepts UTF-8 v1 files up to 64 KiB. Live mode takes `hum` with a fixed `"50"` or `"60"`, `plosive` and `sibilance`. Full mode takes every module of the app except `denoise`. A rejected import leaves the current settings intact.
+- The [four examples](presets/) work in both modes, in the web app and in the CLI.
 - Optional `.vstpreset` files restore the plug-in state. Load `.RfxChain` examples in REAPER's FX window after installing Voice. These chain files refer to the Windows VST3 by its registered ID.
-
-For declipping, dropout repair, mouth clicks, GPU background repair and speech analysis, use the offline app.
 
 ## Build from the repository root
 
-Use CMake 3.22+ with a C and C++17 toolchain. On Windows, an x64 Developer Command Prompt for Visual Studio 2022 with Desktop development with C++ works. The first full configuration downloads and verifies JUCE 9.0.7. The local evaluation ZIP picks up its verified vendor archive automatically. For a separate checkout with an extracted framework, add `-DFETCHCONTENT_SOURCE_DIR_JUCE:PATH=<absolute-path-to-extracted-JUCE>`. Builds leave the system plug-in folders alone.
+Use CMake 3.22+ with a C and C++17 toolchain: Visual Studio 2022 with Desktop development with C++ on Windows, Xcode command line tools on macOS. The first full configuration downloads and verifies JUCE 9.0.7. The release ZIP picks up its own vendor archive. For a separate checkout with an extracted framework, add `-DFETCHCONTENT_SOURCE_DIR_JUCE:PATH=<absolute-path-to-extracted-JUCE>`. Builds leave the system plug-in folders alone.
 
 ```sh
 cmake --preset native
@@ -43,9 +88,9 @@ cmake --build --preset native --parallel 2
 ctest --preset native
 ```
 
-The Windows bundle is at `build/native/native/plugin/OpenAudioFixPlugin_artefacts/Release/VST3/OpenAudioFix Voice.vst3`. CMake also declares AU on macOS. The current local validation covers Windows x64 VST3. For Linux see the [JUCE dependencies](https://github.com/juce-framework/JUCE/blob/9.0.7/docs/Linux%20Dependencies.md). On a headless runner use `xvfb-run -a ctest --preset native`.
+The bundles are in `build/native/native/plugin/OpenAudioFixPlugin_artefacts/Release/`, under `VST3/` and, on macOS, `AU/`. For the release's universal macOS binary, set `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` and `MACOSX_DEPLOYMENT_TARGET=11.0` in the environment before configuring. Linux builds the VST3 for testing; see the [JUCE dependencies](https://github.com/juce-framework/JUCE/blob/9.0.7/docs/Linux%20Dependencies.md) and use `xvfb-run -a ctest --preset native` on a headless runner.
 
-The standalone core has its own network-free build without JUCE.
+The repair core and the live signal path build on their own, without JUCE or a network:
 
 ```sh
 cmake --preset dsp
@@ -53,7 +98,24 @@ cmake --build --preset dsp --parallel 2
 ctest --preset dsp
 ```
 
-The full native build has eight tests, including Unicode paths and the reported tail length. In the full monorepo, pass `-DAFIX_TEST_PYTHON:FILEPATH=<absolute-python-path>` to the native configure command for a ninth test with the offline app's dependencies. Check that the exchange test ran and was not skipped. The dynamic host opens the actual just-built VST3, while the separate snapshot tool renders the editor component without capturing the desktop.
+The native build has eleven tests. They cover the live signal path, both modes through a separate VST3 host, session state from this and the previous version, the editor in both languages and at three sizes, and Unicode paths. Pass `-DAFIX_TEST_PYTHON:FILEPATH=<absolute-python-path>` to the configure command for a twelfth test that exchanges presets with the offline app. Tests write their takes to the build folder, never to your own data folder.
+
+## The parity gate
+
+[`native/core`](core/) is a C++17 port of the offline app's repair modules. The Python engine stays the reference. [`tests/parity`](../tests/parity/) holds the gate that keeps the two the same, and it has to pass before a change to either side is merged.
+
+```sh
+python -m pytest tests/parity -q                                      # public audio
+AFIX_PRIVATE_AUDIO=<folder of WAV files> python -m pytest tests/parity -m private -q
+python tests/check_all.py --native                                    # everything, and the gate may not skip
+```
+
+- **Core.** [`test_core_parity.py`](../tests/parity/test_core_parity.py) runs each recording through both engines for every module, the shared presets and a chain of all modules. The fix lists must be identical, every sample must be within the module's tolerance in [`corpus.py`](../tests/parity/corpus.py), and samples the reference left alone must be bit-identical.
+- **Plug-in.** [`test_plugin_parity.py`](../tests/parity/test_plugin_parity.py) loads the built VST3 in a test host, captures the recording, waits for the repair and plays it back with varying block sizes, timeline positions and a session reload. The output must equal the Python result rounded to 32-bit samples.
+- **Audio.** The public cases are the demo recording, synthetic defects and long sessions at 16, 44.1, 48 and 96 kHz. Your own recordings join the gate through `AFIX_PRIVATE_AUDIO`. They are read in place and never copied or committed.
+- **CI.** The [native workflow](../.github/workflows/native.yml) runs the gate on Windows, macOS and Linux. With `AFIX_REQUIRE_NATIVE=1` a missing build is a failure instead of a skip. On macOS it also checks both architectures, runs Apple's `auval` on the Audio Unit and runs the Intel half under Rosetta.
+
+When a port gets closer, tighten its tolerance. Never loosen one to make a failure pass. A new module is done when it has cases in the corpus that make it act and both tests pass.
 
 ## Optional Windows QA
 
@@ -83,17 +145,21 @@ python native/tests/reaper_batch.py build/reaper-qa --presets build/preset-forma
 python native/tests/reaper_batch.py build/reaper-qa --presets build/preset-formats --verify "$voice"
 ```
 
-For a local evaluation ZIP, use a full Release build with host tests and the complete repository. Make the two verified upstream files available in `build/vendor`. This command neither installs nor publishes anything.
+## Release
+
+`python native/tools/package.py` builds the archive for the system it runs on, from a full Release build with host tests: `OpenAudioFix-Voice-<version>-Windows-x64.zip` or `OpenAudioFix-Voice-<version>-macOS-universal.zip`. It needs the two verified upstream files in `build/vendor`. The script checks the archive, extracts it and loads the extracted plug-in in the test host before it writes anything to `build/dist`. It neither installs nor publishes.
 
 ```powershell
 New-Item -ItemType Directory -Force build/vendor
 Invoke-WebRequest 'https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7' -OutFile build/vendor/JUCE-9.0.7.tar.gz
 Invoke-WebRequest 'https://www.gnu.org/licenses/agpl-3.0.txt' -OutFile build/vendor/AGPL-3.0.txt
-python native/tools/package_windows.py --presets build/preset-formats
+python native/tools/package.py --presets build/preset-formats
 ```
 
-Omit `--presets build/preset-formats` to ship the JSON examples alone. The script verifies the archive and dynamically loads the extracted bundle. The output is in `build/dist`. Use the accompanying SHA256 file to check a copy.
+Omit `--presets build/preset-formats` to ship the JSON examples alone.
+
+The [plug-in release workflow](../.github/workflows/plugin-release.yml) does all of this on Windows and macOS runners: build, CTest, the parity gate, `auval`, packaging. Run it by hand to get the two archives as workflow artifacts. A tag `plugin-v<version>` that matches the version in `CMakeLists.txt` also drafts a GitHub release with both archives for a person to review and publish. With the repository secrets `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY` the macOS plug-ins get a Developer ID signature, and with `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID` and `MACOS_NOTARY_PASSWORD` they are notarised. Without them the macOS build keeps its ad-hoc signature and users remove the quarantine mark as described under [Install](#install). The Windows build is not code-signed.
 
 ## Licensing
 
-Project-authored sources retain the [MIT licence](../LICENSE). JUCE modules are [dual-licensed](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). This local evaluation build uses the AGPLv3 option and includes the native sources, build instructions, framework archive and licence notices. Review the [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html), [JUCE 9 EULA](https://juce.com/legal/juce-9-licence/) and [VST3 SDK terms](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html) before distribution. The Windows x64 ZIP on the [release page](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0) is this AGPLv3 build with its corresponding source. It is unsigned.
+Project-authored sources retain the [MIT licence](../LICENSE). JUCE modules are [dual-licensed](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). The released plug-in uses the AGPLv3 option, and its archive includes the native sources, build instructions, framework archive and licence notices. The repair core carries code from other projects under their own licences, listed in [THIRD_PARTY.md](../THIRD_PARTY.md) with the texts in [`core/third_party`](core/third_party/). Review the [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html), [JUCE 9 EULA](https://juce.com/legal/juce-9-licence/) and [VST3 SDK terms](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html) before redistributing a build of your own.

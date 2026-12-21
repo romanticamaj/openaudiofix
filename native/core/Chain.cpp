@@ -1,5 +1,7 @@
 // Port of openaudiofix/chain.py: modules run in their fixed order.
 
+#include <cmath>
+
 #include "Core.h"
 
 namespace afix::core {
@@ -10,6 +12,11 @@ ChainResult runChain(const Audio& source, int sr, const ChainSettings& settings,
         bool enabled;
         std::function<Result(const Audio&, const Progress&)> run;
     };
+    // Hosts can deliver NaN or infinity. No module defines a result for them, so refuse them here.
+    for (const auto& channel : source)
+        for (double v : channel)
+            if (!std::isfinite(v))
+                throw std::invalid_argument("the audio contains a sample that is not a finite number");
     ChainResult out;
     // default_order in the Python modules: declip 10, glitch 20, hum 23, mouth 25, plosive 26, sibilance 40,
     // speech 90.

@@ -73,6 +73,16 @@ APVTS::ParameterLayout makeLayout()
     amount(id::fullMouth, "Full mouth clicks", 0.0f);
     amount(id::fullPlosive, "Full plosives", 0.0f);
     amount(id::fullSibilance, "Full sibilance", 0.0f);
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID { id::fullSpeech, 2 }, "Full keep speech only",
+        StringArray { "Off", "Low", "Mid", "High" }, 0, AudioParameterChoiceAttributes().withAutomatable(false)));
+    const auto time = [&layout](const char* key, const char* title, int longest, int initial)
+    {
+        layout.add(std::make_unique<AudioParameterInt>(ParameterID { key, 2 }, title, 0, longest, initial,
+            AudioParameterIntAttributes().withAutomatable(false).withLabel("ms")));
+    };
+    time(id::fullPadBefore, "Full speech lead-in", 1000, 50);
+    time(id::fullPadAfter, "Full speech tail", 1000, 100);
+    time(id::fullMinGap, "Full shortest pause removed", 2000, 300);
     return layout;
 }
 
@@ -102,7 +112,9 @@ VoicePlugin::VoicePlugin()
                parameters.getRawParameterValue(id::fullDeclip), parameters.getRawParameterValue(id::fullGlitch),
                parameters.getRawParameterValue(id::fullHum), parameters.getRawParameterValue(id::fullHarmonics),
                parameters.getRawParameterValue(id::fullHumAmount), parameters.getRawParameterValue(id::fullMouth),
-               parameters.getRawParameterValue(id::fullPlosive), parameters.getRawParameterValue(id::fullSibilance) },
+               parameters.getRawParameterValue(id::fullPlosive), parameters.getRawParameterValue(id::fullSibilance),
+               parameters.getRawParameterValue(id::fullSpeech), parameters.getRawParameterValue(id::fullPadBefore),
+               parameters.getRawParameterValue(id::fullPadAfter), parameters.getRawParameterValue(id::fullMinGap) },
       studio([] {})
 {
     repairedWith = fullSettings();
@@ -224,6 +236,12 @@ core::ChainSettings VoicePlugin::fullSettings() const noexcept
     c.mouth = c.mouthStrength > 0;
     c.plosive = c.plosiveStrength > 0;
     c.sibilance = c.sibilanceStrength > 0;
+    const int speech = juce::roundToInt(read(values.fullSpeech));
+    c.speech = speech > 0;
+    c.speechParams.sensitivity = speech == 1 ? "low" : speech == 3 ? "high" : "mid";
+    c.speechParams.padBeforeMs = juce::roundToInt(read(values.fullPadBefore));
+    c.speechParams.padAfterMs = juce::roundToInt(read(values.fullPadAfter));
+    c.speechParams.minGapMs = juce::roundToInt(read(values.fullMinGap));
     return c;
 }
 
@@ -231,7 +249,11 @@ namespace {
 bool same(const core::ChainSettings& a, const core::ChainSettings& b)
 {
     return a.declip == b.declip && a.glitch == b.glitch && a.hum == b.hum && a.mouth == b.mouth
-        && a.plosive == b.plosive && a.sibilance == b.sibilance
+        && a.plosive == b.plosive && a.sibilance == b.sibilance && a.speech == b.speech
+        && (!a.speech || (a.speechParams.sensitivity == b.speechParams.sensitivity
+                          && a.speechParams.padBeforeMs == b.speechParams.padBeforeMs
+                          && a.speechParams.padAfterMs == b.speechParams.padAfterMs
+                          && a.speechParams.minGapMs == b.speechParams.minGapMs))
         && (!a.hum || (a.humParams.frequency == b.humParams.frequency && a.humParams.harmonics == b.humParams.harmonics
                        && a.humParams.strength == b.humParams.strength))
         && (!a.mouth || a.mouthStrength == b.mouthStrength) && (!a.plosive || a.plosiveStrength == b.plosiveStrength)
@@ -262,6 +284,14 @@ void VoicePlugin::applyFullSettings(const core::ChainSettings& c)
     change(id::fullMouth, c.mouth ? c.mouthStrength * 0.01f : 0.0f);
     change(id::fullPlosive, c.plosive ? c.plosiveStrength * 0.01f : 0.0f);
     change(id::fullSibilance, c.sibilance ? c.sibilanceStrength * 0.01f : 0.0f);
+    change(id::fullSpeech, !c.speech ? 0.0f : c.speechParams.sensitivity == "low" ? 1.0f
+                           : c.speechParams.sensitivity == "high" ? 3.0f : 2.0f);
+    if (c.speech)
+    {
+        change(id::fullPadBefore, static_cast<float>(c.speechParams.padBeforeMs));
+        change(id::fullPadAfter, static_cast<float>(c.speechParams.padAfterMs));
+        change(id::fullMinGap, static_cast<float>(c.speechParams.minGapMs));
+    }
 }
 
 bool VoicePlugin::repairOutdated() const

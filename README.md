@@ -16,7 +16,7 @@
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/native.yml"><img alt="Native plug-in build" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/native.yml/badge.svg"></a>
     <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Latest published app release" src="https://img.shields.io/github/v/release/romanticamaj/openaudiofix?color=8b7cf6&label=app"></a>
-    <a href="https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0"><img alt="Voice plug-in 0.1.0" src="https://img.shields.io/badge/Voice%20VST3-0.1.0-8b7cf6"></a>
+    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Voice plug-in 1.0.0" src="https://img.shields.io/badge/Voice%20plug--in-1.0.0-8b7cf6"></a>
     <img alt="Python 3.10 to 3.12" src="https://img.shields.io/badge/python-3.10%E2%80%933.12-8b7cf6">
     <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-8b7cf6"></a>
   </p>
@@ -46,7 +46,7 @@
 | One audio or video file | **New project** in the web app | [Review each edit](#reviewing-a-repair) and save a WAV or a new video. |
 | One mic per speaker | **One multitrack project** | [Align and mix](#sync-and-mix) the tracks or keep each at its own length. |
 | Several episodes | **Independent files** | [Run a batch](#batches-trials-and-delivery), retry failed files and save results in one ZIP. |
-| Live speech in a DAW | [OpenAudioFix Voice](#voice-plug-in) | [Download the Windows VST3](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0) and adjust hum, plosives and sibilance during playback. |
+| A voice track in a DAW | [OpenAudioFix Voice](#voice-plug-in) | [Download the plug-in](https://github.com/romanticamaj/openaudiofix/releases) for Windows or macOS. Adjust hum, plosives and sibilance live, or run the app's repairs on the track with the same result. |
 | A script or a server | [`afix` command line](#command-line) | Scan and repair files without the browser. |
 
 ## Quick start
@@ -191,14 +191,17 @@ When you start a new export, the project keeps only the last successful mix from
 
 ## Voice plug-in
 
-**OpenAudioFix Voice** is a mono or stereo speech insert for mains hum, plosives and sibilance. It runs inside the DAW with no server, network, GPU or Python.
+**OpenAudioFix Voice** is a mono or stereo plug-in for speech tracks on Windows and macOS. It runs inside the DAW with no server, network, GPU or Python.
 
-![OpenAudioFix Voice with a 60 Hz filter and live input and output meters](docs/screenshots/voice-en.png)
+![OpenAudioFix Voice in Full mode with a repaired take](docs/screenshots/voice-full-en.png)
 
-- **[Download Voice 0.1.0 for Windows x64 (VST3)](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)**, an unsigned evaluation build. The ZIP includes presets, sources and licences. [Installation and controls](native/README.md)
-- macOS and Linux build from source with CMake. [Build instructions](native/README.md#build-from-the-repository-root)
-- Compare two settings in A/B, listen to the difference and automate eight controls. The resizable editor supports English and Traditional Chinese.
-- The app, CLI and plug-in exchange [JSON presets](native/presets/) for their three shared controls. Choose a fixed 50 or 60 Hz for hum. The offline app keeps all eight file repair modules.
+- **Live mode** reduces mains hum, plosives and sibilance while you play, with no added latency.
+- **Full mode** runs the app's repairs on the track: declip, glitch repair, mains hum, mouth clicks, plosives, sibilance and keep speech only. Capture the part once, and from then on it plays repaired. The result is the same as the app's, and a [parity gate](native/README.md#the-parity-gate) checks that on every change.
+
+- **[Download Voice 1.0.0](https://github.com/romanticamaj/openaudiofix/releases)**: a VST3 for Windows x64, and a universal VST3 and Audio Unit for macOS 11 or later. Each ZIP includes presets, sources and licences. [Installation and both modes](native/README.md)
+- Compare two live settings in A/B, listen to the difference and automate the controls. The resizable editor supports English and Traditional Chinese.
+- The app, CLI and plug-in exchange [JSON presets](native/presets/). Background repair needs the GPU model and stays in the app.
+- Linux builds from source with CMake for testing. [Build instructions](native/README.md#build-from-the-repository-root)
 
 Web, Python and Docker installations do not compile JUCE. The native build has its own version and tests.
 
@@ -244,7 +247,7 @@ Float WAV keeps peaks above 0 dBFS and may round higher-precision samples. The d
 |---|---|---|
 | Web app and CLI | 0.5.0 plus [unreleased changes](CHANGELOG.md#unreleased) | Build `main` from source |
 | Published app release | 0.2.0 | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases/tag/v0.2.0) and Docker images |
-| Voice plug-in | 0.1.0 evaluation build, Windows x64 VST3 | [Pre-release download](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0) |
+| Voice plug-in | 1.0.0, Windows x64 VST3 and macOS universal VST3 and Audio Unit | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases) |
 
 | Version | Main changes | Public test cases |
 |---|---|---:|

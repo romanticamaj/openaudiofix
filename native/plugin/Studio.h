@@ -20,8 +20,8 @@ class Studio final : private juce::Thread
 public:
     enum class State { empty, armed, capturing, repairing, ready, failed };
     enum class Problem { none, tooShort, tooLong, overflow, noTimeline, engine, missingTake, storage };
-    // Order of the fix counts: declip, glitch, hum, mouth, plosive, sibilance.
-    static constexpr int moduleCount = 6;
+    // Order of the fix counts: declip, glitch, hum, mouth, plosive, sibilance, speech.
+    static constexpr int moduleCount = 7;
     // 30 minutes of mono or 15 minutes of stereo at 48 kHz. The chain holds three
     // double-precision copies while it runs.
     static constexpr juce::int64 maxSamples = 48000LL * 60 * 30;
