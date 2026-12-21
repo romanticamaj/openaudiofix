@@ -2,13 +2,13 @@
 
 [繁體中文](README.zh-TW.md) · [Shared presets](presets/) · [Signal path](dsp/VoiceProcessor.cpp)
 
-A mono or stereo speech insert for mains hum, plosives and sibilance. Voice runs inside the DAW. It needs no Python server, network, GPU or Docker at playback. This is a local evaluation build.
+A mono or stereo speech insert for mains hum, plosives and sibilance. Voice runs inside the DAW. It needs no Python server, network, GPU or Docker at playback. **[Download the Windows x64 VST3](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)**, an unsigned evaluation build.
 
 ![OpenAudioFix Voice with the 60 Hz starting point, plosives at 55% and sibilance at 45%](../docs/screenshots/voice-en.png)
 
 ## Try it on Windows x64
 
-1. Extract first and close the DAW. Copy the **whole** `OpenAudioFix Voice.vst3` directory to `%LOCALAPPDATA%\Programs\Common\VST3`. If necessary, add that location to the host's scan paths or use `C:\Program Files\Common Files\VST3`. Keep one copy. Back up an existing version before replacing it. [VST3 locations](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)
+1. Download `OpenAudioFix-Voice-0.1.0-Windows-x64.zip` from the [release page](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0) and check it against the `.sha256` file beside it. Extract first and close the DAW. Copy the **whole** `OpenAudioFix Voice.vst3` directory to `%LOCALAPPDATA%\Programs\Common\VST3`. If necessary, add that location to the host's scan paths or use `C:\Program Files\Common Files\VST3`. Keep one copy. Back up an existing version before replacing it. [VST3 locations](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)
 2. Rescan VST3 and insert **OpenAudioFix Voice** on a voice track. Missing `MSVCP140` or `VCRUNTIME140`? Check Microsoft's [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
 3. The initial state passes audio through. Choose **Presets → Spoken word**. For stable mains noise, use the 50 or 60 Hz starting point and adjust the harmonic count. Check low notes for unwanted changes.
 4. **A → B** overwrites B with the current repairs and mix. Select B, adjust it, then switch between A and B to compare. These changes notify the host, so check automation write mode first.
@@ -96,4 +96,4 @@ Omit `--presets build/preset-formats` to ship the JSON examples alone. The scrip
 
 ## Licensing
 
-Project-authored sources retain the [MIT licence](../LICENSE). JUCE modules are [dual-licensed](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). This local evaluation build uses the AGPLv3 option and includes the native sources, build instructions, framework archive and licence notices. Review the [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html), [JUCE 9 EULA](https://juce.com/legal/juce-9-licence/) and [VST3 SDK terms](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html) before distribution. This local build is unsigned and unpublished.
+Project-authored sources retain the [MIT licence](../LICENSE). JUCE modules are [dual-licensed](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). This local evaluation build uses the AGPLv3 option and includes the native sources, build instructions, framework archive and licence notices. Review the [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html), [JUCE 9 EULA](https://juce.com/legal/juce-9-licence/) and [VST3 SDK terms](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html) before distribution. The Windows x64 ZIP on the [release page](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0) is this AGPLv3 build with its corresponding source. It is unsigned.

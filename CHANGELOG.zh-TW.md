@@ -12,7 +12,7 @@
 - 支援 A／B 切換與複製、八項參數自動化、可縮放的中英文介面。兩組設定、試聽模式與語言會隨 DAW 狀態保存。
 - 外掛、網頁和命令列可交換[四組 JSON 範例](native/presets/)。遇到不支援的模組、嗡聲自動偵測或損壞的檔案，會保留現有參數。即時版有獨立的訊號處理程式，完整檔案修復、語音分析和 GPU 工作仍使用離線版。
 - 網頁版匯入同名預設時會建議可用的新名稱，可選「另存副本」或取消。原預設不會被覆寫，按「套用」才修改音軌設定。支援包含表情符號在內的 100 字名稱。
-- [原生外掛的建置與測試](native/README.zh-TW.md)獨立版本管理。這次在 Windows x64 驗證 VST3，macOS AU 和 Linux 尚待實機驗證。此版本尚未公開發行。
+- [原生外掛的建置與測試](native/README.zh-TW.md)獨立版本管理。這次在 Windows x64 驗證 VST3，macOS AU 和 Linux 尚待實機驗證。未簽章的 Windows x64 測試版 ZIP（含原始碼與授權文件）放在[外掛發行頁面](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)。
 
 ### 混音交付與審聽效率
 

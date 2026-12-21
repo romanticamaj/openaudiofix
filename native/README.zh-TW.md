@@ -2,13 +2,13 @@
 
 [English](README.md) · [四組共用預設](presets/) · [訊號處理程式](dsp/VoiceProcessor.cpp)
 
-在單聲道或立體聲人聲軌上即時減輕電流嗡聲、噴麥和齒音。外掛與網頁版共用同一個儲存庫和預設格式。播放時完全在 DAW 內執行，不必啟動 Python、伺服器、顯示卡服務或 Docker。這是本機測試版。
+在單聲道或立體聲人聲軌上即時減輕電流嗡聲、噴麥和齒音。外掛與網頁版共用同一個儲存庫和預設格式。播放時完全在 DAW 內執行，不必啟動 Python、伺服器、顯示卡服務或 Docker。**[下載 Windows x64 VST3](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)**，這是未簽章的測試版。
 
 ![OpenAudioFix Voice 繁中介面，A 組啟用 60 Hz 及其諧波，噴麥 55%，齒音 45%](../docs/screenshots/voice-zh-TW.png)
 
 ## 在 Windows x64 試用
 
-1. 解壓縮後關閉 DAW，將**整個** `OpenAudioFix Voice.vst3` 資料夾放到 `%LOCALAPPDATA%\Programs\Common\VST3`。若 DAW 不掃描該處，可把它加入掃描路徑，或改用 `C:\Program Files\Common Files\VST3`。只保留一份。請先備份同名版本。[VST3 標準位置](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)
+1. 從[發行頁面](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)下載 `OpenAudioFix-Voice-0.1.0-Windows-x64.zip`，可用旁邊的 `.sha256` 檔核對。解壓縮後關閉 DAW，將**整個** `OpenAudioFix Voice.vst3` 資料夾放到 `%LOCALAPPDATA%\Programs\Common\VST3`。若 DAW 不掃描該處，可把它加入掃描路徑，或改用 `C:\Program Files\Common Files\VST3`。只保留一份。請先備份同名版本。[VST3 標準位置](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)
 2. 開啟 DAW 並重新掃描 VST3，在人聲音軌插入 **OpenAudioFix Voice**。若顯示缺少 `MSVCP140` 或 `VCRUNTIME140`，參閱 [Microsoft Visual C++ x64 執行階段](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)。
 3. 按右上角「繁中」，從「預設 → 口白」開始。初次載入保留原音，必須開啟一項處理才有差異。
 4. 從 A 開始調整。按 **A → B** 會以目前修復和混合比例覆寫 B。切換到 B 微調，再按 A 或 B 比較同一句話。切換會通知 DAW，錄製自動化時請留意寫入模式。
@@ -62,4 +62,4 @@ ctest --preset dsp
 
 ## 授權與分發
 
-專案自行撰寫的程式沿用 [MIT](../LICENSE)。JUCE 模組可依 [AGPLv3 或 JUCE 商業授權](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md) 使用。這份本機測試組合採 AGPLv3 路徑，封裝含原始碼、建置指令及相依授權。對外分發前請核對 [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html)、[JUCE 9 EULA](https://juce.com/legal/juce-9-licence/) 和 [VST3 SDK 授權](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html)。這次未簽章、未上架。
+專案自行撰寫的程式沿用 [MIT](../LICENSE)。JUCE 模組可依 [AGPLv3 或 JUCE 商業授權](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md) 使用。這份本機測試組合採 AGPLv3 路徑，封裝含原始碼、建置指令及相依授權。對外分發前請核對 [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.en.html)、[JUCE 9 EULA](https://juce.com/legal/juce-9-licence/) 和 [VST3 SDK 授權](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Index.html)。[發行頁面](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0)上的 Windows x64 ZIP 就是這份 AGPLv3 組合，附對應的原始碼，未簽章。

@@ -12,7 +12,7 @@ These notes describe the source tree. Check the published releases for available
 - Compare and copy A/B settings, automate eight controls and restore both settings and the editor language with the session. The resizable editor supports English and Traditional Chinese.
 - Exchange shared [JSON presets](native/presets/) with the app and CLI. Incompatible settings are rejected before changing the active controls. The real-time processor has its own signal path. File repair, speech analysis and GPU jobs stay in the offline app.
 - Import a revised JSON preset in the web app under a new name. Save a copy or cancel without overwriting the original or changing the current track. Both forms accept up to 100 Unicode code points, including emoji.
-- [Native build and testing](native/README.md) have their own version and CMake presets. Windows x64 VST3 was exercised locally. The Apple AU target and Linux builds still need platform verification. No public binary is attached to these notes.
+- [Native build and testing](native/README.md) have their own version and CMake presets. Windows x64 VST3 was exercised locally. The Apple AU target and Linux builds still need platform verification. An unsigned Windows x64 evaluation ZIP with sources and licences is on the [plug-in release page](https://github.com/romanticamaj/openaudiofix/releases/tag/plugin-v0.1.0).
 
 ### Mix delivery and faster review
 
