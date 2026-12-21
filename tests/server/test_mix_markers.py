@@ -189,3 +189,79 @@ def test_marker_mapping_keeps_a_short_interval_at_end_and_limits_long_take_round
         a, b = mix_markers._interval(dict(start=start, end=start + 1), track, control, result)
         expected = 48000 * (second * 1.00013675 - .1286) + 6173
         assert abs(a - expected) <= .5 and b == a + 1
+
+
+def test_each_microphone_can_use_its_own_version_and_only_repaired_ones_carry_markers(client, session):
+    url, ids, config = session
+    host, guest = ("/api/projects/" + i for i in ids)
+    # Mix-wide original; only the guest uses its repair, inverted, drifting and soloed.
+    config = {"source": "original", "tracks": [
+        dict(config["tracks"][0], mute=False),
+        dict(config["tracks"][1], source="processed", invert=True, solo=True)]}
+    saved = client.put(url + "/mix/settings", json=config).json()
+    assert "source" not in saved["tracks"][0] and saved["tracks"][1]["source"] == "processed"
+    task = client.post(url + "/mix", json=config).json()["id"]
+    drain(client)
+    job = client.get(url + "/mix").json()["render"]
+    assert job["state"] == "done" and job["settings"] == saved
+    assert job["markers"]["count"] == 2
+    files = {f["name"]: f["url"] for f in job["files"]}
+    marks = rows(client.get(job["markers"]["url"]))
+    assert [r["stem"] for r in marks] == ["mic-02.wav"] * 2 and {r["in_mix"] for r in marks} == {"yes"}
+    stems = [sf.read(io.BytesIO(client.get(files[name]).content))[0] for name in ("mic-01.wav", "mic-02.wav")]
+    assert not stems[0].any()
+    at = int(marks[0]["mix_start_frame"])
+    assert at == np.argmax(abs(stems[1][:, 0])) and stems[1][at, 0] < -.2
+    mixed, _ = sf.read(io.BytesIO(client.get(files["mix.wav"]).content))
+    assert at == np.argmax(abs(mixed[:, 0]))
+    manifest = json.loads(client.get(files["manifest.json"]).content)
+    assert manifest["source"] == "original" and manifest["tracks"][1]["source"] == "processed"
+    assert "source" not in manifest["tracks"][0]
+    assert [i["rev"] is None for i in manifest["inputs"]] == [True, False]
+    # A new repair of the microphone mixed from its original leaves this mix current.
+    assert client.post(host + "/run", json={"modules": ["tick"]}).status_code == 200
+    drain(client)
+    assert not client.get(url + "/mix").json()["render"]["stale"]
+    assert rows(client.get(job["markers"]["url"])) == marks
+    # A new repair of the repaired microphone does not.
+    assert client.post(guest + "/run", json={"modules": ["tick"]}).status_code == 200
+    drain(client)
+    assert client.get(url + "/mix").json()["render"]["stale"]
+    assert client.get(job["markers"]["url"]).status_code == 409
+    assert client.get(files["mix.wav"]).status_code == 409
+
+
+def test_unrepaired_microphone_joins_a_repaired_mix_only_as_original(client, tmp_path):
+    modules.register(Tick())
+    try:
+        ids = []
+        for name, rate in [("host.wav", 48000), ("guest.wav", 44100)]:
+            sf.write(tmp_path / name, np.zeros(rate * 2), rate, subtype="PCM_24")
+            ids.append(upload(client, tmp_path / name).json()["id"])
+        drain(client)
+        url = "/api/groups/" + client.post("/api/groups", json={"projects": ids, "name": "Mixed"}).json()["id"]
+        assert client.post("/api/projects/" + ids[1] + "/run", json={"modules": ["tick"]}).status_code == 200
+        drain(client)
+        every = {"source": "processed", "tracks": [{"id": ids[0]}, {"id": ids[1]}]}
+        assert client.post(url + "/mix", json=every).status_code == 409
+        assert client.post(url + "/mix/preview", json=dict(every, duration_s=1)).status_code == 409
+        wrong = {"source": "original", "tracks": [{"id": ids[0], "source": "processed"}, {"id": ids[1]}]}
+        assert client.post(url + "/mix", json=wrong).status_code == 409
+        waves = url + "/mix/waveforms"
+        assert client.get(waves + "?each=processed,processed").status_code == 409
+        assert client.get(waves + "?each=original").status_code == 400
+        assert client.get(waves + "?each=original,final").status_code == 400
+        peaks = client.get(waves + "?each=original,processed").json()["tracks"]
+        assert max(peaks[0]["peaks"]) == 0 and max(peaks[1]["peaks"]) == pytest.approx(.8)
+        chosen = dict(every, tracks=[{"id": ids[0], "source": "original"}, {"id": ids[1]}])
+        heard = client.post(url + "/mix/preview", json=dict(chosen, start_s=.5, duration_s=1))
+        assert heard.status_code == 200
+        assert np.max(abs(sf.read(io.BytesIO(heard.content))[0])) == pytest.approx(.8, abs=1e-4)
+        assert client.post(url + "/mix", json=chosen).status_code == 200
+        drain(client)
+        job = client.get(url + "/mix").json()["render"]
+        assert job["state"] == "done" and job["markers"]["count"] == 2
+        assert {r["stem"] for r in rows(client.get(job["markers"]["url"]))} == {"mic-02.wav"}
+        assert client.post(url + "/mix/estimate", json=chosen).status_code == 200
+    finally:
+        modules.unregister("tick")

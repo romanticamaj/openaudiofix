@@ -5,7 +5,8 @@ import { ProgressView } from "../components/ProgressView";
 import { StreamPicker } from "../components/StreamPicker";
 import { TrackSwitcher, useSharedPlayhead } from "../components/group/TrackSwitcher";
 import { ExportDialog } from "../components/project/ExportDialog";
-import { Review, VersionHistory } from "../components/project/Review";
+import { PendingBar, Review, VersionHistory } from "../components/project/Review";
+import { usePending } from "../components/project/usePending";
 import { FixList } from "../components/project/FixList";
 import { peaksOver } from "../components/project/OutputChoice";
 import { Inspector } from "../components/project/Inspector";
@@ -288,6 +289,7 @@ function DoneArea({ project, err, update, shared }: { shared: boolean; project: 
   const [tab, setTab] = useState<"wave" | "fixes">("wave");
   const { tp, points } = rt;
   const selectedRow = selected == null ? null : points[selected] ?? null;
+  const pending = usePending(project.id, rt.fixes);
   useSharedPlayhead(shared ? project.group_id : null, tp);
   const onPick = useCallback((seconds: number, row: FixRow) => {
     tp.seekToFix(seconds);
@@ -322,7 +324,8 @@ function DoneArea({ project, err, update, shared }: { shared: boolean; project: 
       <div id="panel-fixes" role="tabpanel" aria-labelledby="tab-fixes" className={tab === "fixes" ? "fix-col" : "fix-col is-hidden"}>
         <FixList fixes={rt.fixes} selected={selectedRow} onPick={onPick}
                  order={rt.order} onOrder={(order) => { rt.setOrder(order); setSelected(null); }}
-                 review={selectedRow && <Review project={project} row={selectedRow} update={update} rt={rt} clear={() => setSelected(null)} />}
+                 pendingKeys={pending.keys} batch={<PendingBar project={project} update={update} pending={pending} />}
+                 review={selectedRow && <Review project={project} row={selectedRow} update={update} rt={rt} pending={pending} clear={() => setSelected(null)} />}
                  onFilter={(kind) => { rt.setFilter(kind); setSelected(null); }}
                  sameSegment={(f) => selected != null && !!points[selected] && tp.segmentAt(f.seconds) === tp.segmentAt(points[selected].seconds)}
                  sr={project.sr ?? 48000} duration={duration} />

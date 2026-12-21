@@ -14,6 +14,14 @@ These notes describe the source tree. Check the published releases for available
 - Import a revised JSON preset in the web app under a new name. Save a copy or cancel without overwriting the original or changing the current track. Both forms accept up to 100 Unicode code points, including emoji.
 - [Native build and testing](native/README.md) have their own version and CMake presets. Windows x64 VST3 was exercised locally. The Apple AU target and Linux builds still need platform verification. No public binary is attached to these notes.
 
+### Mix delivery and faster review
+
+- **A finished mix shows integrated loudness, true peak and sample peak.** A true peak above −1 dBTP is flagged. Save a separate 24-bit WAV at a chosen loudness and ceiling. The copy uses one fixed gain, and when it falls short of the target it says whether the true peak or the sample peak limited it. The mix, stems and ZIP stay as exported. Older mixes can be measured on request.
+- **See the download size, the space needed while exporting and the free space before a mix export.** Choose "Mix only" to write a single WAV with no aligned stems or ZIP. Its audio is sample-identical to the mix in the full export and it needs about 22 bytes per frame. The full export remains the default.
+- **Each microphone can use its original or its repaired audio.** A track that needs no repair can join a mix of repaired tracks. A mix is tied only to the repair versions it used, so repairing another track does not make it stale. The repair-marker CSV lists only tracks mixed from repaired audio.
+- **Queue several "keep original" or "apply again" decisions and apply them together.** The chain is rebuilt once and one new version is created. The list shows how many decisions are waiting and can be cancelled as a whole. If the run fails, restore the previous version and the list is still there.
+- **Compare a looped section as uncompressed audio.** Original, result and difference share one gain and loop in step, so switching keeps the position. The audio is held in browser memory only, and the section can be downloaded as WAV. Ordinary listening still uses the fast preview.
+
 ### Multitrack handoff
 
 - Download a separate repair-marker CSV for completed mixes made with repaired tracks. Locate each applied or kept edit at the aligned 48 kHz position, including drift and timeline origin. Review marks can be refreshed without re-exporting the audio.

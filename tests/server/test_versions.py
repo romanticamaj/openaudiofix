@@ -177,3 +177,109 @@ def test_open_existing_database_preserves_rows(tmp_path):
     p = db.get_project(conn, "legacy")
     assert p["name"] == "episode" and p["run_id"] is None and p["review"] is None
     conn.close()
+
+
+def test_batch_review_applies_several_decisions_in_one_run_or_none(client, edited):
+    url, p, x = edited
+    rows = client.get(url + "/fixes").json()["fixes"]
+    keys = {r["kind"]: r["key"] for r in rows}
+    rev = p["result"]["rev"]
+    send = lambda changes, rev=rev: client.patch(url + "/review/batch", json={"rev": rev, "changes": changes})
+    keep = lambda *kinds: [{"key": keys[k], "action": "keep"} for k in kinds]
+    for bad in ([], keep("bump") * 2, keep("bump") + [{"key": "missing", "action": "keep"}],
+                [{"key": keys["bump"], "action": "apply"}], [{"key": keys["bump"], "action": "flag"}]):
+        assert send(bad).status_code == 400, bad
+    assert send(keep("bump"), rev=rev + 1).status_code == 409
+    # A rejected batch changes nothing, even when its first entries were valid.
+    same = client.get(url).json()
+    assert same["state"] == "done" and same["result"]["rev"] == rev and not same.get("versions")
+    assert not any(r.get("kept") for r in client.get(url + "/fixes").json()["fixes"])
+    queued = send(keep("bump", "dip"))
+    assert queued.status_code == 200 and queued.json()["state"] == "processing"
+    assert send(keep("copy")).status_code == 409
+    drain(client)
+    new = client.get(url).json()
+    assert new["state"] == "done" and new["result"]["counts"] == {"local": 0, "following": 1}
+    assert [v["id"] for v in new["versions"]] == ["base"]
+    expected = x.copy()
+    expected[14, 0] = x[4, 0]
+    y, files = floating(client, url)
+    np.testing.assert_array_equal(y, expected.astype("float32"))
+    assert sorted(json.loads(files["report"])["kept"]) == sorted([keys["bump"], keys["dip"]])
+    # One batch may undo one decision and add another. A single-row mark is left as it was.
+    assert client.patch(url + "/review", json={"rev": new["result"]["rev"], "key": keys["dip"],
+                                              "action": "flag"}).status_code == 200
+    mixed = [{"key": keys["dip"], "action": "apply"}, {"key": keys["copy"], "action": "keep"}]
+    assert send(mixed, rev=new["result"]["rev"]).status_code == 200
+    drain(client)
+    final = client.get(url).json()
+    assert final["state"] == "done" and len(final["versions"]) == 2
+    state = {r["kind"]: (bool(r.get("kept")), r.get("mark")) for r in client.get(url + "/fixes").json()["fixes"]}
+    assert state == {"bump": (True, None), "dip": (False, "flag"), "copy": (True, None)}
+    expected = x.copy()
+    expected[100:140] *= 0.5
+    np.testing.assert_array_equal(floating(client, url)[0], expected.astype("float32"))
+
+
+def test_failed_batch_review_keeps_the_previous_version_restorable(client, edited, monkeypatch):
+    url, p, x = edited
+    before, _ = floating(client, url)
+    rows = client.get(url + "/fixes").json()["fixes"]
+
+    def broken(self, audio, sr, params, progress):
+        raise RuntimeError("no space left for this stage")
+
+    monkeypatch.setattr(Next, "repair", broken)
+    changes = [{"key": r["key"], "action": "keep"} for r in rows if r["module"] == "local"]
+    assert client.patch(url + "/review/batch", json={"rev": p["result"]["rev"], "changes": changes}).status_code == 200
+    drain(client)
+    failed = client.get(url).json()
+    assert failed["state"] == "failed" and [v["id"] for v in failed["versions"]] == ["base"]
+    restored = client.post(url + "/versions/base/restore", json={"run_id": failed["run_id"]})
+    assert restored.status_code == 200 and restored.json()["state"] == "done"
+    # The earlier audio and decisions are back, so the same pending choices can be sent again.
+    assert not any(r.get("kept") for r in client.get(url + "/fixes").json()["fixes"])
+    np.testing.assert_array_equal(floating(client, url)[0], before)
+    monkeypatch.undo()
+    again = client.patch(url + "/review/batch", json={"rev": restored.json()["result"]["rev"], "changes": changes})
+    assert again.status_code == 200
+
+
+def test_lossless_clips_share_one_gain_and_the_difference_adds_up(client, edited):
+    url, p, x = edited
+
+    def clip(src, t0=.004, t1=.006, ok=200):
+        r = client.get(url + "/clip.wav", params={"src": src, "t0": t0, "t1": t1})
+        assert r.status_code == ok, r.text[:200]
+        if ok != 200:
+            return None
+        audio, rate = sf.read(io.BytesIO(r.content), always_2d=True, dtype="float32")
+        info = json.loads(r.headers["X-Clip-Info"])
+        assert sf.info(io.BytesIO(r.content)).subtype == "FLOAT" and "no-store" in r.headers["cache-control"]
+        assert rate == info["sr"] == 24000 and len(audio) == info["frames"]
+        assert info["gain_db"] == p["result"]["preview_gain_db"]
+        return audio, info
+
+    whole, _ = floating(client, url)
+    gain = np.float32(10 ** (p["result"]["preview_gain_db"] / 20))
+    original, info = clip("original")
+    final, _ = clip("final")
+    removed, _ = clip("d_chain")
+    a, b = info["start"], info["start"] + info["frames"]
+    assert (a, b) == (96, 144) and 100 in range(a, b)
+    np.testing.assert_array_equal(original, (x[a:b] * gain).astype("float32"))
+    np.testing.assert_array_equal(final, whole[a:b] * gain)
+    # Original minus result, at the gain of the two it is compared with.
+    np.testing.assert_allclose(removed, original - final, atol=1e-7)
+    assert np.max(abs(removed)) > .01
+    middle, _ = clip("s0")
+    step, _ = clip("d1")
+    np.testing.assert_allclose(step, middle - final, atol=1e-7)
+    assert clip("original", -5, 0.001)[1]["start"] == 0
+    assert len(clip("final", 0, 30)[0]) == len(x)
+    for src, t0, t1, status in (("final", 0, 30.5, 400), ("final", "nan", 1, 400), ("s9", 0, 1, 404), ("../x", 0, 1, 404)):
+        clip(src, t0, t1, ok=status)
+    # Cleaning removes the intermediate step. Original, result and their difference remain available.
+    assert client.post(url + "/clean").status_code == 200
+    clip("s0", ok=404)
+    np.testing.assert_array_equal(clip("d_chain")[0], removed)

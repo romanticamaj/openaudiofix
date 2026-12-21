@@ -196,6 +196,8 @@ export const api = {
   clean: (id: string) => req<Project>("POST", `${P(id)}/clean`),
   review: (id: string, rev: number, key: string, action: Decision) =>
     req<Project>("PATCH", `${P(id)}/review`, { rev, key, action }),
+  reviewBatch: (id: string, rev: number, changes: { key: string; action: "keep" | "apply" }[]) =>
+    req<Project>("PATCH", `${P(id)}/review/batch`, { rev, changes }),
   restore: (p: Project, vid: string) =>
     req<Project>("POST", `${P(p.id)}/versions/${vid}/restore`, { run_id: p.run_id ?? null }),
   dropVersion: (id: string, vid: string) => req<Project>("DELETE", `${P(id)}/versions/${vid}`),

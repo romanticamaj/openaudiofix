@@ -1,5 +1,6 @@
 """OpenAudioFix HTTP API.  uvicorn server.app:create_app --factory"""
 import asyncio
+import io
 import json
 import logging
 import math
@@ -32,7 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from openaudiofix import chain, io as aio, modules, paths, presets
 from openaudiofix.errors import InputError
 
-from . import creator, delivery, db, fsbrowse, locations, mixing, review, trials, visual
+from . import creator, delivery, db, fsbrowse, locations, mixing, previews, review, trials, visual
 from .errors import ApiError, from_afix
 from .gpu_manager import ACTIONS, TERMINAL
 from .migrate import Copier, tree_size
@@ -42,6 +43,7 @@ from .storage import PID_RE, Storage, estimate_bytes, write_text_atomic
 log = logging.getLogger("openaudiofix.api")
 
 MAX_PEAK_SPAN_S = 120.0
+MAX_CLIP_S = 30.0
 MAX_PEAK_BUCKETS = 4000
 DEFAULT_STAGES = 3
 RUNNABLE = ("ready", "done", "failed", "cancelled")
@@ -899,6 +901,24 @@ def create_app(data_dir=None, gpu=None):
             raise ApiError(400, "bad_request", f"Use the overview peaks for spans over {MAX_PEAK_SPAN_S:.0f} s.")
         _, get, _, i0, i1, gain = view_source(pid, src, t0, t1)
         return {"peaks": visual.peaks_minmax(get, i0, i1, max(1, min(n, MAX_PEAK_BUCKETS)), gain)}
+
+    @app.get("/api/projects/{pid}/clip.wav")
+    def clip(pid: str, src: str, t0: float, t1: float):
+        """A short uncompressed excerpt for close listening. Every source, including a difference,
+        carries the same preview gain, so switching between them compares like with like."""
+        if not t1 - t0 <= MAX_CLIP_S:
+            raise ApiError(400, "bad_request", f"Choose a section of up to {MAX_CLIP_S:.0f} s.")
+        p, get, _, i0, i1, _ = view_source(pid, src, t0, t1)
+        gain_db = float((p.get("result") or {}).get("preview_gain_db") or 0.0)
+        try:
+            audio = previews._to_stereo(np.asarray(get(i0, i1), dtype=np.float64)) * 10 ** (gain_db / 20)
+        except (FileNotFoundError, ValueError):
+            raise ApiError(404, "file_not_found", f"No source {src}.") from None
+        buf = io.BytesIO()
+        sf.write(buf, audio.astype("float32"), p["sr"], format="WAV", subtype="FLOAT")
+        info = dict(sr=p["sr"], start=i0, frames=i1 - i0, gain_db=gain_db)
+        return Response(buf.getvalue(), media_type="audio/wav",
+                        headers={"Cache-Control": "no-store", "X-Clip-Info": json.dumps(info)})
 
     @app.get("/api/projects/{pid}/spectrogram")
     def spectrogram(pid: str, src: str, t0: float, t1: float, w: int = 1200, h: int = 256):

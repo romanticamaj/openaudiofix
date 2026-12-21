@@ -4,6 +4,7 @@ import { fmtTime } from "../../format";
 import { useT } from "../../i18n";
 import type { View } from "../../timelineMath";
 import { Timeline } from "../Timeline";
+import { LosslessLoop } from "./LosslessLoop";
 import { Minimap } from "./Minimap";
 import type { ResultsTransport } from "./useResultsTransport";
 
@@ -96,6 +97,8 @@ export function Workspace({ project, rt, view, onView }: {
         </select></label>
         {tp.loop && <span className="mono" data-testid="loop-range">{fmtTime(tp.loop.from)} – {fmtTime(tp.loop.to)}</span>}
       </div>
+      <LosslessLoop projectId={project.id} rev={res?.rev} sr={sr} playing={tp.playing} pause={() => tp.toggle()}
+        loop={tp.loop ? { from: tp.loop.from, to: tp.loop.to } : null} />
       {res && res.preview_gain_db < 0 ? <p className="muted ws-note">{t("results.levelNote", { db: Math.abs(res.preview_gain_db).toFixed(1) })}</p> : null}
       {res?.cleaned ? <p className="muted ws-note">{t("results.cleaned")}</p> : null}
     </div>

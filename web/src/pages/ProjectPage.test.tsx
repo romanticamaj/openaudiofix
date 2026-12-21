@@ -613,3 +613,39 @@ test.each(["scanning", "ready", "processing"] as const)("stacked %s puts status 
     vi.unstubAllGlobals();
   }
 });
+
+test("several keep decisions wait in a queue, survive a reload and are applied in one request", async () => {
+  sessionStorage.clear();
+  current = mk({ state: "done", modules: ["glitch"], result: { ...doneResult, rev: 91 } });
+  const row = { key: "a", module: "glitch", kind: "seam", channel: 0, start: 48000, end: 48010, seconds: 1, editable: true, energy: 1 };
+  const rows = [row, { ...row, key: "b", seconds: 7, start: 336000, end: 336004, kept: true },
+    { ...row, key: "c", seconds: 9, start: 432000, end: 432004 }];
+  vi.mocked(apiMod.api.fixes).mockResolvedValue({ fixes: rows });
+  const single = vi.spyOn(apiMod.api, "review");
+  const batch = vi.spyOn(apiMod.api, "reviewBatch").mockImplementation(async () => current);
+  const view = renderPage();
+  await waitFor(() => expect(document.querySelectorAll(".fx-row")).toHaveLength(3));
+  const pick = (i: number) => fireEvent.click(document.querySelectorAll(".fx-row")[i]);
+  pick(0);
+  fireEvent.click(await screen.findByRole("button", { name: "Queue: keep original" }));
+  expect(await screen.findByText("1 decisions not applied yet")).toBeTruthy();
+  pick(1);
+  fireEvent.click(await screen.findByRole("button", { name: "Queue: apply again" }));
+  pick(2);
+  fireEvent.click(await screen.findByRole("button", { name: "Queue: keep original" }));
+  expect(screen.getByText("3 decisions not applied yet")).toBeTruthy();
+  expect(screen.getAllByLabelText("Queued")).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "Remove from queue" }));
+  expect(screen.getByText("2 decisions not applied yet")).toBeTruthy();
+  view.unmount();
+  renderPage();
+  expect(await screen.findByText("2 decisions not applied yet")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Apply all 2" }));
+  await waitFor(() => expect(batch).toHaveBeenCalledWith("p1", 91, [{ key: "a", action: "keep" }, { key: "b", action: "apply" }]));
+  expect(single).not.toHaveBeenCalled();
+  // The list stays until the new version shows these choices, then empties by itself.
+  expect(screen.getByText("2 decisions not applied yet")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel all" }));
+  expect(screen.queryByText(/not applied yet/)).toBeNull();
+  expect(sessionStorage.getItem("oaf.pending.p1")).toBeNull();
+});

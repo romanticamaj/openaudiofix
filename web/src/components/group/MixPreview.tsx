@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fmtTime } from "../../format";
 import { useT } from "../../i18n";
-import { mixApi, type Controls, type MixInfo, type mixBounds } from "../../mixApi";
+import { eachSource, mixApi, type Controls, type MixInfo, type mixBounds } from "../../mixApi";
 import { useToast } from "../ui/Toast";
 
 type Props = {
@@ -18,17 +18,17 @@ function envelope(peaks: number[]) {
   }).join("");
 }
 
-function useWaveforms(id: string, source: Controls["source"]) {
+function useWaveforms(id: string, source: Controls["source"], each?: string) {
   const [shapes, setShapes] = useState<Record<string, { path: string; width: number }> | null>({});
   useEffect(() => {
     let live = true;
     setShapes({});
-    mixApi.waveforms(id, source).then(({ tracks }) => {
+    (each ? mixApi.waveforms(id, source, each) : mixApi.waveforms(id, source)).then(({ tracks }) => {
       if (live) setShapes(Object.fromEntries(tracks.map((w) =>
         [w.id, { path: envelope(w.peaks), width: w.peaks.length }])));
     }, () => { if (live) setShapes(null); });
     return () => { live = false; };
-  }, [id, source]);
+  }, [id, source, each]);
   return shapes;
 }
 
@@ -36,7 +36,7 @@ function useWaveforms(id: string, source: Controls["source"]) {
 export function MixPreview({ id, controls, bounds, muted, onMeter }: Props) {
   const { t } = useT();
   const toast = useToast();
-  const waves = useWaveforms(id, controls.source);
+  const waves = useWaveforms(id, controls.source, eachSource(controls));
   const audio = useRef<HTMLAudioElement>(null);
   const resume = useRef({ time: 0, playing: false, start: -1, origin: 0 });
   const [start, setStart] = useState("0");

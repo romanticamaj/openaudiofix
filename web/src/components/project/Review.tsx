@@ -5,11 +5,39 @@ import { useT } from "../../i18n";
 import type { Transport } from "../../transport";
 import { useToast } from "../ui/Toast";
 import type { ResultsTransport } from "./useResultsTransport";
+import type { Pending } from "./usePending";
 
 type Props = { project: Project; update: (p: Project) => void };
 
-export function Review({ project, update, rt, row, clear }: Props & {
-  rt: ResultsTransport; row: FixRow; clear: () => void;
+/** Several waiting decisions, sent together so the chain is rebuilt once. */
+export function PendingBar({ project, update, pending }: Props & { pending: Pending }) {
+  const { t } = useT();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const n = pending.changes.length;
+  if (!n) return null;
+  async function send() {
+    setBusy(true);
+    try {
+      const next = await api.reviewBatch(project.id, project.result?.rev ?? 0, pending.changes);
+      notifyProjectsChanged();
+      update(next);
+    } catch (e) { toast.error(e); } finally { setBusy(false); }
+  }
+  return (
+    <div className="review-actions review-pending" role="status">
+      <strong>{t("review.pendingCount", { n })}</strong>
+      <div className="review-buttons">
+        <button type="button" className="primary" disabled={busy} onClick={send}>{t("review.applyAll", { n })}</button>
+        <button type="button" disabled={busy} onClick={pending.clear}>{t("review.cancelAll")}</button>
+      </div>
+      <div className="muted">{t("review.pendingNote")}</div>
+    </div>
+  );
+}
+
+export function Review({ project, update, rt, row, clear, pending }: Props & {
+  rt: ResultsTransport; row: FixRow; clear: () => void; pending?: Pending;
 }) {
   const { t } = useT();
   const toast = useToast();
@@ -49,6 +77,10 @@ export function Review({ project, update, rt, row, clear }: Props & {
         <button type="button" disabled={busy} onClick={() => decide(row.kept ? "apply" : "keep")}>
           {t(row.kept ? "review.apply" : "review.keep")}
         </button>
+        {pending && <button type="button" disabled={busy} aria-pressed={pending.keys.has(row.key)}
+          onClick={() => pending.toggle(row)}>
+          {t(pending.keys.has(row.key) ? "review.unqueue" : row.kept ? "review.queueApply" : "review.queueKeep")}
+        </button>}
         <div className="muted">{t("review.note")}</div>
       </>}
     </div>

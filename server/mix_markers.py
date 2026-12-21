@@ -49,23 +49,26 @@ def export_csv(st, job, tracks):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     spec, result = job["mix_request"], job["result"]
     controls = spec["settings"]["tracks"]
-    if (manifest["schema_version"] != 1 or manifest["source"] != "processed"
-            or result["rate"] != mix.RATE or manifest["inputs"] != spec["inputs"]
-            or [t["file"] for t in manifest["tracks"]] != result["names"][2:-1]
+    each = [c.get("source") or spec["settings"]["source"] for c in controls]
+    if (manifest["schema_version"] != 1 or manifest["source"] != spec["settings"]["source"]
+            or "processed" not in each or result["rate"] != mix.RATE or manifest["inputs"] != spec["inputs"]
+            or [t["file"] for t in manifest["tracks"]] != result.get("stems", result["names"][2:-1])
             or any(manifest[key] != result[key] for key in ("frames", "origin_s", "rate"))):
         raise ApiError(409, "mix_stale", "The mix no longer matches the input tracks.")
     solo = any(c["solo"] and not c["mute"] for c in controls)
     markers = []
-    for track, control, stem in zip(tracks, controls, manifest["tracks"], strict=True):
+    for track, control, stem, source in zip(tracks, controls, manifest["tracks"], each, strict=True):
         if (stem["id"] != track["id"] or stem["source_rate"] != track["sr"]
                 or any(stem[k] != v for k, v in control.items())):
             raise ApiError(409, "mix_stale", "The alignment does not match this mix.")
+        if source != "processed":
+            continue  # this microphone was mixed from its original: its repairs are not in the audio
         edits = review.rows(st, track)
         if len(edits) != count(track):
             raise ApiError(409, "integrity_failed", "Missing repair markers for this version.")
         in_mix = not control["mute"] and (not solo or control["solo"])
         name = _text(stem["name"])
-        filename = _text(stem["file"])
+        filename = _text(stem["file"] or "")
         for row in edits:
             first, end = _interval(row, track, control, result)
             markers.append((first, end, f"{first / mix.RATE:.9f}", f"{end / mix.RATE:.9f}",

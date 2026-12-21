@@ -2,6 +2,7 @@
 import io
 import json
 import math
+import re
 import shutil
 import zipfile
 from contextlib import ExitStack
@@ -14,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from openaudiofix import __version__, mix, sync
 from openaudiofix.errors import InputError
-from . import db, mix_markers
+from . import db, delivery, mix_markers
 from .errors import ApiError
 from .ranges import content_disposition, file_response
 from .storage import write_text_atomic
@@ -30,12 +31,18 @@ class Control(BaseModel):
     solo: bool = False
     invert: bool = False
     bleed_db: float = Field(default=0, ge=0, le=18)
+    # None follows the mix-wide choice. A microphone that needs no repair can stay original.
+    source: Literal["original", "processed"] | None = None
 
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     source: Literal["original", "processed"] = "original"
     tracks: list[Control]
+
+
+class Export(Settings):
+    stems: bool = True
 
 
 class Selection(Settings):
@@ -57,7 +64,16 @@ def discard(conn, st, gid):
     conn.execute("DELETE FROM mixers WHERE gid=?", (gid,))
 
 
+def sources(settings, n=None):
+    """The audio each microphone uses: its own choice, or the mix-wide one."""
+    chosen = [t.get("source") or settings["source"] for t in settings["tracks"]]
+    return chosen if n is None else (chosen + [settings["source"]] * n)[:n]
+
+
 def _signature(members, source):
+    """`source` is one name for every member, or one per member."""
+    each = [source] * len(members) if isinstance(source, str) else source
+
     def revision(project):
         # Restoring a run renews the review token, not the actual audio.
         result = project.get("result") or {}
@@ -65,13 +81,13 @@ def _signature(members, source):
 
     return [dict(id=p["id"], sr=p.get("sr"), samples=p.get("samples"),
                  rev=revision(p) if source == "processed" else None,
-                 run=p.get("run_id") if source == "processed" else None) for p in members]
+                 run=p.get("run_id") if source == "processed" else None) for p, source in zip(members, each)]
 
 
 def _fresh(request, members):
-    source = request["settings"]["source"]
-    return (source != "processed" or all(p["state"] == "done" for p in members)) and (
-        request["inputs"] == _signature(members, source))
+    each = sources(request["settings"], len(members))
+    return all(p["state"] == "done" for p, source in zip(members, each) if source == "processed") and (
+        request["inputs"] == _signature(members, each))
 
 
 def _source(st, track, source):
@@ -93,8 +109,9 @@ def _envelope(audio):
 
 
 def _timeline(st, members, settings):
-    return mix.Timeline([mix.Track(audio=_source(st, p, settings["source"]), sr=p["sr"], **control)
-                         for p, control in zip(members, settings["tracks"])])
+    return mix.Timeline([mix.Track(audio=_source(st, p, source), sr=p["sr"],
+                                   **{k: v for k, v in control.items() if k != "source"})
+                         for p, control, source in zip(members, settings["tracks"], sources(settings))])
 
 
 def _open_wav(path, frames, subtype="FLOAT"):
@@ -122,6 +139,38 @@ def _zip(paths, target, progress):
                     progress(pct=85 + 14*written/size, message="zip")
 
 
+COPY = re.compile(r"mix_-?\d+(\.\d+)?LUFS_-?\d+(\.\d+)?dBTP\.wav")
+
+
+def need_bytes(tracks, frames, stems=True):
+    """Peak disk use: float64 scratch and PCM24 mix, plus float stems and their stored ZIP copy."""
+    return ((16 * tracks + 32) if stems else 22) * frames + 1024**2
+
+
+def loudness(st, mid, compute=True):
+    """Meter the published PCM24 mix once. The reading lives beside the job, outside the exports."""
+    cache = st.pdir(mid) / "cache" / "loudness.json"
+    if cache.is_file():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    path = st.safe_file(mid, "exports/mix.wav")
+    if not compute or path is None:
+        return None
+    with sf.SoundFile(path) as wav:
+        data = delivery.measure(delivery.WavBlocks(wav), mix.RATE)
+    cache.parent.mkdir(exist_ok=True)
+    write_text_atomic(cache, json.dumps(data, allow_nan=False))
+    return data
+
+
+def copies(st, mid):
+    """Levelled copies that still exist, in creation order."""
+    found = []
+    for note in sorted((st.pdir(mid) / "cache").glob("mix_*.wav.json"), key=lambda f: f.stat().st_mtime):
+        if st.safe_file(mid, "exports/" + note.name[:-5]) is not None:
+            found.append(json.loads(note.read_text(encoding="utf-8")))
+    return found
+
+
 def render(conn, st, p, progress):
     """Write inside a dedicated job directory. Only a committed result serves files."""
     pid, spec = p["id"], p["mix_request"]
@@ -132,8 +181,9 @@ def render(conn, st, p, progress):
     timeline = _timeline(st, members, spec["settings"])
     folder = st.pdir(pid) / "exports"
     scratch = st.pdir(pid) / "cache" / "mix.wav"
-    names = [f"mic-{i+1:02d}.wav" for i in range(len(members))]
-    paths = [folder / "mix.wav", folder / "manifest.json"] + [folder / name for name in names]
+    separate = spec.get("stems", True)
+    names = [f"mic-{i+1:02d}.wav" if separate else None for i in range(len(members))]
+    paths = [folder / "mix.wav", folder / "manifest.json"] + [folder / name for name in names if name]
     n = timeline.frames
     leak = np.zeros(len(members), dtype=np.int64)
     peak = written = 0
@@ -158,13 +208,19 @@ def render(conn, st, p, progress):
         info = dict(rate=mix.RATE, origin_s=timeline.origin_s, frames=n, gain_db=round(20*math.log10(gain), 5),
                     peak=peak*gain, leak_seconds=[t["leak_seconds"] for t in tracks])
         manifest = dict(info, schema_version=1, engine=__version__, source=spec["settings"]["source"],
-                        inputs=spec["inputs"], tracks=tracks, mix="mix.wav", stem_type="stereo_float_pre_fader")
+                        inputs=spec["inputs"], tracks=tracks, mix="mix.wav",
+                        stem_type="stereo_float_pre_fader" if separate else None)
         write_text_atomic(paths[1], json.dumps(manifest, ensure_ascii=False, allow_nan=False, indent=2))
-        _zip(paths, folder / "mix.zip", progress)
+        if separate:
+            _zip(paths, folder / "mix.zip", progress)
+        try:
+            loudness(st, pid)
+        except ApiError:
+            pass  # this FFmpeg cannot meter; the mix itself is complete
         if not _fresh(spec, db.group_members(conn, p["mix_group"])):
             raise InputError("Tracks changed during rendering.", code="mix_stale")
         progress(pct=100, message="done")
-        return dict(info, names=[path.name for path in paths] + ["mix.zip"])
+        return dict(info, names=[path.name for path in paths] + ["mix.zip"] * separate, stems=names)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -191,11 +247,14 @@ def mount(app, cx, st, group_or_404, disk_full):
         tracks = members(gid)
         if [p["id"] for p in tracks] != [t.id for t in body.tracks]:
             raise ApiError(409, "mix_stale", "The microphone list changed.")
-        if body.source == "processed" and not all(p["state"] == "done" for p in tracks):
-            raise ApiError(409, "invalid_state", "Finish repairing every microphone first.")
         if all(t.mute for t in body.tracks):
             raise ApiError(400, "mix_muted", "Unmute a microphone before listening.")
         controls = body.model_dump(include={"source", "tracks"})
+        for control in controls["tracks"]:
+            if control["source"] is None:
+                del control["source"]  # settings and manifests without a per-track choice keep their old shape
+        if any(p["state"] != "done" for p, source in zip(tracks, sources(controls)) if source == "processed"):
+            raise ApiError(409, "invalid_state", "Finish repairing every microphone that uses repaired audio first.")
         return tracks, controls
 
     def own(gid, mid):
@@ -211,11 +270,16 @@ def mount(app, cx, st, group_or_404, disk_full):
         stale = not _fresh(p["mix_request"], tracks)
         files = [dict(name=name, url=f"/api/groups/{gid}/mix/{mid}/files/{name}")
                  for name in result.pop("names", []) if not stale]
-        if not stale and p["state"] == "done" and p["mix_request"]["settings"]["source"] == "processed":
-            n = sum(mix_markers.count(track) for track in tracks)
+        each = sources(p["mix_request"]["settings"], len(tracks))
+        if not stale and p["state"] == "done" and "processed" in each:
+            n = sum(mix_markers.count(track) for track, source in zip(tracks, each) if source == "processed")
             result["markers"] = dict(count=n, url=f"/api/groups/{gid}/mix/{mid}/markers.csv" if n else None)
+        result.pop("stems", None)
+        if not stale and p["state"] == "done":
+            result["loudness"] = loudness(st, mid, compute=False)
+            result["copies"] = [dict(c, url=f"/api/groups/{gid}/mix/{mid}/files/{c['name']}") for c in copies(st, mid)]
         jobs = db.jobs_for(cx(), mid)
-        return dict(result, id=mid, state=p["state"], settings=p["mix_request"]["settings"], stale=stale,
+        return dict(result, id=mid, stems=p["mix_request"].get("stems", True), state=p["state"], settings=p["mix_request"]["settings"], stale=stale,
                     created=p["created"], files=files, error=p.get("error"),
                     pct=(jobs[-1].get("pct") or 0) if jobs else 0)
 
@@ -238,11 +302,15 @@ def mount(app, cx, st, group_or_404, disk_full):
                     previous=describe(jobs[1], tracks) if len(jobs) > 1 else None)
 
     @app.get("/api/groups/{gid}/mix/waveforms")
-    def waveforms(gid: str, source: Literal["original", "processed"] = "original"):
+    def waveforms(gid: str, source: Literal["original", "processed"] = "original", each: str | None = None):
+        """`each` optionally names one source per microphone, comma-separated, in track order."""
         tracks = members(gid)
-        if source == "processed" and not all(p["state"] == "done" for p in tracks):
+        source = [source] * len(tracks) if each is None else each.split(",")
+        if len(source) != len(tracks) or set(source) - {"original", "processed"}:
+            raise ApiError(400, "bad_request", "Name one source for each microphone.")
+        if any(p["state"] != "done" for p, name in zip(tracks, source) if name == "processed"):
             raise ApiError(409, "invalid_state", "Finish repairing every microphone first.")
-        waves = [dict(id=p["id"], peaks=_envelope(_source(st, p, source))) for p in tracks]
+        waves = [dict(id=p["id"], peaks=_envelope(_source(st, p, name))) for p, name in zip(tracks, source)]
         if _signature(tracks, source) != _signature(members(gid), source):
             raise ApiError(409, "mix_stale", "The microphone inputs have changed.")
         return dict(tracks=waves)
@@ -300,16 +368,27 @@ def mount(app, cx, st, group_or_404, disk_full):
         return Response(buf.getvalue(), media_type="audio/wav",
                         headers={"Cache-Control": "no-store", "X-Mix-Info": json.dumps(meta)})
 
+    @app.post("/api/groups/{gid}/mix/estimate")
+    def estimate(gid: str, body: Settings):
+        tracks, controls = check(gid, body)
+        frames = _timeline(st, tracks, controls).frames
+        n = len(tracks)
+        return dict(frames=frames, duration_s=frames/mix.RATE, free_bytes=st.free_bytes(),
+                    full=dict(need_bytes=need_bytes(n, frames), download_bytes=(8*n + 6) * frames),
+                    mix_only=dict(need_bytes=need_bytes(n, frames, False), download_bytes=6 * frames))
+
     @app.post("/api/groups/{gid}/mix")
-    def enqueue(gid: str, body: Settings):
+    def enqueue(gid: str, body: Export):
         tracks, controls = check(gid, body)
         # Keep only the size for preflight. A rejected request must release every mmap.
         frames = _timeline(st, tracks, controls).frames
-        need = (16 * len(tracks) + 32) * frames + 1024**2
+        need = need_bytes(len(tracks), frames, body.stems)
         if st.free_bytes() < need:
             raise disk_full(need)
         conn = cx()
-        request = dict(settings=controls, inputs=_signature(tracks, body.source))
+        request = dict(settings=controls, inputs=_signature(tracks, sources(controls)))
+        if not body.stems:
+            request["stems"] = False
         mid = st.create()
         removed = []
         try:
@@ -355,7 +434,7 @@ def mount(app, cx, st, group_or_404, disk_full):
     @app.get("/api/groups/{gid}/mix/{mid}/markers.csv")
     def markers(gid: str, mid: str):
         p = own(gid, mid)
-        if p["state"] != "done" or p["mix_request"]["settings"]["source"] != "processed":
+        if p["state"] != "done" or "processed" not in sources(p["mix_request"]["settings"]):
             raise ApiError(404, "file_not_found", "Only completed processed mixes have repair markers.")
         tracks = members(gid, ready=False)
         if not _fresh(p["mix_request"], tracks):
@@ -376,10 +455,44 @@ def mount(app, cx, st, group_or_404, disk_full):
         headers["Content-Disposition"] = content_disposition(f"mix-{mid}-markers.csv")
         return Response(data, media_type="text/csv", headers=headers)
 
+    def finished(gid, mid):
+        p = own(gid, mid)
+        if p["state"] != "done":
+            raise ApiError(409, "invalid_state", "This mix has not finished.")
+        if not _fresh(p["mix_request"], members(gid, ready=False)):
+            raise ApiError(409, "mix_stale", "The microphone inputs have changed.")
+        return p
+
+    @app.get("/api/groups/{gid}/mix/{mid}/loudness")
+    def meters(gid: str, mid: str):
+        finished(gid, mid)
+        data = loudness(st, mid)
+        if data is None:
+            raise ApiError(404, "file_not_found", "Mix file unavailable.")
+        return data
+
+    @app.post("/api/groups/{gid}/mix/{mid}/level")
+    def publish(gid: str, mid: str, body: delivery.LevelBody):
+        p = finished(gid, mid)
+        path = st.safe_file(mid, "exports/mix.wav")
+        stats = loudness(st, mid)
+        if path is None or stats is None:
+            raise ApiError(404, "file_not_found", "Mix file unavailable.")
+        need = 6 * p["samples"] + 1024**2
+        if st.free_bytes() < need:
+            raise disk_full(need)
+        name = f"mix_{body.target:g}LUFS_{body.ceiling:g}dBTP.wav"
+        # The mix and its ZIP stay as exported. Only this separate copy carries the extra gain.
+        with sf.SoundFile(path) as wav:
+            data = delivery.level(delivery.WavBlocks(wav), mix.RATE, path.with_name(name), body.target, body.ceiling, stats)
+        data["name"] = name
+        write_text_atomic(st.pdir(mid) / "cache" / (name + ".json"), json.dumps(data, allow_nan=False))
+        return dict(data, url=f"/api/groups/{gid}/mix/{mid}/files/{name}")
+
     @app.get("/api/groups/{gid}/mix/{mid}/files/{name}")
     def file(gid: str, mid: str, name: str, request: Request):
         p = own(gid, mid)
-        if p["state"] != "done" or name not in p["result"]["names"]:
+        if p["state"] != "done" or (name not in p["result"]["names"] and not COPY.fullmatch(name)):
             raise ApiError(404, "file_not_found", "No such mix file.")
         if not _fresh(p["mix_request"], members(gid, ready=False)):
             raise ApiError(409, "mix_stale", "The microphone inputs have changed.")

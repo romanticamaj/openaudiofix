@@ -265,3 +265,59 @@ test("short comparisons buffer before a switch while long projects only request 
   await screen.findByText("Segment 0 / 2");
   expect(audio("/d_chain.webm").preload).toBe("metadata");
 });
+
+test("lossless compare loads three equal-gain clips for the loop and switches them without restarting", async () => {
+  const sources: any[] = [], gains: any[] = [], contexts: any[] = [];
+  (globalThis as any).AudioContext = class {
+    currentTime = 2; destination = {}; options: unknown; close = vi.fn(async () => {});
+    constructor(options: unknown) { this.options = options; contexts.push(this); }
+    decodeAudioData = async (d: ArrayBuffer) => ({ bytes: d.byteLength });
+    resume = async () => {};
+    createBufferSource() {
+      const node = { buffer: null, loop: false, connect: (x: unknown) => x, start: vi.fn(), stop: vi.fn() };
+      sources.push(node);
+      return node;
+    }
+    createGain() {
+      const gain = { value: 1, cancelScheduledValues: vi.fn(), setValueAtTime: vi.fn(),
+        linearRampToValueAtTime(v: number) { this.value = v; } };
+      const node = { gain, connect: (x: unknown) => x };
+      gains.push(node);
+      return node;
+    }
+  };
+  const asked: string[] = [];
+  const plain = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (url: string) => {
+    if (!url.includes("/clip.wav")) return plain(url);
+    asked.push(url);
+    return new Response(new ArrayBuffer(2000));
+  }) as any;
+  render(<Harness project={project} />);
+  await screen.findByText("Segment 0 / 2");
+  expect(screen.queryByText("Compare this section losslessly")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Loop section/ }));
+  const range = screen.getByTestId("loop-range").textContent!;
+  fireEvent.click(await screen.findByRole("button", { name: "Compare this section losslessly" }));
+  const status = await screen.findByText(/held in memory, nothing written to disk/);
+  expect(status.textContent).toContain(range);
+  expect(status.textContent).toContain("5.9 KB");
+  expect(asked.map((u) => new URL(u, "http://x").searchParams.get("src"))).toEqual(["original", "final", "d_chain"]);
+  const windows = asked.map((u) => u.replace(/src=\w+/, ""));
+  expect(new Set(windows).size).toBe(1);
+  expect(contexts[0].options).toEqual({ sampleRate: 48000 });
+  // All three start at the same context time and loop; only the chosen one is audible.
+  expect(sources).toHaveLength(3);
+  expect(sources.every((n) => n.loop && n.start.mock.calls[0][0] === 2.05)).toBe(true);
+  expect(gains.map((g) => g.gain.value)).toEqual([0, 1, 0]);
+  fireEvent.click(within(screen.getByRole("group", { name: "Compare this section losslessly" })).getByRole("button", { name: "Difference" }));
+  expect(gains.map((g) => g.gain.value)).toEqual([0, 0, 1]);
+  expect(sources.every((n) => n.start.mock.calls.length === 1 && !n.stop.mock.calls.length)).toBe(true);
+  expect(screen.getByRole("link", { name: "Download this section (WAV)" }).getAttribute("href")).toContain("src=d_chain");
+  // Leaving the loop ends the session and releases the audio.
+  fireEvent.click(screen.getByRole("button", { name: /^Loop section/ }));
+  expect(screen.queryByText(/held in memory/)).toBeNull();
+  expect(sources.every((n) => n.stop.mock.calls.length === 1)).toBe(true);
+  expect(contexts[0].close).toHaveBeenCalledTimes(1);
+  delete (globalThis as any).AudioContext;
+});

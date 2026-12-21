@@ -1,8 +1,10 @@
-import { ApiError, req, type ApiErr, type GroupDetail } from "./api";
+import { ApiError, req, type ApiErr, type GroupDetail, type Meters } from "./api";
 
 export type Channel = {
   id: string; offset_s: number; drift_ppm: number;
   gain_db: number; mute: boolean; solo: boolean; invert: boolean; bleed_db: number;
+  /** Absent: follow the mix-wide source. */
+  source?: "original" | "processed";
 };
 export type Controls = { source: "original" | "processed"; tracks: Channel[] };
 export type Timing = {
@@ -19,7 +21,14 @@ export type Render = Partial<MixInfo> & {
   id: string; state: string; settings: Controls; pct: number; error?: ApiErr | null;
   stale: boolean; files: { name: string; url: string }[]; created: number;
   markers?: { count: number; url: string | null };
+  stems?: boolean; loudness?: Meters | null; copies?: MixCopy[];
 };
+export type MixCopy = {
+  name: string; url: string; gain_db: number; limited: boolean; limited_by: "true_peak" | "sample_peak" | null;
+  measurement: Meters; target: number; ceiling: number;
+};
+type Size = { need_bytes: number; download_bytes: number };
+export type Estimate = { frames: number; duration_s: number; free_bytes: number; full: Size; mix_only: Size };
 export type PanelState = { settings: Controls | null; analysis: Analysis | null; render: Render | null; previous: Render | null };
 
 export function controlsFor(g: GroupDetail): Controls {
@@ -28,6 +37,18 @@ export function controlsFor(g: GroupDetail): Controls {
     tracks: g.tracks.map((t) => ({ id: t.id, offset_s: 0, drift_ppm: 0, gain_db: 0, mute: false,
       solo: false, invert: false, bleed_db: 0 })),
   };
+}
+
+/** One source per microphone when any of them differs from the mix-wide choice. */
+export function eachSource(c: Controls): string | undefined {
+  return c.tracks.some((t) => t.source && t.source !== c.source) ? c.tracks.map((t) => t.source ?? c.source).join(",") : undefined;
+}
+
+/** Fall back to the original for any microphone whose repair is no longer available. */
+export function usable(c: Controls, g: GroupDetail): Controls {
+  const done = g.tracks.map((t) => t.state === "done");
+  const source = c.source === "processed" && !c.tracks.every((t, i) => done[i] || t.source === "original") ? "original" : c.source;
+  return { source, tracks: c.tracks.map(({ source: own, ...rest }, i) => own && (own === "original" || done[i]) ? { ...rest, source: own } : rest) };
 }
 
 /** Apply only measured quantities. A lone clap cannot set the clock rate. */
@@ -55,12 +76,16 @@ export function mixBounds(g: GroupDetail, tracks: Channel[]) {
 
 const root = (id: string) => "/api/groups/" + id + "/mix";
 export const mixApi = {
-  waveforms: (id: string, source: Controls["source"]) =>
-    req<{ tracks: { id: string; peaks: number[] }[] }>("GET", root(id) + "/waveforms?source=" + source),
+  waveforms: (id: string, source: Controls["source"], each?: string) =>
+    req<{ tracks: { id: string; peaks: number[] }[] }>("GET", root(id) + "/waveforms?source=" + source + (each ? "&each=" + each : "")),
   load: (id: string) => req<PanelState>("GET", root(id)),
   analyze: (id: string) => req<Analysis>("POST", "/api/groups/" + id + "/sync"),
   save: (id: string, body: Controls) => req<Controls>("PUT", root(id) + "/settings", body),
-  render: (id: string, body: Controls) => req<Render>("POST", root(id), body),
+  estimate: (id: string, body: Controls) => req<Estimate>("POST", root(id) + "/estimate", body),
+  render: (id: string, body: Controls, stems = true) => req<Render>("POST", root(id), stems ? body : { ...body, stems }),
+  loudness: (id: string, job: string) => req<Meters>("GET", root(id) + "/" + job + "/loudness"),
+  level: (id: string, job: string, target: number, ceiling: number) =>
+    req<MixCopy>("POST", root(id) + "/" + job + "/level", { target, ceiling }),
   cancel: (id: string, job: string) => req<Render>("POST", root(id) + "/" + job + "/cancel"),
   remove: (id: string, job: string) => req<{ ok: boolean }>("DELETE", root(id) + "/" + job),
   preview: async (id: string, controls: Controls, start: number, duration: number, signal: AbortSignal) => {

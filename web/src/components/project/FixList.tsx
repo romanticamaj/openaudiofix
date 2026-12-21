@@ -13,10 +13,13 @@ export function spanText(seconds: number): string {
 }
 
 /** The right-hand fix list: kind chips, one button per fix, virtual window above VIRTUAL_THRESHOLD rows. */
-export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameSegment, order = "time", onOrder, review }: {
+export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameSegment, order = "time", onOrder, review, batch, pendingKeys }: {
   order?: ReviewOrder;
   onOrder?: (value: ReviewOrder) => void;
   review?: JSX.Element | null;
+  /** Shown above the selected row's actions: decisions waiting to be applied together. */
+  batch?: JSX.Element | null;
+  pendingKeys?: Set<string>;
   onFilter?: (kind: string) => void;
   sameSegment?: (row: FixRow) => boolean;
   fixes: FixRow[];
@@ -109,6 +112,7 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
           {t(`module.${f.module}`)}{whole ? "" : ` · ${spanText((f.end - f.start) / sr)}`}
         </span>
         <span className="fx-play">
+          {f.key && pendingKeys?.has(f.key) && <span aria-label={t("review.pending")} title={t("review.pending")}>◷ </span>}
           {f.kept && <span aria-label={t("review.kept")} title={t("review.kept")}>↶ </span>}
           {f.mark && <span aria-label={t("review." + f.mark)} title={t("review." + f.mark)}>{f.mark === "flag" ? "⚑ " : "✓ "}</span>}
           <span aria-hidden="true">▶</span>
@@ -140,6 +144,7 @@ export function FixList({ fixes, selected, onPick, sr, duration, onFilter, sameS
           {order === "priority" && <p className="muted fx-explain">{t("review.why")}</p>}
         </>}
       </div>
+      {batch}
       {review}
       <div ref={body} className="fx-body" onScroll={virtual ? (e) => setScroll(e.currentTarget.scrollTop) : undefined}>
         {virtual ? <div className="fx-spacer" style={{ height: `${filtered.length * ROW_H}px` }}>{rows}</div> : rows}

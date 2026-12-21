@@ -154,6 +154,8 @@ Open a multitrack project after at least two microphones have finished scanning.
 
 On this development branch, a completed mix of repaired tracks also offers **Repair markers (CSV)**. Get precise 48 kHz positions for applied and kept edits, with each stem's name, mute/solo inclusion and current review status. The CSV is separate from the original ZIP. It uses a generic schema. Check the target DAW's time units before importing. [Column reference in Traditional Chinese](docs/daw-markers.zh-TW.md)
 
+This branch also adds four mix options. See the download size and required space before exporting, or choose **Mix only**. Let each microphone use its original or repaired audio. Read integrated loudness, true peak and sample peak on a finished mix and save a delivery copy with a ceiling. In a single track, queue several keep decisions and apply them together, and compare a looped section as uncompressed audio. See the [changelog](CHANGELOG.md#unreleased).
+
 When you start a new export, the project keeps only the last successful mix from earlier runs. Download any mixes you want to keep before starting another export, deleting an input or changing versions. A mix based on superseded inputs cannot be downloaded until those inputs are active again. See [how the algorithms work](docs/how-it-works.md).
 
 <details>

@@ -764,3 +764,13 @@ button.newp-remove:hover, button.newp-remove:focus-visible { color: var(--text);
 .demo-spots { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 5px; }
 .demo-spots button { font-size: 12px; min-height: 34px; padding-inline: 3px; }
 .demo-spots button[aria-pressed=true] { border-color: var(--run); color: var(--run); }
+.mix-choice { display: grid; gap: 6px; min-width: 0; border: 1px solid var(--border-2); border-radius: 8px; padding: 10px 12px; }
+.mix-choice legend { font-size: 12px; color: var(--text-muted); padding-inline: 4px; }
+.mix-choice label { overflow-wrap: anywhere; }
+.mix-choice p, .mix-loudness p { margin: 0; }
+.mix-loudness { display: grid; gap: 8px; min-width: 0; font-variant-numeric: tabular-nums; }
+.review-pending { border-left: 3px solid var(--accent); }
+.mix-own { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 9px; font-size: 12px; }
+.mix-own select { padding: 4px 8px; font-size: 12px; max-width: 100%; }
+.lossless { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; min-width: 0; font-size: 12px; margin: 0 0 10px; }
+.lossless > * { max-width: 100%; }

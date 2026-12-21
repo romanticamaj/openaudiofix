@@ -4,10 +4,11 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import asdict
+from typing import Literal
 
 import numpy as np
 from fastapi import Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from openaudiofix.errors import StageCheckError
 from . import db
@@ -94,6 +95,16 @@ class Decision(BaseModel):
     action: str
 
 
+class Change(BaseModel):
+    key: str
+    action: Literal["keep", "apply"]
+
+
+class Batch(BaseModel):
+    rev: float
+    changes: list[Change] = Field(min_length=1, max_length=5000)
+
+
 class Restore(BaseModel):
     run_id: str | None = None
 
@@ -132,6 +143,36 @@ def mount(app, cx, st, project_or_404, project_out, check_run, apply_run, write_
                 apply_run(conn, p, ordered, params, review=review)
             else:
                 db.update_project(conn, pid, review=review)
+        return project_out(pid)
+
+    @app.patch("/api/projects/{pid}/review/batch")
+    def decide_many(pid: str, body: Batch):
+        """All or nothing: every change is checked against one revision, then a single run rebuilds the chain."""
+        conn = cx()
+        with db.immediate(conn):
+            p = project_or_404(pid)
+            if p["state"] != "done" or (p.get("result") or {}).get("rev", 0) != body.rev:
+                raise ApiError(409, "stale_review", "The active version has changed.")
+            table = {r["key"]: r for r in rows(st, p)}
+            review = dict(p.get("review") or {})
+            seen = set()
+            for change in body.changes:
+                row = table.get(change.key)
+                item = dict(review.get(change.key) or {})
+                keep = change.action == "keep"
+                if not row or change.key in seen or not row["editable"] or bool(item.get("kept")) == keep:
+                    raise ApiError(400, "bad_request", "Choose current repairs, each with one new decision.")
+                seen.add(change.key)
+                if keep:
+                    item["kept"] = True
+                else:
+                    item.pop("kept")
+                if item:
+                    review[change.key] = item
+                else:
+                    review.pop(change.key, None)
+            ordered, params = check_run(p)
+            apply_run(conn, p, ordered, params, review=review)
         return project_out(pid)
 
     def past(pid, vid):

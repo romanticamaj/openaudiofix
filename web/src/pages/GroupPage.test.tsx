@@ -311,3 +311,104 @@ test("manual offset edits retain the draft, then use the applied timing through 
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.calls[0][1].tracks[1]).toMatchObject({ offset_s: -.12, drift_ppm: 118 });
 });
+
+const gb = 1e9;
+const sizes = (free: number) => ({ frames: 48000, duration_s: 1, free_bytes: free,
+  full: { need_bytes: 22 * gb, download_bytes: 7.6 * gb }, mix_only: { need_bytes: 4.6 * gb, download_bytes: 2.1 * gb } });
+
+test("export shows both sizes, blocks an option that does not fit and can export the mix alone", async () => {
+  const estimate = vi.spyOn(mixApi, "estimate").mockResolvedValue(sizes(10 * gb));
+  const job = { id: "m1", state: "processing", settings: controlsFor(current), created: 0, pct: 0, stale: false, files: [] };
+  const render = vi.spyOn(mixApi, "render").mockResolvedValue(job);
+  await mixer();
+  expect(await screen.findByText(/about 7.6 GB, needs 22.0 GB while exporting/)).toBeTruthy();
+  expect(screen.getByText(/about 2.1 GB, needs 4.6 GB while exporting/)).toBeTruthy();
+  expect(estimate).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("alert").textContent).toMatch(/Only 10.0 GB free/);
+  expect(screen.getByText("Export mix and stems").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByLabelText(/Mix only/));
+  const button = await screen.findByText("Export mix only");
+  await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText(/No aligned stems or ZIP are written/)).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(() => expect(render).toHaveBeenCalledWith("g1", controlsFor(current), false));
+});
+
+test("an unavailable size estimate leaves the ordinary export usable", async () => {
+  vi.spyOn(mixApi, "estimate").mockRejectedValue(new Error("offline"));
+  const render = vi.spyOn(mixApi, "render").mockResolvedValue(
+    { id: "m1", state: "processing", settings: controlsFor(current), created: 0, pct: 0, stale: false, files: [] });
+  await mixer();
+  await waitFor(() => expect(mixApi.estimate).toHaveBeenCalled());
+  fireEvent.click(screen.getByText("Export mix and stems"));
+  await waitFor(() => expect(render).toHaveBeenCalledWith("g1", controlsFor(current), true));
+});
+
+test("a finished mix shows loudness, warns about true peak and lists a limited delivery copy", async () => {
+  vi.spyOn(mixApi, "estimate").mockResolvedValue(sizes(100 * gb));
+  const base = { id: "m1", state: "done", settings: controlsFor(current), created: 0, pct: 100, stale: false,
+    files: [{ name: "mix.wav", url: "/mix.wav" }], frames: 48000, rate: 48000, gain_db: 0, stems: false };
+  const loud = { lufs: -14.26, true_peak_dbtp: 2.01, peak_dbfs: -1, silent_ratio: 0 };
+  const copy = { name: "mix_-9LUFS_-1dBTP.wav", url: "/copy.wav", gain_db: -3.06, limited: true, limited_by: "true_peak" as const,
+    measurement: { lufs: -17.32, true_peak_dbtp: -1.05, peak_dbfs: -4.06, silent_ratio: 0 }, target: -9, ceiling: -1 };
+  const load = await mixerWith({ ...mixerState(), render: { ...base, loudness: null } });
+  const meter = vi.spyOn(mixApi, "loudness").mockResolvedValue(loud);
+  const level = vi.spyOn(mixApi, "level").mockResolvedValue(copy);
+  load.mockResolvedValue({ ...mixerState(), render: { ...base, loudness: loud, copies: [] } });
+  fireEvent.click(await screen.findByText("Measure this mix"));
+  const warning = await screen.findByText(/Integrated -14.3 LUFS · true peak 2.0 dBTP · sample peak -1.0 dBFS/);
+  expect(warning.getAttribute("role")).toBe("alert");
+  expect(warning.textContent).toMatch(/may distort after AAC or MP3/);
+  expect(meter).toHaveBeenCalledWith("g1", "m1");
+  fireEvent.change(screen.getByLabelText("Target LUFS"), { target: { value: "-8" } });
+  expect(screen.getByText("Save a delivery copy").hasAttribute("disabled")).toBe(true);
+  fireEvent.change(screen.getByLabelText("Target LUFS"), { target: { value: "-9" } });
+  load.mockResolvedValue({ ...mixerState(), render: { ...base, loudness: loud, copies: [copy] } });
+  fireEvent.click(screen.getByText("Save a delivery copy"));
+  const link = await screen.findByRole("link", { name: copy.name });
+  expect(link.getAttribute("href")).toBe("/copy.wav");
+  expect(level).toHaveBeenCalledWith("g1", "m1", -9, -1);
+  expect(screen.getByText(/true-peak ceiling limited the gain. Target -9 LUFS, reached -17.3 LUFS/)).toBeTruthy();
+});
+
+async function mixerWith(state: PanelState) {
+  const load = vi.spyOn(mixApi, "load").mockResolvedValue(state);
+  vi.spyOn(mixApi, "waveforms").mockResolvedValue({ tracks: [] });
+  renderPage();
+  fireEvent.click(await screen.findByText("Sync and mix"));
+  await screen.findByRole("group", { name: "guest.wav" });
+  return load;
+}
+
+test("one microphone can use its repair while the mix stays on the originals", async () => {
+  const [a, b] = two();
+  current = grp([a, { ...b, ...done() }]);
+  vi.spyOn(mixApi, "estimate").mockResolvedValue(sizes(100 * gb));
+  const save = vi.spyOn(mixApi, "save").mockImplementation(async (_id, body) => body);
+  const settings = controlsFor(current);
+  settings.tracks[0].source = "processed"; // saved earlier, before this track's repair was replaced
+  const load = vi.spyOn(mixApi, "load").mockResolvedValue({ ...mixerState(), settings });
+  const waves = vi.spyOn(mixApi, "waveforms").mockResolvedValue({ tracks: [] });
+  renderPage();
+  fireEvent.click(await screen.findByText("Sync and mix"));
+  const host = within(await screen.findByRole("group", { name: "host.wav" }));
+  const guest = within(screen.getByRole("group", { name: "guest.wav" }));
+  expect(load).toHaveBeenCalled();
+  const own = (mic: typeof host) => mic.getByLabelText("This microphone uses") as HTMLSelectElement;
+  expect(own(host).value).toBe("");
+  expect((own(host).querySelector('option[value="processed"]') as HTMLOptionElement).disabled).toBe(true);
+  expect((screen.getByLabelText("Use audio from").querySelector('option[value="processed"]') as HTMLOptionElement).disabled).toBe(true);
+  fireEvent.change(own(guest), { target: { value: "processed" } });
+  await waitFor(() => expect(waves).toHaveBeenLastCalledWith("g1", "original", "original,processed"));
+  fireEvent.click(screen.getByText("Save controls"));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  const sent = save.mock.calls[0][1];
+  expect(sent.source).toBe("original");
+  expect("source" in sent.tracks[0]).toBe(false);
+  expect(sent.tracks[1].source).toBe("processed");
+  fireEvent.change(own(guest), { target: { value: "" } });
+  fireEvent.click(screen.getByText("Save controls"));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect("source" in save.mock.calls[1][1].tracks[1]).toBe(false);
+});

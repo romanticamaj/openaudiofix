@@ -39,6 +39,22 @@ def stream(audio, sr, args, inputs=()):
         return log
 
 
+class WavBlocks:
+    """Slice an open SoundFile like an array, so a long take is metered without loading it."""
+
+    def __init__(self, wav):
+        self.wav = wav
+        self.shape = (len(wav), wav.channels)
+
+    def __len__(self):
+        return self.shape[0]
+
+    def __getitem__(self, key):
+        start = min(key.start or 0, len(self))
+        self.wav.seek(start)
+        return self.wav.read(max(0, min(key.stop, len(self)) - start), always_2d=True)
+
+
 def measure(audio, sr):
     """Integrated loudness and intersample peak from FFmpeg, RMS silence in 50 ms blocks."""
     log = stream(audio, sr, ["-af", "loudnorm=I=-16:TP=-1:LRA=11:print_format=json", "-f", "null", "-"])
@@ -80,21 +96,15 @@ def level(audio, sr, dst, target, ceiling, measurement=None):
                 out.write(audio[i:i+CHUNK] * (10 ** (gain / 20)))
         # Read the quantized output in chunks for the second FFmpeg pass.
         with sf.SoundFile(tmp) as wav:
-            class Blocks:
-                shape = (len(wav), wav.channels)
-
-                def __len__(self):
-                    return self.shape[0]
-
-                def __getitem__(self, key):
-                    wav.seek(key.start)
-                    return wav.read(key.stop-key.start, always_2d=True)
-            checked = measure(Blocks(), sr)
+            checked = measure(WavBlocks(wav), sr)
         if checked["true_peak_dbtp"] is None or checked["true_peak_dbtp"] > ceiling:
             raise ApiError(422, "media_export_failed", "The measured copy exceeded the peak ceiling.")
         os.replace(tmp, dst)
-        return dict(gain_db=round(gain, 4), limited=gain < wanted - .001, measurement=checked,
-                    target=target, ceiling=ceiling)
+        limited = gain < wanted - .001
+        # Name the reading that stopped the gain, so the shortfall can be explained.
+        by = "true_peak" if stats["true_peak_dbtp"] >= stats["peak_dbfs"] else "sample_peak"
+        return dict(gain_db=round(gain, 4), limited=limited, limited_by=by if limited else None,
+                    measurement=checked, target=target, ceiling=ceiling)
     finally:
         tmp.unlink(missing_ok=True)
 
