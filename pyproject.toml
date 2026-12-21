@@ -30,6 +30,7 @@ markers = [
   "private: needs the private v5 regression audio (AFIX_PRIVATE_AUDIO)",
   "slow: takes more than 30 s",
   "docker: needs a running Docker daemon",
+  "native: needs the built afix_core tool (AFIX_NATIVE_CORE, or build/dsp)",
 ]
 filterwarnings = [
   # starlette 0.41 TestClient imports an alias that anyio 4.x deprecates (third-party, harmless)

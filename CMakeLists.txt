@@ -7,6 +7,7 @@ option(AFIX_BUILD_PLUGIN "Build OpenAudioFix Voice and fetch the pinned JUCE dep
 option(AFIX_BUILD_HOST_TESTS "Test the compiled VST3 with an independent host" ON)
 
 add_subdirectory(native/dsp)
+add_subdirectory(native/core)
 
 if(AFIX_BUILD_PLUGIN)
     include(FetchContent)
