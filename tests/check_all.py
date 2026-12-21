@@ -5,7 +5,8 @@
 Types, unit tests, the production build, the real-browser tests, and Python (without the slow tests unless --full).
 The browser tests need the build, so a failed build skips them. AFIX_PYTHON names the Python for the browser tests'
 server. It defaults to the one running this script. Add --native to build and test the plug-in first and
-pass the browser's shared preset download through the newly built JUCE reader.
+pass the browser's shared preset download through the newly built JUCE reader. With --native the parity
+gate in tests/parity must run: a missing repair core or plug-in is then a failure, not a skip.
 """
 import argparse
 import os
@@ -29,6 +30,8 @@ def native_checks(env):
         code = subprocess.run(cmd, cwd=ROOT, env=build_env).returncode
         if code:
             return code
+    # The Python step then compares this build with the offline engine and may not skip.
+    env["AFIX_REQUIRE_NATIVE"] = "1"
     folder = ROOT / "build/native/native/tests"
     name = "afix_editor_snapshot" + (".exe" if os.name == "nt" else "")
     for path in (folder / "Release" / name, folder / name):

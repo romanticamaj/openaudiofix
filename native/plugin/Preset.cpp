@@ -66,20 +66,147 @@ int percent(float amount)
 }
 }
 
-Error decodeBytes(const juce::MemoryBlock& bytes, VoiceSettings& destination)
+namespace {
+bool textOf(const juce::MemoryBlock& bytes, juce::String& text)
 {
     if (bytes.getSize() == 0 || bytes.getSize() > maxBytes)
-        return Error::invalid;
+        return false;
     const auto* start = static_cast<const char*>(bytes.getData());
     auto count = static_cast<int>(bytes.getSize());
     if (std::memchr(start, 0, bytes.getSize()) != nullptr || !juce::CharPointer_UTF8::isValidString(start, count))
-        return Error::invalid;
+        return false;
     if (count >= 3 && std::memcmp(start, "\xef\xbb\xbf", 3) == 0)
     {
         start += 3;
         count -= 3;
     }
-    return decode(juce::String::fromUTF8(start, count), destination);
+    text = juce::String::fromUTF8(start, count);
+    return true;
+}
+}
+
+Error decodeBytes(const juce::MemoryBlock& bytes, VoiceSettings& destination)
+{
+    juce::String text;
+    return textOf(bytes, text) ? decode(text, destination) : Error::invalid;
+}
+
+Error decodeChain(const juce::MemoryBlock& bytes, core::ChainSettings& destination)
+{
+    juce::String text;
+    return textOf(bytes, text) ? decodeChain(text, destination) : Error::invalid;
+}
+
+Error decodeChain(const juce::String& json, core::ChainSettings& destination)
+{
+    juce::var root;
+    if (json.getNumBytesAsUTF8() > maxBytes || !singleObject(json)
+        || juce::JSON::parse(json, root).failed()
+        || !root.isObject() || !integer(root.getProperty("schema_version", 1), 1, 1)
+        || !root["name"].isString() || !validName(root["name"].toString()))
+        return Error::invalid;
+    const auto* modules = root["modules"].getArray();
+    const auto params = root.getProperty("params", object());
+    if (modules == nullptr || modules->isEmpty() || !params.isObject())
+        return Error::invalid;
+
+    core::ChainSettings next;
+    juce::StringArray seen;
+    for (const auto& module : *modules)
+    {
+        if (!module.isString())
+            return Error::invalid;
+        const auto name = module.toString();
+        // Denoise and keep-speech-only need neural models that the plug-in does not carry.
+        if (!juce::StringArray { "declip", "glitch", "hum", "mouth", "plosive", "sibilance" }.contains(name))
+            return Error::unsupportedModule;
+        if (seen.contains(name))
+            return Error::invalid;
+        seen.add(name);
+        const auto opts = params.getProperty(name, object());
+        if (!opts.isObject())
+            return Error::invalid;
+        const bool levelled = name != "declip" && name != "glitch";
+        for (const auto& item : opts.getDynamicObject()->getProperties())
+            if (!(levelled && item.name == juce::Identifier("strength"))
+                && !(name == "hum" && (item.name == juce::Identifier("frequency")
+                                        || item.name == juce::Identifier("harmonics"))))
+                return Error::invalid;
+        const auto strength = opts.getProperty("strength", name == "hum" ? 85 : 65);
+        if (!integer(strength, 0, 100))
+            return Error::invalid;
+        const int level = static_cast<int>(strength);
+        if (name == "declip")
+            next.declip = true;
+        else if (name == "glitch")
+            next.glitch = true;
+        else if (name == "hum")
+        {
+            const auto hz = opts.getProperty("frequency", "auto");
+            const auto harmonics = opts.getProperty("harmonics", 5);
+            if (!hz.isString() || !juce::StringArray { "auto", "50", "60" }.contains(hz.toString())
+                || !integer(harmonics, 1, 8))
+                return Error::invalid;
+            // A level of zero changes nothing, and the plug-in shows it as off.
+            next.hum = level > 0;
+            next.humParams.frequency = hz.toString().toStdString();
+            next.humParams.harmonics = static_cast<int>(harmonics);
+            next.humParams.strength = level;
+        }
+        else if (name == "mouth")
+            next.mouth = (next.mouthStrength = level) > 0;
+        else if (name == "plosive")
+            next.plosive = (next.plosiveStrength = level) > 0;
+        else
+            next.sibilance = (next.sibilanceStrength = level) > 0;
+    }
+    for (const auto& item : params.getDynamicObject()->getProperties())
+        if (!seen.contains(item.name.toString()))
+            return Error::invalid;
+    destination = next;
+    return Error::none;
+}
+
+Error encodeChain(const core::ChainSettings& settings, juce::String name, juce::String& json)
+{
+    name = name.trim();
+    const auto level = [](int v) { return v >= 0 && v <= 100; };
+    if (!validName(name) || settings.humParams.harmonics < 1 || settings.humParams.harmonics > 8
+        || !level(settings.humParams.strength) || !level(settings.mouthStrength)
+        || !level(settings.plosiveStrength) || !level(settings.sibilanceStrength)
+        || !juce::StringArray { "auto", "50", "60" }.contains(juce::String(settings.humParams.frequency)))
+        return Error::invalid;
+    juce::Array<juce::var> modules;
+    auto params = object();
+    const auto add = [&](const char* id, int strength)
+    {
+        auto opts = object();
+        if (strength >= 0)
+            opts.getDynamicObject()->setProperty("strength", strength);
+        if (juce::String(id) == "hum")
+        {
+            opts.getDynamicObject()->setProperty("frequency", juce::String(settings.humParams.frequency));
+            opts.getDynamicObject()->setProperty("harmonics", settings.humParams.harmonics);
+        }
+        modules.add(juce::var(id));
+        params.getDynamicObject()->setProperty(id, opts);
+    };
+    // The offline app's own order.
+    if (settings.declip) add("declip", -1);
+    if (settings.glitch) add("glitch", -1);
+    if (settings.hum) add("hum", settings.humParams.strength);
+    if (settings.mouth) add("mouth", settings.mouthStrength);
+    if (settings.plosive) add("plosive", settings.plosiveStrength);
+    if (settings.sibilance) add("sibilance", settings.sibilanceStrength);
+    if (modules.isEmpty())
+        return Error::noRepair;
+    auto root = object();
+    root.getDynamicObject()->setProperty("schema_version", 1);
+    root.getDynamicObject()->setProperty("name", name);
+    root.getDynamicObject()->setProperty("modules", modules);
+    root.getDynamicObject()->setProperty("params", params);
+    json = juce::JSON::toString(root, false) + "\n";
+    return Error::none;
 }
 
 Error decode(const juce::String& json, VoiceSettings& destination)

@@ -29,6 +29,19 @@ void text(Graphics& g, const String& s, Rectangle<int> r, float size, Colour c,
     g.drawFittedText(s, r, alignment, 1, 0.8f);
 }
 
+void lines(Graphics& g, const String& s, Rectangle<int> r, float size, Colour c)
+{
+    g.setColour(c);
+    g.setFont(face(size));
+    g.drawFittedText(s, r, Justification::topLeft, 3, 0.85f);
+}
+
+String clock(double seconds)
+{
+    const int whole = jmax(0, static_cast<int>(seconds));
+    return String(whole / 60) + ":" + String(whole % 60).paddedLeft('0', 2);
+}
+
 void panel(Graphics& g, Rect bounds, Colour fill, Colour outline, float radius)
 {
     g.setColour(fill);
@@ -231,6 +244,42 @@ public:
                 };
             }
         }
+        initButton(modeLive, violet);
+        initButton(modeFull, violet);
+        modeLive.onClick = [this] { setPlain(id::full, 0); notice.clear(); refresh(); };
+        modeFull.onClick = [this] { setPlain(id::full, 1); notice.clear(); refresh(); };
+        const char* switches[] { id::fullDeclip, id::fullGlitch };
+        for (int i = 0; i < 2; ++i)
+        {
+            initButton(repairs[i], mint);
+            repairs[i].setClickingTogglesState(true);
+            repairLinks[i] = std::make_unique<Tree::ButtonAttachment>(owner.parameters, switches[i], repairs[i]);
+        }
+        for (int j = 0; j < 4; ++j)
+        {
+            initButton(mains[j], violet);
+            mains[j].onClick = [this, j] { setPlain(id::fullHum, static_cast<float>(j)); refresh(); };
+        }
+        for (int i = 1; i <= 8; ++i)
+            fullHarmonics.addItem(String(i) + String::fromUTF8(u8"×"), i);
+        addAndMakeVisible(fullHarmonics);
+        fullHarmonicsLink = std::make_unique<Tree::ComboBoxAttachment>(owner.parameters, id::fullHarmonics, fullHarmonics);
+        const char* levelKeys[] { id::fullHumAmount, id::fullMouth, id::fullPlosive, id::fullSibilance };
+        for (int i = 0; i < 4; ++i)
+        {
+            levels[i].setSliderStyle(Slider::LinearHorizontal);
+            levels[i].setTextBoxStyle(Slider::NoTextBox, false, 0, 0);
+            levels[i].setWantsKeyboardFocus(true);
+            addAndMakeVisible(levels[i]);
+            levelLinks[i] = std::make_unique<Tree::SliderAttachment>(owner.parameters, levelKeys[i], levels[i]);
+        }
+        initButton(capture, mint);
+        initButton(again, violet);
+        initButton(discard, amber);
+        capture.onClick = [this] { toggleCapture(); };
+        again.onClick = [this] { processor.repairAgain(); notice.clear(); refresh(); };
+        discard.onClick = [this] { processor.clearStudio(); notice.clear(); refresh(); };
+
         setSize(width, height);
         localise();
         refresh();
@@ -262,6 +311,20 @@ public:
         }
         dials[3].setBounds(512, 382, 138, 26);
         difference.setBounds(666, 363, 123, 43);
+
+        modeLive.setBounds(229, 17, 42, 33);
+        modeFull.setBounds(273, 17, 42, 33);
+        const auto row = [](int i) { return 76 + i * 36; };
+        repairs[0].setBounds(230, row(0) + 3, 84, 26);
+        repairs[1].setBounds(230, row(1) + 3, 84, 26);
+        for (int j = 0; j < 4; ++j)
+            mains[j].setBounds(230 + j * 58, row(2) + 3, 54, 26);
+        fullHarmonics.setBounds(466, row(2) + 3, 60, 26);
+        for (int i = 0; i < 4; ++i)
+            levels[i].setBounds(230, row(3 + i) + 3, 240, 26);
+        capture.setBounds(570, 226, 220, 40);
+        again.setBounds(570, 276, 106, 34);
+        discard.setBounds(684, 276, 106, 34);
     }
 
     void paint(Graphics& g) override
@@ -269,13 +332,13 @@ public:
         const auto s = processor.settings();
         drawLogo(g, 24, 33);
         text(g, "OpenAudioFix", { 71, 12, 154, 40 }, 24, ink, true);
-        panel(g, { 229, 21, 58, 23 }, violet.withAlpha(0.10f), violet.withAlpha(0.27f), 6);
-        text(g, "VOICE", { 229, 21, 58, 23 }, 13, violet, true, Justification::centred);
 
+        if (full)
+            paintFull(g);
         const String titles[] { tr("Mains hum", u8"電流嗡聲"), tr("Plosives", u8"噴麥"), tr("Sibilance", u8"齒音") };
         const String notes[] { tr("Base + harmonics", u8"基頻與諧波"), tr("Low air bursts", u8"低頻氣流衝擊"),
                                tr("Harsh S sounds", u8"刺耳的高頻摩擦音") };
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 3 && !full; ++i)
         {
             const int x = 22 + i * 266;
             panel(g, Rect(static_cast<float>(x), 68, 252, 265), surface, edge, 12);
@@ -295,14 +358,15 @@ public:
         text(g, tr("Wet", u8"處理後"), { 584, 403, 59, 19 }, 12.5f, quiet, false, Justification::centredRight);
         text(g, tr("Monitor", u8"試聽模式"), { 661, 407, 133, 19 }, 12.5f, quiet, false, Justification::centred);
 
-        const bool lowRate = processor.sampleRateHz() > 0 && processor.sampleRateHz() < 12000;
-        const auto hint = s.bypass ? tr("Bypassed. Listening to the original.", u8"已旁路，正在聽原音。")
+        const bool lowRate = !full && processor.sampleRateHz() > 0 && processor.sampleRateHz() < 12000;
+        const auto hint = full ? fullHint(s) : s.bypass ? tr("Bypassed. Listening to the original.", u8"已旁路，正在聽原音。")
             : lowRate && s.sibilance > 0 ? tr("Sibilance requires at least 12 kHz.", u8"齒音處理需要至少 12 kHz 的取樣率。")
             : s.difference ? tr("Hearing the original minus the processed signal.", u8"正在聽原音減去處理後的差異音。")
             : (s.mix == 0 || ((s.humHz == 0 || s.humAmount == 0) && s.plosive == 0 && s.sibilance == 0))
                  ? tr("Original signal. Choose a frequency or turn up a voice control.", u8"目前為原音。選擇電流頻率，或調整噴麥、齒音強度。")
                  : tr("Listening to the processed signal.", u8"正在聽處理後的聲音。");
         const auto colour = notice.isNotEmpty() ? (noticeError ? amber : mint)
+                                               : full ? fullColour(s)
                                                : (s.bypass || lowRate ? amber : s.difference ? mint : violet);
         g.setColour(colour);
         g.fillEllipse(26, 463, 7, 7);
@@ -331,6 +395,171 @@ private:
     float inPeak = 0, outPeak = 0;
     VoiceSettings lastSettings;
     int lastRate = 0;
+
+    // Full repair.
+    TextButton modeLive, modeFull, repairs[2], mains[4], capture, again, discard;
+    Slider levels[4];
+    ComboBox fullHarmonics;
+    std::unique_ptr<Tree::SliderAttachment> levelLinks[4];
+    std::unique_ptr<Tree::ButtonAttachment> repairLinks[2];
+    std::unique_ptr<Tree::ComboBoxAttachment> fullHarmonicsLink;
+    bool full = false, outdated = false;
+    Studio::Status take;
+    core::ChainSettings chain;
+    int lastTick = -1;
+
+    void setPlain(const char* key, float value)
+    {
+        auto* p = processor.parameters.getParameter(key);
+        p->beginChangeGesture();
+        p->setValueNotifyingHost(p->convertTo0to1(value));
+        p->endChangeGesture();
+    }
+
+    bool running() const { return take.state == Studio::State::armed || take.state == Studio::State::capturing; }
+
+    void toggleCapture()
+    {
+        const auto now = processor.studioStatus();
+        const bool busy = now.state == Studio::State::armed || now.state == Studio::State::capturing;
+        const auto c = processor.fullSettings();
+        if (!busy && !(c.declip || c.glitch || c.hum || c.mouth || c.plosive || c.sibilance))
+            return flash(tr("Turn on at least one repair first.", u8"請先啟用至少一項修復。"), true);
+        setPlain(id::capture, busy ? 0.0f : 1.0f);
+        notice.clear();
+        refresh();
+    }
+
+    String moduleName(int index) const
+    {
+        const String names[] { tr("Declip", u8"削波修復"), tr("Glitch repair", u8"Glitch 修復"),
+                               tr("Mains hum", u8"電流嗡聲"), tr("Mouth clicks", u8"嘴音"),
+                               tr("Plosives", u8"噴麥"), tr("Sibilance", u8"齒音") };
+        return names[index];
+    }
+
+    String problemText(Studio::Problem problem) const
+    {
+        using Problem = Studio::Problem;
+        return problem == Problem::tooShort ? tr("The capture was shorter than a quarter of a second.", u8"擷取長度不足四分之一秒。")
+            : problem == Problem::overflow ? tr("The computer could not keep up while capturing. Capture again.", u8"擷取時電腦來不及處理，請重新擷取。")
+            : problem == Problem::noTimeline ? tr("This host reports no timeline position, which full repair needs.", u8"此宿主未提供時間軸位置，無法使用完整修復。")
+            : problem == Problem::missingTake ? tr("The repaired take of this session is not on this computer. Capture again.", u8"這台電腦上找不到此工作階段的修復結果，請重新擷取。")
+            : tr("The repair failed on this audio.", u8"這段音訊修復失敗。");
+    }
+
+    String takeText() const
+    {
+        using State = Studio::State;
+        const int percent = roundToInt(take.progress * 100.0f);
+        switch (take.state)
+        {
+            case State::armed:
+                return tr("Waiting for playback. Start the host at the beginning of the part.", u8"等待播放。請從段落開頭開始播放。");
+            case State::capturing:
+                return tr("Capturing ", u8"擷取中 ") + clock(take.seconds)
+                     + tr(". Stop the host when the part has played.", u8"。段落播完後請停止播放。");
+            case State::repairing:
+                return tr("Repairing ", u8"修復中 ") + String(percent) + "%";
+            case State::ready:
+            {
+                int total = 0;
+                for (int n : take.fixes)
+                    total += n;
+                return tr("Repaired ", u8"已修復 ") + clock(take.startSeconds) + String::fromUTF8(u8" – ")
+                     + clock(take.startSeconds + take.seconds) + tr(", ", u8"，") + String(total)
+                     + tr(total == 1 ? " fix." : " fixes.", u8" 處。");
+            }
+            case State::failed:
+                return problemText(take.problem);
+            case State::empty:
+                break;
+        }
+        return tr("Play the part once while capturing. The repair then plays in its place.",
+                  u8"擷取時把段落完整播放一次，之後播放時會以修復結果取代。");
+    }
+
+    String fullHint(const VoiceSettings& s) const
+    {
+        using State = Studio::State;
+        using Problem = Studio::Problem;
+        if (s.bypass)
+            return tr("Bypassed. Listening to the original.", u8"已旁路，正在聽原音。");
+        if (take.state == State::ready)
+        {
+            if (take.mismatch)
+                return tr("The sample rate or channel count changed. Capture again.", u8"取樣率或聲道數已變更，請重新擷取。");
+            if (take.stale)
+                return tr("The track no longer matches the capture. Capture again.", u8"音軌內容與擷取時不同，請重新擷取。");
+            if (outdated)
+                return take.hasCapture ? tr("Settings changed since the repair. Press Repair again.", u8"修復後設定已變更，請按「重新修復」。")
+                                       : tr("Settings changed since the repair. Capture again to apply them.", u8"修復後設定已變更，請重新擷取以套用。");
+            if (take.problem == Problem::tooLong)
+                return tr("The capture stopped at the length limit. The rest plays unrepaired.", u8"擷取已達長度上限，其餘部分維持原音。");
+            if (take.problem == Problem::storage)
+                return tr("Could not save the take. It will be lost when the session closes.", u8"無法儲存修復結果，關閉工作階段後將遺失。");
+            return s.difference ? tr("Hearing the original minus the repaired take.", u8"正在聽原音減去修復結果的差異音。")
+                                : tr("Playing the repaired take. The result matches the offline app.", u8"正在播放修復結果，與離線版一致。");
+        }
+        if (take.state == State::failed)
+            return problemText(take.problem);
+        if (take.state == State::empty)
+            return tr("Choose repairs, press Capture, then play the part once.", u8"選擇修復項目，按「擷取」，再把段落播放一次。");
+        return takeText();
+    }
+
+    Colour fullColour(const VoiceSettings& s) const
+    {
+        using State = Studio::State;
+        if (s.bypass || take.state == State::failed)
+            return amber;
+        if (take.state == State::ready)
+            return take.mismatch || take.stale || outdated || take.problem != Studio::Problem::none ? amber : mint;
+        return violet;
+    }
+
+    void paintFull(Graphics& g)
+    {
+        using State = Studio::State;
+        panel(g, { 22, 68, 518, 265 }, surface, edge, 12);
+        const String labels[] { moduleName(0), moduleName(1), moduleName(2), tr("Hum reduction", u8"嗡聲衰減量"),
+                                moduleName(3), moduleName(4), moduleName(5) };
+        for (int i = 0; i < 7; ++i)
+        {
+            const int y = 76 + i * 36;
+            text(g, labels[i], { 38, y, 186, 32 }, 14.5f, i == 3 ? quiet : ink, i != 3);
+            if (i >= 3)
+            {
+                const bool on = levels[i - 3].isEnabled() && levels[i - 3].getValue() > 0;
+                const auto value = on || i == 3 ? String(roundToInt(levels[i - 3].getValue() * 100.0)) + "%" : tr("Off", u8"關閉");
+                text(g, value, { 474, y, 52, 32 }, 14, on ? violet : quiet, true, Justification::centredRight);
+            }
+            if (i > 0)
+            {
+                g.setColour(edge.withAlpha(0.6f));
+                g.fillRect(38, y - 2, 488, 1);
+            }
+        }
+
+        panel(g, { 554, 68, 252, 265 }, surface, edge, 12);
+        text(g, tr("Capture and repair", u8"擷取與修復"), { 570, 78, 220, 24 }, 17, ink, true);
+        lines(g, takeText(), { 570, 106, 220, 48 }, 13.5f, take.state == State::failed ? amber : quiet);
+        if (take.state == State::repairing)
+        {
+            g.setColour(Colour(0xff3b3e49));
+            g.fillRoundedRectangle(570, 170, 220, 6, 3);
+            g.setColour(violet);
+            g.fillRoundedRectangle(570, 170, 220 * jlimit(0.0f, 1.0f, take.progress), 6, 3);
+        }
+        else if (take.state == State::ready)
+            for (int i = 0; i < Studio::moduleCount; ++i)
+            {
+                const int x = 570 + (i % 2) * 112, y = 158 + (i / 2) * 21;
+                const int n = take.fixes[static_cast<size_t>(i)];
+                text(g, moduleName(i), { x, y, 78, 20 }, 12.5f, n > 0 ? ink : quiet);
+                text(g, String(n), { x + 78, y, 26, 20 }, 12.5f, n > 0 ? mint : quiet, true, Justification::centredRight);
+            }
+    }
 
     String tr(const char* en, const char* tw) const { return String::fromUTF8(zh ? tw : en); }
 
@@ -393,6 +622,41 @@ private:
         dials[1].setTooltip(tr("Soften short bursts of low-frequency wind.", u8"減輕噴麥時的低頻氣流聲。"));
         dials[2].setTooltip(tr("Reduce harsh high-frequency consonants.", u8"減輕刺耳的高頻子音。"));
         dials[3].setTooltip(tr("Blend the repaired signal with the original.", u8"調整原音與處理後的混合比例。"));
+        modeLive.setButtonText(tr("Live", u8"即時"));
+        modeLive.setTitle(tr("Live mode", u8"即時模式"));
+        modeLive.setTooltip(tr("Zero-latency hum, plosive and sibilance control while you play.",
+                               u8"播放時即時處理嗡聲、噴麥和齒音，零延遲。"));
+        modeFull.setButtonText(tr("Full", u8"完整"));
+        modeFull.setTitle(tr("Full repair mode", u8"完整修復模式"));
+        modeFull.setTooltip(tr("Every repair of the offline app, with the same result. Needs one capture pass.",
+                               u8"離線版的所有修復項目，結果相同。需先擷取一次。"));
+        for (int i = 0; i < 2; ++i)
+        {
+            repairs[i].setTitle(tr("Full ", u8"完整 ") + moduleName(i));
+            repairs[i].setTooltip(i == 0 ? tr("Rebuild peaks flattened by too much input gain.", u8"重建因輸入增益過大而被削平的波峰。")
+                                         : tr("Fix ticks and skips from lost samples.", u8"修復掉樣本造成的爆音和跳音。"));
+        }
+        const String mainsText[] { tr("Off", u8"關閉"), tr("Auto", u8"自動"), "50 Hz", "60 Hz" };
+        const char* mainsTitle[] { "Off", "Auto", "50 Hz", "60 Hz" };
+        for (int j = 0; j < 4; ++j)
+        {
+            mains[j].setButtonText(mainsText[j]);
+            mains[j].setTitle(String("Full hum ") + mainsTitle[j]);
+        }
+        mains[1].setTooltip(tr("Find the mains frequency from the captured audio.", u8"從擷取的音訊偵測電流頻率。"));
+        fullHarmonics.setTitle("Full harmonics");
+        fullHarmonics.setTooltip(tr("Number of filtered tones, including the fundamental.", u8"包含基頻在內的濾除頻率數。"));
+        const char* levelTitles[] { "Full hum reduction", "Full mouth clicks", "Full plosives", "Full sibilance" };
+        for (int i = 0; i < 4; ++i)
+        {
+            levels[i].setTitle(levelTitles[i]);
+            if (i > 0)
+                levels[i].setTooltip(tr("Strength. 0% turns this repair off.", u8"強度。0% 表示關閉此修復。"));
+        }
+        again.setButtonText(tr("Repair again", u8"重新修復"));
+        again.setTooltip(tr("Apply the current settings to the audio already captured.", u8"以目前設定重新修復已擷取的音訊。"));
+        discard.setButtonText(tr("Clear", u8"清除"));
+        discard.setTooltip(tr("Remove the capture and the repaired take.", u8"移除擷取內容和修復結果。"));
         for (int i = 0; i < 3; ++i)
         {
             options[i][0].setButtonText(tr("Off", u8"關閉"));
@@ -414,6 +678,36 @@ private:
         const auto s = processor.settings();
         lastSettings = s;
         lastRate = processor.sampleRateHz();
+        full = processor.fullMode();
+        take = processor.studioStatus();
+        chain = processor.fullSettings();
+        outdated = take.state == Studio::State::ready && processor.repairOutdated();
+        lastTick = tick();
+        modeLive.setToggleState(!full, dontSendNotification);
+        modeFull.setToggleState(full, dontSendNotification);
+        for (auto* live : std::initializer_list<Component*> { &dials[0], &dials[1], &dials[2], &harmonics })
+            live->setVisible(!full);
+        for (auto& group : options)
+            for (auto& option : group)
+                option.setVisible(!full);
+        for (auto* control : std::initializer_list<Component*> { &repairs[0], &repairs[1], &mains[0], &mains[1], &mains[2],
+                 &mains[3], &fullHarmonics, &levels[0], &levels[1], &levels[2], &levels[3], &capture, &again, &discard })
+            control->setVisible(full);
+        // A and B hold live settings.
+        for (auto* control : std::initializer_list<Component*> { &slotA, &slotB, &copy })
+            control->setEnabled(!full);
+        const int mainsIndex = !chain.hum ? 0 : chain.humParams.frequency == "50" ? 2 : chain.humParams.frequency == "60" ? 3 : 1;
+        for (int j = 0; j < 4; ++j)
+            mains[j].setToggleState(j == mainsIndex, dontSendNotification);
+        fullHarmonics.setEnabled(chain.hum);
+        levels[0].setEnabled(chain.hum);
+        levels[0].setAlpha(chain.hum ? 1.0f : 0.45f);
+        for (int i = 0; i < 2; ++i)
+            repairs[i].setButtonText(repairs[i].getToggleState() ? tr("On", u8"開啟") : tr("Off", u8"關閉"));
+        capture.setButtonText(running() ? tr("Stop and repair", u8"停止並修復") : tr("Capture", u8"擷取"));
+        capture.setToggleState(running(), dontSendNotification);
+        again.setEnabled(take.hasCapture && !running());
+        discard.setEnabled(take.state != Studio::State::empty);
         const auto b = processor.usingB();
         slotA.setToggleState(!b, dontSendNotification);
         slotB.setToggleState(b, dontSendNotification);
@@ -437,7 +731,26 @@ private:
         dials[2].setAlpha(high ? 1.0f : 0.45f);
         for (auto& b : options[2])
             b.setEnabled(high);
-        repaint(22, 348, 784, 145);
+        if (full)
+            repaint();
+        else
+            repaint(22, 348, 784, 145);
+    }
+
+    // Changes whenever the full repair display has something new to show.
+    int tick() const
+    {
+        const auto now = processor.studioStatus();
+        const auto c = processor.fullSettings();
+        int h = static_cast<int>(now.state) + 7 * static_cast<int>(now.problem) + 64 * roundToInt(now.progress * 200.0f)
+              + 64000 * (static_cast<int>(now.seconds) % 1000);
+        h ^= (now.stale ? 1 << 27 : 0) ^ (now.mismatch ? 1 << 28 : 0) ^ (now.hasCapture ? 1 << 29 : 0)
+           ^ (processor.fullMode() ? 1 << 30 : 0);
+        const int settingsHash = c.declip + 2 * c.glitch + 4 * c.hum + 8 * c.mouth + 16 * c.plosive + 32 * c.sibilance
+            + 64 * c.humParams.harmonics + 1024 * c.humParams.strength + 131072 * (c.humParams.frequency == "50")
+            + 262144 * (c.humParams.frequency == "60");
+        return h ^ (settingsHash * 31) ^ (c.mouthStrength * 7919) ^ (c.plosiveStrength * 104729) ^ (c.sibilanceStrength * 1299709)
+             ^ (now.state == Studio::State::ready && processor.repairOutdated() ? 0x5a5a5a : 0);
     }
 
     void timerCallback() override
@@ -459,7 +772,7 @@ private:
             || s.plosive != lastSettings.plosive || s.sibilance != lastSettings.sibilance
             || s.mix != lastSettings.mix || s.bypass != lastSettings.bypass
             || s.difference != lastSettings.difference || processor.sampleRateHz() != lastRate
-            || processor.usingB() != slotB.getToggleState())
+            || processor.usingB() != slotB.getToggleState() || tick() != lastTick)
             refresh();
         else if (moved)
             repaint(36, 360, 440, 50);
@@ -482,6 +795,8 @@ private:
         menu.addItem(3, tr("Gentle de-ess", u8"輕度齒音抑制"));
         menu.addItem(4, tr("Voice + 50 Hz hum", u8"人聲及 50 Hz 嗡聲"));
         menu.addItem(5, tr("Voice + 60 Hz hum", u8"人聲及 60 Hz 嗡聲"));
+        if (full)
+            menu.addItem(8, tr("Full clean-up", u8"完整清理"));
         menu.addSeparator();
         menu.addItem(6, tr("Import JSON...", u8"匯入 JSON…"));
         menu.addItem(7, tr("Export JSON...", u8"匯出 JSON…"));
@@ -494,6 +809,22 @@ private:
                 if (choice == 6 || choice == 7)
                 {
                     self->chooseFile(choice == 7);
+                    return;
+                }
+                if (self->full)
+                {
+                    core::ChainSettings c;
+                    c.sibilance = choice != 1;
+                    c.sibilanceStrength = choice == 3 ? 35 : choice == 8 ? 65 : 45;
+                    c.plosive = choice != 1 && choice != 3;
+                    c.plosiveStrength = choice == 8 ? 65 : 55;
+                    c.hum = choice == 4 || choice == 5 || choice == 8;
+                    c.humParams.frequency = choice == 4 ? "50" : choice == 5 ? "60" : "auto";
+                    c.humParams.harmonics = choice == 8 ? 5 : 4;
+                    c.declip = c.glitch = c.mouth = choice == 8;
+                    self->processor.applyFullSettings(c);
+                    self->notice.clear();
+                    self->refresh();
                     return;
                 }
                 VoiceSettings s;
@@ -520,8 +851,10 @@ private:
         using Error = preset::Error;
         const auto message = result == Error::autoFrequency
             ? tr("Pick 50 or 60 Hz in the web preset. Auto needs offline analysis.", u8"自動偵測需離線分析，請先在網頁預設選 50 或 60 Hz。")
+            : result == Error::unsupportedModule && full
+            ? tr("Denoise and keep-speech-only run only in the offline app.", u8"降噪和只保留人聲僅能在離線版使用。")
             : result == Error::unsupportedModule
-            ? tr("Use only mains hum, plosives and sibilance in this preset.", u8"此外掛只接受電流嗡聲、噴麥和齒音模組。")
+            ? tr("Live mode takes mains hum, plosives and sibilance. Switch to Full for the rest.", u8"即時模式只接受電流嗡聲、噴麥和齒音，其餘請切換到完整模式。")
             : result == Error::noRepair
             ? tr("Enable a repair before exporting a preset.", u8"請先啟用一項修復再匯出。")
             : tr("Check the preset name, JSON format and values (64 KB maximum).", u8"請檢查預設名稱、JSON 格式和參數，檔案上限 64 KB。");
@@ -531,7 +864,11 @@ private:
     void chooseFile(bool save)
     {
         const auto initial = processor.settings();
-        if (save && initial.humHz == 0 && initial.plosive == 0 && initial.sibilance == 0)
+        const auto initialChain = processor.fullSettings();
+        const bool whole = full;
+        if (save && (whole ? !(initialChain.declip || initialChain.glitch || initialChain.hum || initialChain.mouth
+                               || initialChain.plosive || initialChain.sibilance)
+                           : initial.humHz == 0 && initial.plosive == 0 && initial.sibilance == 0))
             return presetError(preset::Error::noRepair);
 
         const auto title = save ? tr("Export repair settings", u8"匯出修復設定")
@@ -541,7 +878,7 @@ private:
             | (save ? FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting
                     : FileBrowserComponent::openMode);
         SafePointer<Console> self(this);
-        chooser->launchAsync(flags, [self, save, initial](const FileChooser& dialog)
+        chooser->launchAsync(flags, [self, save, initial, initialChain, whole](const FileChooser& dialog)
         {
             const auto file = dialog.getResult();
             if (self == nullptr || file == File{})
@@ -552,7 +889,8 @@ private:
                 if (!file.hasFileExtension("json"))
                     return self->flash(self->tr("Save with a .json extension.", u8"請使用 .json 副檔名。"), true);
                 String json;
-                const auto result = preset::encode(initial, file.getFileNameWithoutExtension(), json);
+                const auto result = whole ? preset::encodeChain(initialChain, file.getFileNameWithoutExtension(), json)
+                                          : preset::encode(initial, file.getFileNameWithoutExtension(), json);
                 if (result != preset::Error::none)
                     return self->presetError(result);
                 if (!file.replaceWithText(json, false, false, "\n"))
@@ -566,6 +904,15 @@ private:
             if (!stream.openedOk() || stream.getTotalLength() > preset::maxBytes
                 || stream.readIntoMemoryBlock(bytes, static_cast<int>(preset::maxBytes + 1)) > preset::maxBytes)
                 return self->presetError(preset::Error::invalid);
+            if (whole)
+            {
+                core::ChainSettings parsedChain;
+                const auto chainResult = preset::decodeChain(bytes, parsedChain);
+                if (chainResult != preset::Error::none)
+                    return self->presetError(chainResult);
+                self->processor.applyFullSettings(parsedChain);
+                return self->flash(self->tr("Repair settings loaded.", u8"已套用修復設定。"));
+            }
             VoiceSettings parsed;
             const auto result = preset::decodeBytes(bytes, parsed);
             if (result != preset::Error::none)

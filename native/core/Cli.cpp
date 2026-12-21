@@ -97,13 +97,13 @@ int main(int argc, char** argv) {
         for (std::size_t c = 0; c < audio.size(); ++c)
             audio[c][i] = raw[i * audio.size() + c];
 
-    std::vector<Stage> stages;
+    ChainResult done;
     try {
-        stages = runChain(audio, sr, settings);
+        done = runChain(audio, sr, settings);
     } catch (const std::exception& e) {
         fail(e.what());
     }
-    const Audio& final = stages.empty() ? audio : stages.back().result.audio;
+    const Audio& final = done.audio;
     for (std::size_t i = 0; i < frames; ++i)
         for (std::size_t c = 0; c < audio.size(); ++c)
             raw[i * audio.size() + c] = final[c][i];
@@ -116,8 +116,8 @@ int main(int argc, char** argv) {
         std::ofstream list(fixes);
         list << "[";
         bool first = true;
-        for (const auto& stage : stages)
-            for (const auto& fix : stage.result.fixes) {
+        for (const auto& stage : done.stages)
+            for (const auto& fix : stage.fixes) {
                 list << (first ? "\n" : ",\n") << " {\"module\": \"" << stage.module << "\", \"start\": " << fix.start
                      << ", \"end\": " << fix.end << ", \"channel\": " << fix.channel << ", \"kind\": \"" << fix.kind
                      << "\"}";

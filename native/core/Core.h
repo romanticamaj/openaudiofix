@@ -63,13 +63,19 @@ struct ChainSettings {
     int mouthStrength = 65, plosiveStrength = 65, sibilanceStrength = 65;
 };
 
-struct Stage {
+// The fixes of one module, in the order the modules ran.
+struct StageFixes {
     std::string module;
-    Result result;
+    std::vector<Fix> fixes;
 };
 
-// Runs the enabled modules. Each stage receives the previous stage's audio.
-std::vector<Stage> runChain(const Audio& source, int sr, const ChainSettings& settings,
-                            const Progress& progress = {});
+struct ChainResult {
+    Audio audio; // output of the last enabled module, or the source when none is enabled
+    std::vector<StageFixes> stages;
+};
+
+// Runs the enabled modules. Each one receives the previous module's audio. Only the
+// current audio is kept, so a long recording needs three copies at most.
+ChainResult runChain(const Audio& source, int sr, const ChainSettings& settings, const Progress& progress = {});
 
 } // namespace afix::core

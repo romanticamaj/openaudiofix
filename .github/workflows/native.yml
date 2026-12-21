@@ -9,6 +9,7 @@ on:
       - 'web/e2e/advanced.spec.ts'
       - 'web/src/components/project/Presets.tsx'
       - 'pyproject.toml'
+      - 'tests/parity/**'
       - '.github/workflows/native.yml'
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - 'web/e2e/advanced.spec.ts'
       - 'web/src/components/project/Presets.tsx'
       - 'pyproject.toml'
+      - 'tests/parity/**'
       - '.github/workflows/native.yml'
   workflow_dispatch:
 
@@ -33,16 +35,27 @@ jobs:
       - run: cmake --preset dsp
       - run: cmake --build --preset dsp --parallel 2
       - run: ctest --preset dsp
+      # The repair core alone, without JUCE: same fixes and samples as the Python engine.
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - run: python -m pip install -e ".[server,dev]"
+      - name: Parity gate, repair core against the Python engine
+        env: { AFIX_REQUIRE_NATIVE: "1" }
+        run: python -m pytest tests/parity/test_core_parity.py -q
   plugin:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # JUCE also compiles its juceaide helper during configuration.
-      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      # The release is one binary for Apple silicon and Intel, from macOS 11.
+      CMAKE_OSX_ARCHITECTURES: arm64;x86_64
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,6 +66,10 @@ jobs:
           sudo apt-get install -y ffmpeg libsndfile1 xvfb xauth libasound2-dev libfontconfig1-dev libfreetype-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxi-dev \
             libxrandr-dev libxrender-dev libgl1-mesa-dev
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
       - run: python -m pip install -e ".[server,dev]"
       - name: Configure with shared preset checks
         shell: bash
@@ -62,6 +79,41 @@ jobs:
         run: xvfb-run -a ctest --preset native
       - if: runner.os != 'Linux'
         run: ctest --preset native
+      # The gate: the repair core and the plug-in, through a VST3 host, against the Python engine.
+      - name: Parity gate, core and plug-in against the Python engine
+        shell: bash
+        env: { AFIX_REQUIRE_NATIVE: "1" }
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a python -m pytest tests/parity -q
+          else
+            python -m pytest tests/parity -q
+          fi
+      - name: Both architectures and the Audio Unit
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          out=build/native/native/plugin/OpenAudioFixPlugin_artefacts/Release
+          for binary in "$out/VST3/OpenAudioFix Voice.vst3/Contents/MacOS/OpenAudioFix Voice" \
+                        "$out/AU/OpenAudioFix Voice.component/Contents/MacOS/OpenAudioFix Voice"; do
+            lipo -archs "$binary" | tee /dev/stderr | grep -q arm64
+            lipo -archs "$binary" | grep -q x86_64
+          done
+          codesign --verify --deep --strict "$out/VST3/OpenAudioFix Voice.vst3"
+          codesign --verify --deep --strict "$out/AU/OpenAudioFix Voice.component"
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          rm -rf ~/Library/Audio/Plug-Ins/Components/"OpenAudioFix Voice.component"
+          cp -R "$out/AU/OpenAudioFix Voice.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx Ofvx Oafx
+      - name: The Intel half, under Rosetta
+        if: runner.os == 'macOS'
+        env: { AFIX_VOICE_DATA: "${{ runner.temp }}/takes-x86" }
+        run: |
+          set -euo pipefail
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          out=build/native/native/plugin/OpenAudioFixPlugin_artefacts/Release
+          arch -x86_64 build/native/native/tests/afix_host_smoke "$out/VST3/OpenAudioFix Voice.vst3"
       - if: runner.os == 'Linux'
         uses: actions/setup-node@v4
         with: { node-version: "22" }

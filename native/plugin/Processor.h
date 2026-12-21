@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 
+#include "Studio.h"
 #include "VoiceProcessor.h"
 
 namespace afix {
@@ -18,12 +19,26 @@ inline constexpr auto sibilance = "sibilance";
 inline constexpr auto mix = "mix";
 inline constexpr auto difference = "difference";
 inline constexpr auto bypass = "bypass";
+// Full repair. These choose what the offline chain does, so hosts cannot automate them.
+inline constexpr auto full = "full";
+inline constexpr auto capture = "capture";
+inline constexpr auto progress = "progress";
+inline constexpr auto status = "status";
+inline constexpr auto fullDeclip = "fullDeclip";
+inline constexpr auto fullGlitch = "fullGlitch";
+inline constexpr auto fullHum = "fullHum";
+inline constexpr auto fullHarmonics = "fullHarmonics";
+inline constexpr auto fullHumAmount = "fullHumAmount";
+inline constexpr auto fullMouth = "fullMouth";
+inline constexpr auto fullPlosive = "fullPlosive";
+inline constexpr auto fullSibilance = "fullSibilance";
 }
 
-class VoicePlugin final : public juce::AudioProcessor
+class VoicePlugin final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     VoicePlugin();
+    ~VoicePlugin() override;
 
     const juce::String getName() const override { return "OpenAudioFix Voice"; }
     bool acceptsMidi() const override { return false; }
@@ -65,6 +80,15 @@ public:
     void selectB(bool);
     void copyToOther();
 
+    // Full repair. Message thread only.
+    bool fullMode() const noexcept;
+    core::ChainSettings fullSettings() const noexcept;
+    void applyFullSettings(const core::ChainSettings&);
+    Studio::Status studioStatus() const { return studio.status(); }
+    bool repairOutdated() const;   // the controls changed after the last repair
+    void repairAgain();
+    void clearStudio();
+
     juce::AudioProcessorValueTreeState parameters;
 
 private:
@@ -72,6 +96,8 @@ private:
     struct Values
     {
         std::atomic<float> *mains, *harmonics, *hum, *plosive, *sibilance, *mix, *difference, *bypass;
+        std::atomic<float> *full, *capture, *fullDeclip, *fullGlitch, *fullHum, *fullHarmonics, *fullHumAmount,
+                           *fullMouth, *fullPlosive, *fullSibilance;
     };
     const Values values;
     std::atomic<float> peakIn { 0 }, peakOut { 0 }, reduction { 0 };
@@ -85,6 +111,11 @@ private:
     mutable juce::CriticalSection comparisonLock;
     Comparison comparison;
     VoiceProcessor dsp;
+    Studio studio;
+    bool captureRequested = false;       // message thread
+    core::ChainSettings repairedWith;    // message thread
+
+    void timerCallback() override;
 
     void process(juce::AudioBuffer<float>&, bool);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VoicePlugin)

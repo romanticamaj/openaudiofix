@@ -23,11 +23,12 @@ juce_add_plugin(OpenAudioFixPlugin
 target_sources(OpenAudioFixPlugin PRIVATE
     Processor.cpp Processor.h
     Editor.cpp Editor.h
-    Preset.cpp Preset.h)
+    Preset.cpp Preset.h
+    Studio.cpp Studio.h)
 target_compile_features(OpenAudioFixPlugin PRIVATE cxx_std_17)
 target_compile_definitions(OpenAudioFixPlugin PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(OpenAudioFixPlugin PRIVATE afix_dsp juce::juce_audio_processors
+target_link_libraries(OpenAudioFixPlugin PRIVATE afix_dsp afix_core juce::juce_audio_processors
     PUBLIC juce::juce_recommended_config_flags)
 
 if(MSVC)

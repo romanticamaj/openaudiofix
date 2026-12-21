@@ -1,14 +1,14 @@
 # Exercise the built VST3 through a separate host. Never link the processor into
 # the host, or fall back to scanning a copy installed on the user's machine.
 add_executable(afix_host_smoke HostSmoke.cpp)
-target_compile_definitions(afix_host_smoke PRIVATE JUCE_PLUGINHOST_VST3=1)
+target_compile_definitions(afix_host_smoke PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1)
 add_dependencies(afix_host_smoke OpenAudioFixPlugin_VST3)
 
 # The VST3 host editor is a native window proxy. Render the actual JUCE component
 # in a different executable so screenshots never capture the desktop.
 add_executable(afix_editor_snapshot HostSmoke.cpp PresetTests.cpp)
 target_compile_definitions(afix_editor_snapshot PRIVATE AFIX_EDITOR_SNAPSHOT=1)
-target_link_libraries(afix_editor_snapshot PRIVATE OpenAudioFixPlugin afix_dsp)
+target_link_libraries(afix_editor_snapshot PRIVATE OpenAudioFixPlugin afix_dsp afix_core)
 
 foreach(target IN ITEMS afix_host_smoke afix_editor_snapshot)
     if(MSVC)
@@ -40,9 +40,14 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/語音 測試")
 add_test(NAME afix_editor_unicode COMMAND afix_editor_snapshot
     --screenshot "${CMAKE_CURRENT_BINARY_DIR}/語音 測試/介面.png" --zh-TW)
 
+add_test(NAME afix_editor_full COMMAND afix_editor_snapshot
+    --screenshot "${CMAKE_CURRENT_BINARY_DIR}/editor-full.png" --full --active)
+add_test(NAME afix_editor_full_zh COMMAND afix_editor_snapshot
+    --screenshot "${CMAKE_CURRENT_BINARY_DIR}/editor-full-zh.png" 704 428 --full --zh-TW)
 add_test(NAME afix_editor_controls COMMAND afix_editor_snapshot --controls)
 add_test(NAME afix_preset_tests COMMAND afix_editor_snapshot --preset-tests)
-set_tests_properties(afix_preset_tests afix_editor_controls PROPERTIES TIMEOUT 30)
+set_tests_properties(afix_preset_tests PROPERTIES TIMEOUT 30)
+set_tests_properties(afix_editor_controls afix_editor_full PROPERTIES TIMEOUT 120)
 
 # The standalone native build needs no Python installation. Opt in with a
 # Python interpreter from the offline app's environment.
@@ -52,3 +57,7 @@ if(AFIX_TEST_PYTHON)
         "${CMAKE_CURRENT_SOURCE_DIR}/check_presets.py" "$<TARGET_FILE:afix_editor_snapshot>")
     set_tests_properties(afix_preset_exchange PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
+
+# Full repair writes its takes here, never into the user's own data folder.
+get_property(afix_tests DIRECTORY PROPERTY TESTS)
+set_tests_properties(${afix_tests} PROPERTIES ENVIRONMENT "AFIX_VOICE_DATA=${CMAKE_CURRENT_BINARY_DIR}/takes")

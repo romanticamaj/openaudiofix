@@ -4,7 +4,7 @@
 
 namespace afix::core {
 
-std::vector<Stage> runChain(const Audio& source, int sr, const ChainSettings& settings, const Progress& progress) {
+ChainResult runChain(const Audio& source, int sr, const ChainSettings& settings, const Progress& progress) {
     struct Step {
         const char* id;
         bool enabled;
@@ -22,20 +22,23 @@ std::vector<Stage> runChain(const Audio& source, int sr, const ChainSettings& se
     int total = 0;
     for (const auto& step : steps)
         total += step.enabled;
-    std::vector<Stage> stages;
+    ChainResult out;
+    bool first = true;
     int index = 0;
     for (const auto& step : steps) {
         if (!step.enabled)
             continue;
-        const Audio& input = stages.empty() ? source : stages.back().result.audio;
-        const Progress inner = [&](double fraction) {
-            return !progress || progress((index + fraction) / total);
-        };
-        stages.push_back(Stage{step.id, step.run(input, inner)});
+        const Progress inner = [&](double fraction) { return !progress || progress((index + fraction) / total); };
+        Result result = step.run(first ? source : out.audio, inner);
+        out.audio = std::move(result.audio);
+        out.stages.push_back(StageFixes{step.id, std::move(result.fixes)});
+        first = false;
         ++index;
     }
+    if (first)
+        out.audio = source;
     report(progress, 1.0);
-    return stages;
+    return out;
 }
 
 } // namespace afix::core

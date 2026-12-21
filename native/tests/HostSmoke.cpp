@@ -85,6 +85,74 @@ T* lookup(juce::Component& root, const juce::String& title)
     return nullptr;
 }
 
+struct Timeline final : juce::AudioPlayHead
+{
+    juce::int64 position = 0;
+    bool playing = false;
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setTimeInSamples(position);
+        info.setIsPlaying(playing);
+        return info;
+    }
+};
+
+// No dispatch loop runs here, so deliver the processor's and the editor's timers by hand.
+template <typename Ready>
+bool settle(Ready ready, int tries = 600)
+{
+    for (int i = 0; i < tries; ++i)
+    {
+        juce::Timer::callPendingTimersSynchronously();
+        if (ready())
+            return true;
+        juce::Thread::sleep(10);
+    }
+    return false;
+}
+
+// One capture pass of a voice-like signal with mains hum, starting twelve seconds into the song.
+void captureTake(afix::VoicePlugin& voice, double seconds)
+{
+    using State = afix::Studio::State;
+    Timeline head;
+    head.position = 48000 * 12;
+    voice.setPlayHead(&head);
+    juce::MidiBuffer midi;
+    juce::AudioBuffer<float> block(2, 256);
+    const auto run = [&](bool playing, int blocks)
+    {
+        head.playing = playing;
+        for (int i = 0; i < blocks; ++i)
+        {
+            for (int n = 0; n < block.getNumSamples(); ++n)
+            {
+                const double t = tau * static_cast<double>(head.position + n) / 48000.0;
+                const auto sample = static_cast<float>(0.3 * std::sin(60 * t) + 0.2 * std::sin(443 * t));
+                block.setSample(0, n, playing ? sample : 0.0f);
+                block.setSample(1, n, playing ? sample * 0.75f : 0.0f);
+            }
+            voice.processBlock(block, midi);
+            if (playing)
+                head.position += block.getNumSamples();
+        }
+    };
+    automate(voice, "Capture", 1.0f);
+    require(settle([&] { return voice.studioStatus().state == State::armed; }), "Capture did not arm");
+    run(true, static_cast<int>(seconds * 48000 / 256));
+    require(settle([&] { return voice.studioStatus().state == State::capturing && voice.studioStatus().seconds > seconds - 0.1; }),
+            "Capture did not record");
+    run(false, 1);
+    automate(voice, "Capture", 0.0f);
+    require(settle([&] { return voice.studioStatus().state == State::ready || voice.studioStatus().state == State::failed; }, 3000)
+            && voice.studioStatus().state == State::ready, "Repair did not finish");
+    head.position = 48000 * 12;
+    run(true, 40);
+    voice.setPlayHead(nullptr);
+}
+
 // Trigger JUCE control callbacks and attachments directly, without a visible DAW window.
 int exerciseControls()
 {
@@ -163,9 +231,56 @@ int exerciseControls()
     voice.prepareToPlay(48000, 256);
     require(waitFor([&] { return button("Sibilance Strong").isEnabled(); }),
             "Sibilance did not resume at 48 kHz");
+
+    // Full repair: mode switch, module controls, capture, repair again and clear.
+    using State = afix::Studio::State;
+    button("Bypass").setToggleState(false, juce::sendNotificationSync);
+    button("Difference").setToggleState(false, juce::sendNotificationSync);
+    mix->setValue(1.0, juce::sendNotificationSync);
+    require(!button("Capture").isVisible() && button("A").isEnabled(), "Full controls visible in live mode");
+    press("Full");
+    require(voice.fullMode() && button("Capture").isVisible() && !button("Plosives Light").isVisible()
+            && !button("A").isEnabled(), "Mode switch");
+    press("Capture");
+    require(voice.studioStatus().state == State::empty, "Capture armed without a repair");
+    auto* declip = lookup<juce::TextButton>(*editor, "Full Declip");
+    auto* strength = lookup<juce::Slider>(*editor, "Full sibilance");
+    auto* fullOrder = lookup<juce::ComboBox>(*editor, "Full harmonics");
+    auto* fullHum = lookup<juce::Slider>(*editor, "Full hum reduction");
+    require(declip && strength && fullOrder && fullHum && !fullOrder->isEnabled() && !fullHum->isEnabled(),
+            "Full repair controls");
+    declip->setToggleState(true, juce::sendNotificationSync);
+    strength->setValue(.45, juce::sendNotificationSync);
+    lookup<juce::TextButton>(*editor, "Full hum 60 Hz")->onClick();
+    fullOrder->setSelectedId(6, juce::sendNotificationSync);
+    fullHum->setValue(.9, juce::sendNotificationSync);
+    auto chain = voice.fullSettings();
+    require(chain.declip && !chain.glitch && chain.hum && chain.humParams.frequency == "60" && chain.humParams.harmonics == 6
+            && chain.humParams.strength == 90 && chain.sibilance && chain.sibilanceStrength == 45 && !chain.mouth,
+            "Full repair settings");
+    lookup<juce::TextButton>(*editor, "Full hum Auto")->onClick();
+    require(voice.fullSettings().humParams.frequency == "auto" && fullOrder->isEnabled(), "Automatic mains frequency");
+    declip->setToggleState(false, juce::sendNotificationSync);
+    lookup<juce::TextButton>(*editor, "Full hum 60 Hz")->onClick();
+    captureTake(voice, 2.0);
+    require(waitFor([&] { return button("Repair again").isEnabled() && button("Clear").isEnabled(); }), "Take controls");
+    const auto first = voice.studioStatus();
+    require(first.fixes[2] == 2 && !voice.repairOutdated() && std::abs(first.startSeconds - 12.0) < 1.0e-9
+            && std::abs(first.seconds - 2.0) < 0.01,
+            "Take summary: hum fixes " + std::to_string(first.fixes[2]) + ", outdated " + std::to_string(voice.repairOutdated())
+                + ", start " + std::to_string(first.startSeconds) + ", length " + std::to_string(first.seconds));
+    lookup<juce::TextButton>(*editor, "Full hum Off")->onClick();
+    require(voice.repairOutdated(), "A settings change must mark the take as outdated");
+    press("Repair again");
+    require(settle([&] { return voice.studioStatus().state == State::ready && voice.studioStatus().fixes[2] == 0; }, 3000)
+            && !voice.repairOutdated(), "Repair again");
+    press("Clear");
+    require(voice.studioStatus().state == State::empty && waitFor([&] { return !button("Clear").isEnabled(); }), "Clear");
+    press("Live");
+    require(!voice.fullMode() && button("Plosives Light").isVisible() && button("A").isEnabled(), "Return to live mode");
     editor.reset();
     voice.releaseResources();
-    std::cout << "PASS editor controls, attachments, monitoring, A/B, language and low-rate guard\n";
+    std::cout << "PASS editor controls, attachments, monitoring, A/B, language, low-rate guard and full repair\n";
     return 0;
 }
 
@@ -179,10 +294,12 @@ int run(const juce::StringArray& argv)
     auto args = argv;
     const bool active = args.contains("--active");
     const bool chinese = args.contains("--zh-TW");
+    const bool full = args.contains("--full");
+    args.removeString("--full");
     args.removeString("--active");
     args.removeString("--zh-TW");
     require((args.size() == 2 || args.size() == 4) && args[0] == "--screenshot",
-            "Usage: afix_editor_snapshot --screenshot FILE.png [width height] [--active] [--zh-TW]"
+            "Usage: afix_editor_snapshot --screenshot FILE.png [width height] [--active] [--full] [--zh-TW]"
             " | --preset-tests [--exchange] | --controls");
     const auto output = juce::File::getCurrentWorkingDirectory().getChildFile(args[1]);
     require(output.hasFileExtension("png"), "Expected a PNG output path");
@@ -201,6 +318,19 @@ int run(const juce::StringArray& argv)
         automate(*voice, "Sibilance", 0.45f);
     }
 
+    if (full)
+    {
+        afix::core::ChainSettings chain;
+        chain.hum = chain.mouth = chain.plosive = chain.sibilance = true;
+        chain.humParams.frequency = "60";
+        chain.plosiveStrength = 55;
+        chain.sibilanceStrength = 45;
+        voice->applyFullSettings(chain);
+        automate(*voice, "Full repair", 1.0f);
+        if (active)
+            captureTake(*voice, 4.0);
+    }
+
     auto editor = openEditor(*voice);
     if (args.size() == 4)
     {
@@ -211,7 +341,7 @@ int run(const juce::StringArray& argv)
     }
 
     // Exercise actual signal monitoring without opening an audio device or a window.
-    if (active)
+    if (active && !full)
     {
         juce::MidiBuffer midi;
         juce::AudioBuffer<float> block(2, 256);
@@ -233,6 +363,12 @@ int run(const juce::StringArray& argv)
         juce::Timer::callPendingTimersSynchronously();
     }
 
+    if (active && full)
+    {
+        // Let the editor's timer pick up the levels of the take's playback.
+        juce::Thread::sleep(40);
+        juce::Timer::callPendingTimersSynchronously();
+    }
     const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
     require(image.isValid(), "Invalid editor bitmap");
     bool painted = false;
@@ -276,7 +412,7 @@ void checkControls(Processor& plugin, const Values& expected)
     }
 }
 
-void prepare(Processor& plugin, int rate, int channels)
+void prepare(Processor& plugin, int rate, int channels, int largestBlock = 1024)
 {
     plugin.releaseResources();
     Processor::BusesLayout layout;
@@ -284,7 +420,7 @@ void prepare(Processor& plugin, int rate, int channels)
     layout.inputBuses.add(speakers);
     layout.outputBuses.add(speakers);
     require(plugin.setBusesLayout(layout), "Could not set " + std::to_string(channels) + " channel layout");
-    plugin.prepareToPlay(rate, 1024);
+    plugin.prepareToPlay(rate, largestBlock);
     require(plugin.getTotalNumInputChannels() == channels && plugin.getTotalNumOutputChannels() == channels,
             "Unexpected channel count");
     require(plugin.getLatencySamples() == 0, "Expected zero additional latency");
@@ -496,9 +632,311 @@ void checkAudio(Processor& plugin, Processor& other)
     std::cout << "PASS default dry, variable blocks, tone selectivity, blend, difference, bypass\n";
 }
 
+// ---------------------------------------------------------------------------------------------
+// Full repair through the built VST3: capture one pass, repair, play the take back.
+// ---------------------------------------------------------------------------------------------
+
+struct Transport final : juce::AudioPlayHead
+{
+    juce::int64 position = 0;
+    bool playing = false;
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setTimeInSamples(position);
+        info.setTimeInSeconds(0.0);
+        info.setIsPlaying(playing);
+        return info;
+    }
+};
+
+using Channels = std::vector<std::vector<float>>;
+enum Status { statusEmpty, statusWaiting, statusCapturing, statusRepairing, statusReady, statusFailed };
+
+int statusOf(Processor& plugin)
+{
+    return juce::roundToInt(parameter(plugin, "Repair status").getValue() * 5.0f);
+}
+
+// The plug-in reports progress from its own message-thread timer.
+void waitForStatus(Processor& plugin, int wanted, double seconds, const char* what, bool failed = true)
+{
+    const auto deadline = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
+    while (statusOf(plugin) != wanted)
+    {
+        // An earlier failure stays on display until the next capture arms.
+        require(!failed || wanted == statusFailed || statusOf(plugin) != statusFailed,
+                std::string("Repair failed while waiting for ") + what);
+        require(juce::Time::getMillisecondCounterHiRes() < deadline, std::string("Timed out waiting for ") + what);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(15);
+    }
+}
+
+// Plays [from, to) of `source` with the transport at `timeline + from` and returns the output.
+Channels play(Processor& plugin, Transport& head, const Channels& source, juce::int64 timeline,
+              size_t from, size_t to, int blockSize, bool realtime = false)
+{
+    constexpr std::array varied { 1, 31, 128, 17, 257, 512, 64, 1024 };
+    const int channels = static_cast<int>(source.size());
+    Channels out(source.size());
+    juce::MidiBuffer midi;
+    juce::AudioBuffer<float> block(channels, 1024);
+    size_t index = 0;
+    const double rate = plugin.getSampleRate();
+    const auto began = juce::Time::getMillisecondCounterHiRes();
+    for (size_t pos = from; pos < to;)
+    {
+        const int wanted = blockSize > 0 ? blockSize : varied[index++ % varied.size()];
+        const int length = static_cast<int>(std::min<size_t>(to - pos, static_cast<size_t>(wanted)));
+        block.setSize(channels, length, false, false, true);
+        for (int c = 0; c < channels; ++c)
+            std::copy_n(source[static_cast<size_t>(c)].begin() + static_cast<std::ptrdiff_t>(pos), length, block.getWritePointer(c));
+        head.position = timeline + static_cast<juce::int64>(pos);
+        head.playing = true;
+        plugin.processBlock(block, midi);
+        for (int c = 0; c < channels; ++c)
+            out[static_cast<size_t>(c)].insert(out[static_cast<size_t>(c)].end(), block.getReadPointer(c), block.getReadPointer(c) + length);
+        pos += static_cast<size_t>(length);
+        // A live host delivers audio no faster than it plays.
+        while (realtime && juce::Time::getMillisecondCounterHiRes() - began < 1000.0 * static_cast<double>(pos - from) / rate)
+            juce::Thread::sleep(1);
+    }
+    return out;
+}
+
+void stopTransport(Processor& plugin, Transport& head)
+{
+    head.playing = false;
+    juce::MidiBuffer midi;
+    juce::AudioBuffer<float> block(plugin.getTotalNumInputChannels(), 64);
+    block.clear();
+    plugin.processBlock(block, midi);
+}
+
+void captureAndRepair(Processor& plugin, Transport& head, const Channels& source, juce::int64 timeline,
+                      int blockSize, bool realtime, double timeout)
+{
+    automate(plugin, "Capture", 1.0f);
+    stopTransport(plugin, head);
+    waitForStatus(plugin, statusWaiting, 10, "the capture to arm", false);
+    const auto passed = play(plugin, head, source, timeline, 0, source[0].size(), blockSize, realtime);
+    require(passed == source, "Capturing changed the audio");
+    stopTransport(plugin, head);
+    automate(plugin, "Capture", 0.0f);
+    stopTransport(plugin, head);
+    waitForStatus(plugin, statusReady, timeout, "the repair");
+}
+
+// A host never sends more samples than the block size it announced.
+void setup(Processor& plugin, Transport& head, int rate, int channels, bool realtime, int largestBlock = 1024)
+{
+    plugin.setNonRealtime(!realtime);
+    prepare(plugin, rate, channels, std::max(1024, largestBlock));
+    plugin.setPlayHead(&head);
+}
+
+// afix_host_smoke <bundle> --repair --sr N --channels C --in in.f64 --out out.f32
+//                 [--set "Parameter name=normalised value"]... [--block N] [--timeline N]
+//                 [--reload] [--realtime] [--timeout seconds]
+int repairFile(juce::VST3PluginFormat& format, const juce::PluginDescription& type, const juce::StringArray& args)
+{
+    const auto value = [&](const char* key, const char* fallback = nullptr)
+    {
+        const int at = args.indexOf(key);
+        if (at >= 0 && at + 1 < args.size())
+            return args[at + 1];
+        require(fallback != nullptr, std::string("Missing ") + key);
+        return juce::String(fallback);
+    };
+    const int rate = value("--sr").getIntValue(), channels = value("--channels").getIntValue();
+    const int blockSize = value("--block", "0").getIntValue();
+    const auto timeline = value("--timeline", "0").getLargeIntValue();
+    const bool realtime = args.contains("--realtime"), reload = args.contains("--reload");
+    require(rate > 0 && (channels == 1 || channels == 2) && blockSize >= 0 && blockSize <= 8192, "Invalid audio options");
+
+    juce::MemoryBlock raw;
+    const auto input = juce::File::getCurrentWorkingDirectory().getChildFile(value("--in"));
+    require(input.loadFileAsData(raw) && raw.getSize() % (sizeof(double) * static_cast<size_t>(channels)) == 0
+            && raw.getSize() > 0, "Cannot read interleaved float64 input");
+    const auto frames = raw.getSize() / (sizeof(double) * static_cast<size_t>(channels));
+    const auto* samples = static_cast<const double*>(raw.getData());
+    Channels source(static_cast<size_t>(channels), std::vector<float>(frames));
+    for (size_t i = 0; i < frames; ++i)
+        for (size_t c = 0; c < source.size(); ++c)
+            source[c][i] = static_cast<float>(samples[i * source.size() + c]);
+
+    const auto create = [&]
+    {
+        juce::String error;
+        auto instance = format.createInstanceFromDescription(type, rate, 1024, error);
+        require(instance != nullptr, "Cannot instantiate VST3: " + error.toStdString());
+        return instance;
+    };
+    auto plugin = create();
+    Transport head;
+    setup(*plugin, head, rate, channels, realtime, blockSize);
+    automate(*plugin, "Full repair", 1.0f);
+    for (int i = 0; i < args.size() - 1; ++i)
+        if (args[i] == "--set")
+        {
+            const auto name = args[i + 1].upToLastOccurrenceOf("=", false, false);
+            automate(*plugin, name.toRawUTF8(), args[i + 1].fromLastOccurrenceOf("=", false, false).getFloatValue());
+        }
+    stopTransport(*plugin, head);
+    captureAndRepair(*plugin, head, source, timeline, blockSize, realtime, value("--timeout", "1800").getDoubleValue());
+
+    std::unique_ptr<juce::AudioPluginInstance> reopened;
+    Processor* player = plugin.get();
+    if (reload)
+    {
+        // What a DAW does when a project is closed and opened again.
+        juce::MemoryBlock session;
+        plugin->getStateInformation(session);
+        plugin->releaseResources();
+        plugin.reset();
+        reopened = create();
+        setup(*reopened, head, rate, channels, realtime, blockSize);
+        reopened->setStateInformation(session.getData(), static_cast<int>(session.getSize()));
+        stopTransport(*reopened, head);
+        waitForStatus(*reopened, statusReady, 60, "the saved take");
+        player = reopened.get();
+    }
+    const auto out = play(*player, head, source, timeline, 0, frames, blockSize);
+    stopTransport(*player, head);
+    std::vector<float> interleaved(frames * source.size());
+    for (size_t i = 0; i < frames; ++i)
+        for (size_t c = 0; c < source.size(); ++c)
+            interleaved[i * source.size() + c] = out[c][i];
+    require(juce::File::getCurrentWorkingDirectory().getChildFile(value("--out"))
+                .replaceWithData(interleaved.data(), interleaved.size() * sizeof(float)), "Cannot write output");
+    player->releaseResources();
+    std::cout << "Repaired " << frames << " frames\n";
+    return 0;
+}
+
+// The behaviour around a take that the parity gate does not cover: position, mix,
+// difference, bypass, live mode, a failed capture and a second capture.
+void checkFullRepair(Processor& plugin)
+{
+    constexpr int rate = 48000;
+    const size_t frames = rate * 3;
+    constexpr juce::int64 timeline = 3 * 48000 + 17;
+    Channels source(2, std::vector<float>(frames));
+    for (size_t i = 0; i < frames; ++i)
+    {
+        const double t = static_cast<double>(i) / rate;
+        const double hum = 0.2 * std::sin(tau * 60 * t) + 0.08 * std::sin(tau * 120 * t) + 0.05 * std::sin(tau * 180 * t);
+        const double voice = 0.2 * std::sin(tau * 997 * t) * (0.5 + 0.5 * std::sin(tau * 3 * t));
+        source[0][i] = static_cast<float>(hum + voice);
+        source[1][i] = static_cast<float>(0.8 * hum + 0.7 * voice);
+    }
+    Transport head;
+    setup(plugin, head, rate, 2, false);
+    for (const auto* name : { "Full repair", "Capture", "Repair progress" })
+        require(std::abs(parameter(plugin, name).getValue()) < 1.0e-6f, std::string("Unexpected default for ") + name);
+    require(parameter(plugin, "Capture").isAutomatable() && !parameter(plugin, "Full mains hum").isAutomatable(),
+            "Wrong automation flags for full repair");
+    // Earlier checks leave their own monitoring settings behind.
+    for (size_t i = 0; i < names.size(); ++i)
+        automate(plugin, names[i], defaults[i]);
+    automate(plugin, "Full repair", 1.0f);
+    stopTransport(plugin, head);
+    require(play(plugin, head, source, timeline, 0, 4096, 0) == Channels { { source[0].begin(), source[0].begin() + 4096 },
+                                                                         { source[1].begin(), source[1].begin() + 4096 } },
+            "Full repair without a take must pass audio through");
+    stopTransport(plugin, head);
+
+    // A capture shorter than a quarter of a second fails and leaves the audio alone.
+    automate(plugin, "Full mains hum", 1.0f); // 60 Hz
+    automate(plugin, "Capture", 1.0f);
+    stopTransport(plugin, head);
+    waitForStatus(plugin, statusWaiting, 10, "the capture to arm", false);
+    play(plugin, head, source, timeline, 0, 2000, 0);
+    stopTransport(plugin, head);
+    waitForStatus(plugin, statusFailed, 10, "a short capture to fail");
+    for (int i = 0; i < 200 && parameter(plugin, "Capture").getValue() >= 0.5f; ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(15);
+    require(parameter(plugin, "Capture").getValue() < 0.5f, "A stopped capture must release its switch");
+
+    captureAndRepair(plugin, head, source, timeline, 0, false, 120);
+    require(std::abs(parameter(plugin, "Repair progress").getValue() - 1.0f) < 1.0e-6f, "Progress should read complete");
+    const auto wet = play(plugin, head, source, timeline, 0, frames, 0);
+    stopTransport(plugin, head);
+    const auto power = [](const std::vector<float>& x, size_t from, size_t to)
+    {
+        double sum = 0;
+        for (size_t i = from; i < to; ++i)
+            sum += static_cast<double>(x[i]) * x[i];
+        return sum;
+    };
+    const auto tone = [&](const std::vector<float>& x, double hz)
+    {
+        double re = 0, im = 0;
+        for (size_t i = rate / 2; i < frames - rate / 2; ++i)
+        {
+            re += x[i] * std::cos(tau * hz * static_cast<double>(i) / rate);
+            im += x[i] * std::sin(tau * hz * static_cast<double>(i) / rate);
+        }
+        return std::sqrt(re * re + im * im);
+    };
+    require(20.0 * std::log10(tone(wet[0], 60) / tone(source[0], 60)) < -12.0, "The take did not reduce 60 Hz hum");
+    require(std::abs(20.0 * std::log10(tone(wet[0], 997) / tone(source[0], 997))) < 0.5, "The take changed a 997 Hz tone");
+
+    // Any block size and any start position give the same samples.
+    const size_t middle = frames / 3 + 11;
+    const auto part = play(plugin, head, source, timeline, middle, frames, 480);
+    stopTransport(plugin, head);
+    for (size_t c = 0; c < 2; ++c)
+        require(std::equal(part[c].begin(), part[c].end(), wet[c].begin() + static_cast<std::ptrdiff_t>(middle)),
+                "Playback depends on the block size or start position");
+    // Away from the captured range the track is untouched.
+    const auto elsewhere = play(plugin, head, source, timeline + static_cast<juce::int64>(frames) + 5000, 0, 8192, 0);
+    stopTransport(plugin, head);
+    require(std::equal(elsewhere[0].begin(), elsewhere[0].end(), source[0].begin()), "Audio outside the take changed");
+
+    automate(plugin, "Difference", 1.0f);
+    stopTransport(plugin, head);
+    const auto difference = play(plugin, head, source, timeline, 0, frames, 0);
+    stopTransport(plugin, head);
+    for (size_t i = 0; i < frames; i += 7)
+        require(std::abs(difference[1][i] - (source[1][i] - wet[1][i])) < 1.0e-6f, "Difference is not input minus take");
+    automate(plugin, "Bypass", 1.0f);
+    stopTransport(plugin, head);
+    require(play(plugin, head, source, timeline, 0, frames, 0) == source, "Bypass did not return the input");
+    stopTransport(plugin, head);
+    automate(plugin, "Bypass", 0.0f);
+    automate(plugin, "Difference", 0.0f);
+    automate(plugin, "Mix", 0.5f);
+    stopTransport(plugin, head);
+    const auto half = play(plugin, head, source, timeline, 0, frames, 0);
+    stopTransport(plugin, head);
+    for (size_t i = 0; i < frames; i += 7)
+        require(std::abs(half[0][i] - 0.5f * (source[0][i] + wet[0][i])) < 1.0e-6f, "Half mix is not the midpoint");
+    automate(plugin, "Mix", 1.0f);
+
+    // Live mode ignores the take, and returning to full repair finds it again.
+    automate(plugin, "Full repair", 0.0f);
+    stopTransport(plugin, head);
+    require(play(plugin, head, source, timeline, 0, frames, 0) == source, "Live mode at its defaults must be dry");
+    stopTransport(plugin, head);
+    automate(plugin, "Full repair", 1.0f);
+    stopTransport(plugin, head);
+    require(play(plugin, head, source, timeline, 0, frames, 0) == wet, "The take was lost by a mode change");
+    stopTransport(plugin, head);
+    require(power(wet[0], 0, frames) < power(source[0], 0, frames), "The take should carry less energy than the hum");
+    automate(plugin, "Full mains hum", 0.0f);
+    automate(plugin, "Full repair", 0.0f);
+    stopTransport(plugin, head);
+    plugin.setPlayHead(nullptr);
+    plugin.setNonRealtime(false);
+    std::cout << "PASS full repair capture, take playback, position, mix, difference, bypass and mode changes\n";
+}
+
 int run(const juce::StringArray& args)
 {
-    require(args.size() == 1, "Usage: afix_host_smoke <bundle.vst3>");
+    require(args.size() == 1 || (args.size() > 1 && args[1] == "--repair"),
+            "Usage: afix_host_smoke <bundle.vst3> [--repair --sr N --channels C --in in.f64 --out out.f32 ...]");
     const auto bundle = juce::File::getCurrentWorkingDirectory().getChildFile(args[0]);
     require(bundle.exists() && bundle.hasFileExtension("vst3"), "Expected the built VST3 bundle");
     juce::VST3PluginFormat format;
@@ -507,6 +945,8 @@ int run(const juce::StringArray& args)
     require(types.size() == 1 && types[0]->name == "OpenAudioFix Voice" && !types[0]->isInstrument,
             "Expected a single OpenAudioFix Voice effect");
     std::cout << "Opening " << bundle.getFullPathName() << '\n';
+    if (args.size() > 1)
+        return repairFile(format, *types[0], args);
     const auto create = [&]
     {
         juce::String error;
@@ -520,6 +960,7 @@ int run(const juce::StringArray& args)
     render(*first, 48000, 2, 997, 0, true); // Untouched factory defaults, before any automation.
     checkSessions(*first, *second);
     checkAudio(*first, *second);
+    checkFullRepair(*first);
     first->releaseResources();
     second->releaseResources();
     return 0;

@@ -1,5 +1,5 @@
-// Shared presets carry portable repair settings. Session state carries all
-// eight plug-in parameters and the editor language, including monitoring.
+// Shared presets carry portable repair settings. Session state carries every
+// plug-in parameter and the editor language, including monitoring.
 #include "../plugin/Preset.h"
 #include "../plugin/Processor.h"
 
@@ -151,7 +151,7 @@ void checkPresets()
 void checkState()
 {
     VoicePlugin source, destination;
-    check(source.getParameters().size() == 8, "Expected eight DAW parameters");
+    check(source.getParameters().size() == 20, "Expected eight live and twelve full repair parameters");
     juce::MemoryBlock saved;
     const auto restore = [&](const juce::MemoryBlock& data)
     {
@@ -230,6 +230,51 @@ void checkState()
     reject("harmonics", "2.5");
     reject("difference", "0.5");
     reject("bypass", "0.5");
+
+    // Full repair settings travel with the session. A capture switch never does.
+    afix::core::ChainSettings chain;
+    chain.declip = chain.hum = chain.mouth = chain.sibilance = true;
+    chain.humParams.frequency = "60";
+    chain.humParams.harmonics = 7;
+    chain.humParams.strength = 40;
+    chain.mouthStrength = 33;
+    chain.sibilanceStrength = 100;
+    source.applyFullSettings(chain);
+    source.parameters.getParameter("full")->setValueNotifyingHost(1.0f);
+    source.parameters.getParameter("capture")->setValueNotifyingHost(1.0f);
+    source.getStateInformation(saved);
+    restore(saved);
+    const auto got = destination.fullSettings();
+    check(destination.fullMode() && got.declip && !got.glitch && got.hum && got.mouth && !got.plosive && got.sibilance
+              && got.humParams.frequency == "60" && got.humParams.harmonics == 7 && got.humParams.strength == 40
+              && got.mouthStrength == 33 && got.sibilanceStrength == 100,
+          "Session lost full repair settings");
+    check(destination.parameters.getParameter("capture")->getValue() == 0.0f, "Session reopened mid-capture");
+    source.parameters.getParameter("capture")->setValueNotifyingHost(0.0f);
+    source.applyFullSettings({});
+    source.parameters.getParameter("full")->setValueNotifyingHost(0.0f);
+
+    // A 0.1.0 session holds only the eight live parameters.
+    destination.applySettings(alternate);
+    mutate([&](auto& xml)
+    {
+        for (const char* id : { "full", "capture", "progress", "status", "fullDeclip", "fullGlitch", "fullHum",
+                                "fullHarmonics", "fullHumAmount", "fullMouth", "fullPlosive", "fullSibilance" })
+            xml.removeChildElement(parameter(xml, id), true);
+        xml.removeChildElement(xml.getChildByName("Studio"), true);
+    });
+    expectSettings(destination.settings(), studio, "0.1.0 session");
+    check(!destination.fullMode() && !destination.fullSettings().declip, "0.1.0 session should open in live mode");
+
+    destination.applySettings(alternate);
+    destination.setChinese(false);
+    reject("fullHum", "4");
+    reject("fullMouth", "1.5");
+    reject("fullDeclip", "0.5");
+    mutate([](auto& xml) { xml.getChildByName("Studio")->setAttribute("take", "..\\..\\evil"); });
+    intact("Take id with path characters");
+    mutate([](auto& xml) { xml.createNewChildElement("PARAM")->setAttribute("id", "unknown"); });
+    intact("Unknown parameter");
 
     // Legacy v1 projects predate localisation.
     destination.setChinese(true);

@@ -43,6 +43,36 @@ APVTS::ParameterLayout makeLayout()
     percent(id::mix, "Mix", 1.0f);
     layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::difference, 1 }, "Difference", false));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::bypass, 1 }, "Bypass", false));
+
+    // Version 2 parameters. Capture can be automated so a host can drive a pass. The repair
+    // choices cannot: changing them mid-song would not change what was already repaired.
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::full, 2 }, "Full repair", false));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::capture, 2 }, "Capture", false));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID { id::progress, 2 }, "Repair progress",
+        NormalisableRange<float> { 0.0f, 1.0f }, 0.0f, AudioParameterFloatAttributes().withAutomatable(false)));
+    // Read-only for hosts and tests. The order follows Studio::State.
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID { id::status, 2 }, "Repair status",
+        StringArray { "Empty", "Waiting for playback", "Capturing", "Repairing", "Ready", "Failed" }, 0,
+        AudioParameterChoiceAttributes().withAutomatable(false)));
+    const auto fixed = AudioParameterBoolAttributes().withAutomatable(false);
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::fullDeclip, 2 }, "Full declip", false, fixed));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::fullGlitch, 2 }, "Full glitch repair", false, fixed));
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID { id::fullHum, 2 }, "Full mains hum",
+        StringArray { "Off", "Auto", "50 Hz", "60 Hz" }, 0, AudioParameterChoiceAttributes().withAutomatable(false)));
+    layout.add(std::make_unique<HarmonicsParameter>(ParameterID { id::fullHarmonics, 2 }, "Full harmonics", 1, 8, 5,
+        AudioParameterIntAttributes().withAutomatable(false)));
+    const auto amount = [&layout](const char* key, const char* title, float initial)
+    {
+        const auto attributes = AudioParameterFloatAttributes().withAutomatable(false)
+            .withStringFromValueFunction([](float v, int) { return String(roundToInt(v * 100)) + "%"; })
+            .withValueFromStringFunction([](const String& text) { return text.getFloatValue() / 100.0f; });
+        layout.add(std::make_unique<AudioParameterFloat>(ParameterID { key, 2 }, title,
+            NormalisableRange<float> { 0.0f, 1.0f, 0.01f }, initial, attributes));
+    };
+    amount(id::fullHumAmount, "Full hum reduction", 0.85f);
+    amount(id::fullMouth, "Full mouth clicks", 0.0f);
+    amount(id::fullPlosive, "Full plosives", 0.0f);
+    amount(id::fullSibilance, "Full sibilance", 0.0f);
     return layout;
 }
 
@@ -67,8 +97,21 @@ VoicePlugin::VoicePlugin()
       values { parameters.getRawParameterValue(id::mains), parameters.getRawParameterValue(id::harmonics),
                parameters.getRawParameterValue(id::hum), parameters.getRawParameterValue(id::plosive),
                parameters.getRawParameterValue(id::sibilance), parameters.getRawParameterValue(id::mix),
-               parameters.getRawParameterValue(id::difference), parameters.getRawParameterValue(id::bypass) }
+               parameters.getRawParameterValue(id::difference), parameters.getRawParameterValue(id::bypass),
+               parameters.getRawParameterValue(id::full), parameters.getRawParameterValue(id::capture),
+               parameters.getRawParameterValue(id::fullDeclip), parameters.getRawParameterValue(id::fullGlitch),
+               parameters.getRawParameterValue(id::fullHum), parameters.getRawParameterValue(id::fullHarmonics),
+               parameters.getRawParameterValue(id::fullHumAmount), parameters.getRawParameterValue(id::fullMouth),
+               parameters.getRawParameterValue(id::fullPlosive), parameters.getRawParameterValue(id::fullSibilance) },
+      studio([] {})
 {
+    repairedWith = fullSettings();
+    startTimerHz(15);
+}
+
+VoicePlugin::~VoicePlugin()
+{
+    stopTimer();
 }
 
 bool VoicePlugin::isBusesLayoutSupported(const BusesLayout& busesLayout) const
@@ -83,6 +126,7 @@ void VoicePlugin::prepareToPlay(double sampleRate, int)
     setLatencySamples(0);
     rate.store(juce::roundToInt(sampleRate), std::memory_order_relaxed);
     dsp.prepare(sampleRate);
+    studio.prepare(sampleRate);
     reset();
 }
 
@@ -141,10 +185,139 @@ void VoicePlugin::process(juce::AudioBuffer<float>& buffer, bool forceBypass)
 
     auto s = settings();
     s.bypass |= forceBypass;
+    auto* head = getPlayHead();
+    studio.capture(buffer, channels, head, !isNonRealtime());
+    if (read(values.full) >= 0.5f)
+    {
+        const auto peak = [&] { return buffer.getMagnitude(0, buffer.getNumSamples()); };
+        publish(peakIn, peak());
+        if (!s.bypass)
+            studio.render(buffer, channels, head, s.mix, s.difference);
+        publish(peakOut, peak());
+        return;
+    }
     const auto levels = dsp.process(buffer.getArrayOfWritePointers(), channels, buffer.getNumSamples(), s);
     publish(peakIn, levels.inputPeak);
     publish(peakOut, levels.outputPeak);
     publish(reduction, levels.reductionDb);
+}
+
+bool VoicePlugin::fullMode() const noexcept
+{
+    return read(values.full) >= 0.5f;
+}
+
+core::ChainSettings VoicePlugin::fullSettings() const noexcept
+{
+    const auto percent = [](const std::atomic<float>* v) { return juce::roundToInt(read(v) * 100.0f); };
+    core::ChainSettings c;
+    c.declip = read(values.fullDeclip) >= 0.5f;
+    c.glitch = read(values.fullGlitch) >= 0.5f;
+    const int hum = juce::roundToInt(read(values.fullHum));
+    c.hum = hum > 0;
+    c.humParams.frequency = hum == 2 ? "50" : hum == 3 ? "60" : "auto";
+    c.humParams.harmonics = juce::roundToInt(read(values.fullHarmonics));
+    c.humParams.strength = percent(values.fullHumAmount);
+    c.mouthStrength = percent(values.fullMouth);
+    c.plosiveStrength = percent(values.fullPlosive);
+    c.sibilanceStrength = percent(values.fullSibilance);
+    c.mouth = c.mouthStrength > 0;
+    c.plosive = c.plosiveStrength > 0;
+    c.sibilance = c.sibilanceStrength > 0;
+    return c;
+}
+
+namespace {
+bool same(const core::ChainSettings& a, const core::ChainSettings& b)
+{
+    return a.declip == b.declip && a.glitch == b.glitch && a.hum == b.hum && a.mouth == b.mouth
+        && a.plosive == b.plosive && a.sibilance == b.sibilance
+        && (!a.hum || (a.humParams.frequency == b.humParams.frequency && a.humParams.harmonics == b.humParams.harmonics
+                       && a.humParams.strength == b.humParams.strength))
+        && (!a.mouth || a.mouthStrength == b.mouthStrength) && (!a.plosive || a.plosiveStrength == b.plosiveStrength)
+        && (!a.sibilance || a.sibilanceStrength == b.sibilanceStrength);
+}
+}
+
+void VoicePlugin::applyFullSettings(const core::ChainSettings& c)
+{
+    const auto change = [this](const char* key, float value)
+    {
+        auto* p = parameters.getParameter(key);
+        const auto normalised = p->convertTo0to1(value);
+        if (std::abs(p->getValue() - normalised) < 1.0e-6f)
+            return;
+        p->beginChangeGesture();
+        p->setValueNotifyingHost(normalised);
+        p->endChangeGesture();
+    };
+    change(id::fullDeclip, c.declip ? 1.0f : 0.0f);
+    change(id::fullGlitch, c.glitch ? 1.0f : 0.0f);
+    change(id::fullHum, !c.hum ? 0.0f : c.humParams.frequency == "50" ? 2.0f : c.humParams.frequency == "60" ? 3.0f : 1.0f);
+    if (c.hum)
+    {
+        change(id::fullHarmonics, static_cast<float>(c.humParams.harmonics));
+        change(id::fullHumAmount, c.humParams.strength * 0.01f);
+    }
+    change(id::fullMouth, c.mouth ? c.mouthStrength * 0.01f : 0.0f);
+    change(id::fullPlosive, c.plosive ? c.plosiveStrength * 0.01f : 0.0f);
+    change(id::fullSibilance, c.sibilance ? c.sibilanceStrength * 0.01f : 0.0f);
+}
+
+bool VoicePlugin::repairOutdated() const
+{
+    return !same(repairedWith, fullSettings());
+}
+
+void VoicePlugin::repairAgain()
+{
+    repairedWith = fullSettings();
+    studio.repair(repairedWith);
+}
+
+void VoicePlugin::clearStudio()
+{
+    studio.clear();
+    updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+
+void VoicePlugin::timerCallback()
+{
+    // The capture switch is a parameter so a host can drive a pass. Arming allocates, so the
+    // edge is handled here and never on the audio thread.
+    auto* switchParameter = parameters.getParameter(id::capture);
+    const bool wanted = read(values.capture) >= 0.5f;
+    if (wanted && !captureRequested)
+    {
+        repairedWith = fullSettings();
+        studio.arm(repairedWith);
+        captureRequested = true;
+    }
+    else if (!wanted && captureRequested)
+    {
+        studio.finish();
+        captureRequested = false;
+    }
+    const auto status = studio.status();
+    if (captureRequested && status.state != Studio::State::armed && status.state != Studio::State::capturing)
+    {
+        // The transport stopped or the pass could not continue. Release the switch.
+        captureRequested = false;
+        switchParameter->setValueNotifyingHost(0.0f);
+    }
+    const float shown = status.state == Studio::State::ready ? 1.0f
+                      : status.state == Studio::State::repairing ? juce::jmin(0.99f, status.progress) : 0.0f;
+    auto* state = parameters.getParameter(id::status);
+    const float stateValue = state->convertTo0to1(static_cast<float>(status.state));
+    if (std::abs(state->getValue() - stateValue) > 1.0e-4f)
+        state->setValueNotifyingHost(stateValue);
+    auto* meter = parameters.getParameter(id::progress);
+    if (std::abs(meter->getValue() - shown) > 0.004f || (shown == 1.0f) != (meter->getValue() == 1.0f))
+    {
+        meter->setValueNotifyingHost(shown);
+        if (shown == 1.0f || shown == 0.0f)
+            updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+    }
 }
 
 void VoicePlugin::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -223,6 +396,13 @@ void VoicePlugin::getStateInformation(juce::MemoryBlock& output)
     backup.setProperty(id::sibilance, percentage(other.sibilance), nullptr);
     backup.setProperty(id::mix, percentage(other.mix), nullptr);
     tree.appendChild(backup, nullptr);
+    juce::ValueTree repaired("Studio");
+    repaired.setProperty("take", studio.takeIdForSession(), nullptr);
+    tree.appendChild(repaired, nullptr);
+    // A session never reopens mid-capture, and progress is derived from the take.
+    for (const char* key : { id::capture, id::progress, id::status })
+        if (auto child = tree.getChildWithProperty("id", key); child.isValid())
+            child.setProperty("value", 0.0f, nullptr);
     if (const auto xml = tree.createXml())
         copyXmlToBinary(*xml, output);
 }
@@ -261,28 +441,58 @@ void VoicePlugin::setStateInformation(const void* data, int size)
         restored.other = { hz, order, hum * 0.01f, plosive * 0.01f, sibilance * 0.01f, mix * 0.01f };
         tree.removeChild(backup, nullptr);
     }
-    if (tree.getNumChildren() != getParameters().size())
-        return;
+    juce::String takeId;
+    if (auto repaired = tree.getChildWithName("Studio"); repaired.isValid())
+    {
+        takeId = repaired["take"].toString();
+        // The id names a file. Accept nothing but the characters of a UUID.
+        if (takeId.length() > 64 || !takeId.containsOnly("0123456789abcdefABCDEF-"))
+            return;
+        tree.removeChild(repaired, nullptr);
+    }
+    // Sessions saved by 0.1.0 hold the first eight parameters. Later ones are optional and
+    // take their defaults, but every value that is present must be valid.
     for (const char* key : {id::mains, id::harmonics, id::hum, id::plosive, id::sibilance,
                             id::mix, id::difference, id::bypass})
-    {
-        const auto child = tree.getChildWithProperty("id", key);
-        if (!child.hasType("PARAM"))
+        if (!tree.getChildWithProperty("id", key).hasType("PARAM"))
             return;
+    juce::StringArray seen;
+    for (const auto& child : tree)
+    {
+        const auto key = child["id"].toString();
+        const auto* parameter = parameters.getParameter(key);
+        if (!child.hasType("PARAM") || parameter == nullptr || seen.contains(key))
+            return;
+        seen.add(key);
         std::istringstream number(child["value"].toString().toStdString());
         number.imbue(std::locale::classic());
         double value = 0.0;
-        const auto* parameter = parameters.getParameter(key);
         const auto& range = parameter->getNormalisableRange();
         if (!(number >> std::noskipws >> value) || !number.eof() || !std::isfinite(value)
             || value < range.start || value > range.end
             || (parameter->isDiscrete() && value != std::round(value)))
             return;
     }
+    for (auto* base : getParameters())
+        if (auto* parameter = dynamic_cast<juce::RangedAudioParameter*>(base); parameter != nullptr
+            && !seen.contains(parameter->getParameterID()))
+        {
+            juce::ValueTree child("PARAM");
+            child.setProperty("id", parameter->getParameterID(), nullptr);
+            child.setProperty("value", parameter->convertFrom0to1(parameter->getDefaultValue()), nullptr);
+            tree.appendChild(child, nullptr);
+        }
+    for (const char* key : { id::capture, id::progress, id::status })
+        if (auto child = tree.getChildWithProperty("id", key); child.isValid())
+            child.setProperty("value", 0.0f, nullptr);
     parameters.replaceState(tree);
     chinese.store(language == "1");
-    const juce::ScopedLock lock(comparisonLock);
-    comparison = restored;
+    {
+        const juce::ScopedLock lock(comparisonLock);
+        comparison = restored;
+    }
+    repairedWith = fullSettings();
+    studio.restore(takeId);
 }
 
 juce::AudioProcessorEditor* VoicePlugin::createEditor()
