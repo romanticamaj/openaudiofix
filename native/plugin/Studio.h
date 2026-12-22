@@ -19,9 +19,9 @@ class Studio final : private juce::Thread
 {
 public:
     enum class State { empty, armed, capturing, repairing, ready, failed };
-    enum class Problem { none, tooShort, tooLong, overflow, noTimeline, engine, missingTake, storage };
-    // Order of the fix counts: declip, glitch, hum, mouth, plosive, sibilance, speech.
-    static constexpr int moduleCount = 7;
+    enum class Problem { none, tooShort, tooLong, overflow, noTimeline, engine, missingTake, storage, model };
+    // Order of the fix counts: declip, glitch, hum, mouth, plosive, denoise, sibilance, speech.
+    static constexpr int moduleCount = 8;
     // 30 minutes of mono or 15 minutes of stereo at 48 kHz. The chain holds three
     // double-precision copies while it runs.
     static constexpr juce::int64 maxSamples = 48000LL * 60 * 30;
@@ -63,6 +63,10 @@ public:
     juce::String takeId() const;
     void restore(const juce::String& id);
     static juce::File folder();
+    // The network of background repair. It is too large to ship inside the plug-in.
+    static juce::File modelFile();
+    // The ONNX Runtime library that ships inside the plug-in.
+    static juce::File runtimeLibrary();
 
 private:
     struct Region

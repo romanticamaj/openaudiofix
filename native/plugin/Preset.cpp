@@ -117,8 +117,7 @@ Error decodeChain(const juce::String& json, core::ChainSettings& destination)
         if (!module.isString())
             return Error::invalid;
         const auto name = module.toString();
-        // Denoise needs a neural model that the plug-in does not carry.
-        if (!juce::StringArray { "declip", "glitch", "hum", "mouth", "plosive", "sibilance", "speech" }.contains(name))
+        if (!juce::StringArray { "declip", "glitch", "hum", "mouth", "plosive", "denoise", "sibilance", "speech" }.contains(name))
             return Error::unsupportedModule;
         if (seen.contains(name))
             return Error::invalid;
@@ -143,7 +142,7 @@ Error decodeChain(const juce::String& json, core::ChainSettings& destination)
                                   static_cast<int>(after), static_cast<int>(gap) };
             continue;
         }
-        const bool levelled = name != "declip" && name != "glitch";
+        const bool levelled = name != "declip" && name != "glitch" && name != "denoise";
         for (const auto& item : opts.getDynamicObject()->getProperties())
             if (!(levelled && item.name == juce::Identifier("strength"))
                 && !(name == "hum" && (item.name == juce::Identifier("frequency")
@@ -157,6 +156,8 @@ Error decodeChain(const juce::String& json, core::ChainSettings& destination)
             next.declip = true;
         else if (name == "glitch")
             next.glitch = true;
+        else if (name == "denoise")
+            next.denoise = true;
         else if (name == "hum")
         {
             const auto hz = opts.getProperty("frequency", "auto");
@@ -218,6 +219,7 @@ Error encodeChain(const core::ChainSettings& settings, juce::String name, juce::
     if (settings.hum) add("hum", settings.humParams.strength);
     if (settings.mouth) add("mouth", settings.mouthStrength);
     if (settings.plosive) add("plosive", settings.plosiveStrength);
+    if (settings.denoise) add("denoise", -1);
     if (settings.sibilance) add("sibilance", settings.sibilanceStrength);
     if (settings.speech)
     {

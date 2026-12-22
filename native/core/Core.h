@@ -4,6 +4,7 @@
 // It is a port of the Python modules in openaudiofix/modules. Python stays the reference:
 // tests/parity compares every module here against it on the same audio.
 
+#include <cstdint>
 #include <functional>
 #include <stdexcept>
 #include <string>
@@ -50,6 +51,15 @@ struct SpeechParams {
     int minGapMs = 300;              // 0 to 2000, pauses shorter than this are kept
 };
 
+// Where the "background repair" module (id denoise) finds its network.
+struct DenoiseRuntime {
+    std::string library;   // absolute path of the ONNX Runtime shared library
+    std::string model;     // absolute path of mossformer2_se_48k.onnx
+    double dither = 1.0;   // Kaldi dither of the reference; 0 turns it off
+    std::uint64_t seed = 0;
+    int threads = 0;
+};
+
 // One island of sound the speech module's level gate found.
 struct SpeechIsland {
     double start = 0, end = 0; // seconds
@@ -91,6 +101,8 @@ std::vector<Vec> detectHum(const Audio& audio, int sr, const std::string& freque
 struct ChainSettings {
     bool declip = false, glitch = false, hum = false, mouth = false, plosive = false, sibilance = false;
     bool speech = false;
+    bool denoise = false;
+    DenoiseRuntime denoiseRuntime;
     HumParams humParams;
     int mouthStrength = 65, plosiveStrength = 65, sibilanceStrength = 65;
     SpeechParams speechParams;

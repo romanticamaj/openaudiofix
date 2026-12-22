@@ -83,6 +83,7 @@ APVTS::ParameterLayout makeLayout()
     time(id::fullPadBefore, "Full speech lead-in", 1000, 50);
     time(id::fullPadAfter, "Full speech tail", 1000, 100);
     time(id::fullMinGap, "Full shortest pause removed", 2000, 300);
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID { id::fullDenoise, 2 }, "Full background repair", false, fixed));
     return layout;
 }
 
@@ -114,8 +115,11 @@ VoicePlugin::VoicePlugin()
                parameters.getRawParameterValue(id::fullHumAmount), parameters.getRawParameterValue(id::fullMouth),
                parameters.getRawParameterValue(id::fullPlosive), parameters.getRawParameterValue(id::fullSibilance),
                parameters.getRawParameterValue(id::fullSpeech), parameters.getRawParameterValue(id::fullPadBefore),
-               parameters.getRawParameterValue(id::fullPadAfter), parameters.getRawParameterValue(id::fullMinGap) },
-      studio([] {})
+               parameters.getRawParameterValue(id::fullPadAfter), parameters.getRawParameterValue(id::fullMinGap),
+               parameters.getRawParameterValue(id::fullDenoise) },
+      studio([] {}),
+      libraryPath(Studio::runtimeLibrary().getFullPathName().toStdString()),
+      modelPath(Studio::modelFile().getFullPathName().toStdString())
 {
     repairedWith = fullSettings();
     startTimerHz(15);
@@ -236,6 +240,9 @@ core::ChainSettings VoicePlugin::fullSettings() const noexcept
     c.mouth = c.mouthStrength > 0;
     c.plosive = c.plosiveStrength > 0;
     c.sibilance = c.sibilanceStrength > 0;
+    c.denoise = read(values.fullDenoise) >= 0.5f;
+    c.denoiseRuntime.library = libraryPath;
+    c.denoiseRuntime.model = modelPath;
     const int speech = juce::roundToInt(read(values.fullSpeech));
     c.speech = speech > 0;
     c.speechParams.sensitivity = speech == 1 ? "low" : speech == 3 ? "high" : "mid";
@@ -249,7 +256,7 @@ namespace {
 bool same(const core::ChainSettings& a, const core::ChainSettings& b)
 {
     return a.declip == b.declip && a.glitch == b.glitch && a.hum == b.hum && a.mouth == b.mouth
-        && a.plosive == b.plosive && a.sibilance == b.sibilance && a.speech == b.speech
+        && a.plosive == b.plosive && a.sibilance == b.sibilance && a.speech == b.speech && a.denoise == b.denoise
         && (!a.speech || (a.speechParams.sensitivity == b.speechParams.sensitivity
                           && a.speechParams.padBeforeMs == b.speechParams.padBeforeMs
                           && a.speechParams.padAfterMs == b.speechParams.padAfterMs
@@ -284,6 +291,7 @@ void VoicePlugin::applyFullSettings(const core::ChainSettings& c)
     change(id::fullMouth, c.mouth ? c.mouthStrength * 0.01f : 0.0f);
     change(id::fullPlosive, c.plosive ? c.plosiveStrength * 0.01f : 0.0f);
     change(id::fullSibilance, c.sibilance ? c.sibilanceStrength * 0.01f : 0.0f);
+    change(id::fullDenoise, c.denoise ? 1.0f : 0.0f);
     change(id::fullSpeech, !c.speech ? 0.0f : c.speechParams.sensitivity == "low" ? 1.0f
                            : c.speechParams.sensitivity == "high" ? 3.0f : 2.0f);
     if (c.speech)
@@ -292,6 +300,11 @@ void VoicePlugin::applyFullSettings(const core::ChainSettings& c)
         change(id::fullPadAfter, static_cast<float>(c.speechParams.padAfterMs));
         change(id::fullMinGap, static_cast<float>(c.speechParams.minGapMs));
     }
+}
+
+bool VoicePlugin::denoiseReady() const
+{
+    return juce::File(juce::String(modelPath)).existsAsFile() && juce::File(juce::String(libraryPath)).existsAsFile();
 }
 
 bool VoicePlugin::repairOutdated() const

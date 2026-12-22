@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace afix {
 namespace {
@@ -10,9 +11,9 @@ constexpr int ringFrames = 1 << 18;   // 5.4 s at 48 kHz between two worker visi
 constexpr int joinGap = 256;          // changed samples closer than this share a region
 constexpr float staleLimit = 1.0e-6f; // the live input must match the capture this closely
 constexpr char magic[] = "AFIXTAKE";
-constexpr int fileVersion = 1;
-const char* const moduleIds[Studio::moduleCount] { "declip", "glitch", "hum", "mouth", "plosive", "sibilance",
-                                                    "speech" };
+constexpr int fileVersion = 2;
+const char* const moduleIds[Studio::moduleCount] { "declip", "glitch", "hum", "mouth", "plosive", "denoise",
+                                                    "sibilance", "speech" };
 
 struct Transport
 {
@@ -82,6 +83,30 @@ juce::File Studio::folder()
     data = data.getChildFile("Application Support"); // JUCE returns ~/Library here
    #endif
     return data.getChildFile("OpenAudioFix").getChildFile("Voice").getChildFile("takes");
+}
+
+juce::File Studio::modelFile()
+{
+    const auto given = juce::SystemStats::getEnvironmentVariable("AFIX_VOICE_MODEL", {});
+    if (given.isNotEmpty())
+        return juce::File(given);
+    return folder().getSiblingFile("models").getChildFile("mossformer2_se_48k.onnx");
+}
+
+juce::File Studio::runtimeLibrary()
+{
+   #if JUCE_WINDOWS
+    const char* name = "onnxruntime.dll";
+   #elif JUCE_MAC
+    const char* name = "libonnxruntime.dylib";
+   #else
+    const char* name = "libonnxruntime.so";
+   #endif
+    // In a host this is the plug-in's own binary, not the host's.
+    const auto binary = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+    const auto beside = binary.getSiblingFile(name);
+    const auto bundled = binary.getParentDirectory().getSiblingFile("Frameworks").getChildFile(name);
+    return !beside.existsAsFile() && bundled.existsAsFile() ? bundled : beside;
 }
 
 void Studio::prepare(double sampleRate)
@@ -438,6 +463,14 @@ void Studio::runRepair()
     stage.store(static_cast<int>(State::repairing));
     changed();
 
+    if (chain.denoise && !(juce::File(juce::String(chain.denoiseRuntime.model)).existsAsFile()
+                           && juce::File(juce::String(chain.denoiseRuntime.library)).existsAsFile()))
+    {
+        problem.store(static_cast<int>(Problem::model));
+        stage.store(static_cast<int>(State::failed));
+        changed();
+        return;
+    }
     core::ChainResult result;
     try
     {
@@ -595,8 +628,13 @@ bool Studio::write(const Take& t, const juce::File& file)
         out.writeInt64(t.length);
         out.writeInt(t.sampleRate);
         out.writeInt(t.channels);
-        for (int n : t.fixes)
-            out.writeInt(n);
+        // Counts go by module name, so a later version may add or reorder modules.
+        out.writeInt(moduleCount);
+        for (int m = 0; m < moduleCount; ++m)
+        {
+            out.writeString(moduleIds[m]);
+            out.writeInt(t.fixes[static_cast<size_t>(m)]);
+        }
         out.writeInt(static_cast<int>(t.regions.size()));
         for (const auto& r : t.regions)
         {
@@ -623,10 +661,22 @@ std::shared_ptr<Studio::Take> Studio::read(const juce::File& file)
     t->length = in.readInt64();
     t->sampleRate = in.readInt();
     t->channels = in.readInt();
-    for (int& n : t->fixes)
-        n = in.readInt();
+    const int modules = in.readInt();
+    if (modules < 0 || modules > 64)
+        return nullptr;
+    for (int i = 0; i < modules; ++i)
+    {
+        const auto name = in.readString();
+        const int fixes = in.readInt();
+        for (int m = 0; m < moduleCount; ++m)
+            if (name == moduleIds[m])
+                t->fixes[static_cast<size_t>(m)] = juce::jmax(0, fixes);
+    }
     const int count = in.readInt();
-    if (t->length <= 0 || t->sampleRate <= 0 || t->channels < 1 || t->channels > 2 || count < 0)
+    // Every number below comes from a file: nothing may overflow or point outside the take.
+    constexpr juce::int64 farthest = std::numeric_limits<juce::int64>::max() / 4;
+    if (t->length <= 0 || t->length > farthest || t->start < -farthest || t->start > farthest || t->sampleRate <= 0
+        || t->channels < 1 || t->channels > 2 || count < 0 || in.isExhausted())
         return nullptr;
     juce::int64 previousEnd = t->start;
     for (int i = 0; i < count; ++i)
@@ -635,7 +685,7 @@ std::shared_ptr<Studio::Take> Studio::read(const juce::File& file)
         r.start = in.readInt64();
         r.length = in.readInt();
         // Ranges must be ordered and inside the take, or playback could read past a buffer.
-        if (r.length <= 0 || r.start < previousEnd || r.start + r.length > t->start + t->length)
+        if (r.length <= 0 || r.length > (1 << 28) || r.start < previousEnd || r.start > t->start + t->length - r.length)
             return nullptr;
         const auto samples = static_cast<size_t>(r.length) * static_cast<size_t>(t->channels);
         const auto bytes = static_cast<int>(samples * sizeof(float));

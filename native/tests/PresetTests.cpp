@@ -151,7 +151,7 @@ void checkPresets()
 void checkState()
 {
     VoicePlugin source, destination;
-    check(source.getParameters().size() == 24, "Expected eight live and sixteen full repair parameters");
+    check(source.getParameters().size() == 25, "Expected eight live and seventeen full repair parameters");
     juce::MemoryBlock saved;
     const auto restore = [&](const juce::MemoryBlock& data)
     {
@@ -260,7 +260,7 @@ void checkState()
     {
         for (const char* id : { "full", "capture", "progress", "status", "fullDeclip", "fullGlitch", "fullHum",
                                 "fullHarmonics", "fullHumAmount", "fullMouth", "fullPlosive", "fullSibilance", "fullSpeech",
-                                "fullPadBefore", "fullPadAfter", "fullMinGap" })
+                                "fullPadBefore", "fullPadAfter", "fullMinGap", "fullDenoise" })
             xml.removeChildElement(parameter(xml, id), true);
         xml.removeChildElement(xml.getChildByName("Studio"), true);
     });
@@ -289,7 +289,7 @@ void checkChains()
 {
     using afix::core::ChainSettings;
     ChainSettings chain;
-    chain.declip = chain.glitch = chain.hum = chain.mouth = chain.speech = true;
+    chain.declip = chain.glitch = chain.hum = chain.mouth = chain.denoise = chain.speech = true;
     chain.humParams = { "auto", 3, 70 };
     chain.mouthStrength = 40;
     chain.speechParams = { "high", 20, 250, 1500 };
@@ -297,7 +297,9 @@ void checkChains()
     check(afix::preset::encodeChain(chain, "Everything", json) == Error::none, "Chain export");
     ChainSettings back;
     check(afix::preset::decodeChain(json, back) == Error::none, "Chain import");
-    check(back.declip && back.glitch && back.hum && back.mouth && !back.plosive && !back.sibilance && back.speech
+    check(json.indexOf("\"mouth\"") > 0 && json.indexOf("\"mouth\"") < json.indexOf("\"denoise\"")
+          && json.indexOf("\"denoise\"") < json.indexOf("\"speech\""), "Chain export keeps the app's module order");
+    check(back.declip && back.glitch && back.hum && back.mouth && !back.plosive && !back.sibilance && back.speech && back.denoise
           && back.humParams.frequency == "auto" && back.humParams.harmonics == 3 && back.humParams.strength == 70
           && back.mouthStrength == 40 && back.speechParams.sensitivity == "high" && back.speechParams.padBeforeMs == 20
           && back.speechParams.padAfterMs == 250 && back.speechParams.minGapMs == 1500, "Chain round trip");
@@ -311,7 +313,8 @@ void checkChains()
         check(afix::preset::decodeChain(String(text), untouched) == expected && untouched.plosive && !untouched.speech,
               std::string("Chain preset should be refused: ") + text);
     };
-    refuse(R"({"name":"x","modules":["denoise"]})", Error::unsupportedModule);
+    refuse(R"({"name":"x","modules":["separate"]})", Error::unsupportedModule);
+    refuse(R"({"name":"x","modules":["denoise"],"params":{"denoise":{"strength":50}}})", Error::invalid);
     refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"sensitivity":"max"}}})", Error::invalid);
     refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"pad_before_ms":1001}}})", Error::invalid);
     refuse(R"({"name":"x","modules":["speech"],"params":{"speech":{"min_gap_ms":2.5}}})", Error::invalid);
@@ -324,7 +327,7 @@ void checkChains()
     const auto applied = voice.fullSettings();
     check(applied.speech && applied.speechParams.sensitivity == "high" && applied.speechParams.padBeforeMs == 20
           && applied.speechParams.padAfterMs == 250 && applied.speechParams.minGapMs == 1500 && applied.declip
-          && applied.glitch && applied.humParams.harmonics == 3, "Chain settings through the parameters");
+          && applied.glitch && applied.denoise && applied.humParams.harmonics == 3, "Chain settings through the parameters");
 }
 
 void checkComparison()

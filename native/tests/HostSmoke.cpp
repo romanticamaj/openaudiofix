@@ -249,7 +249,8 @@ int exerciseControls()
     using State = afix::Studio::State;
     button("Bypass").setToggleState(false, juce::sendNotificationSync);
     button("Difference").setToggleState(false, juce::sendNotificationSync);
-    mix->setValue(1.0, juce::sendNotificationSync);
+    // The editor was reopened above: look the slider up again.
+    lookup<juce::Slider>(*editor, "Mix")->setValue(1.0, juce::sendNotificationSync);
     require(!button("Capture").isVisible() && button("A").isEnabled(), "Full controls visible in live mode");
     press("Full");
     require(voice.fullMode() && button("Capture").isVisible() && !button("Plosives Light").isVisible()
@@ -273,6 +274,14 @@ int exerciseControls()
             "Full repair settings");
     lookup<juce::TextButton>(*editor, "Full hum Auto")->onClick();
     require(voice.fullSettings().humParams.frequency == "auto" && fullOrder->isEnabled(), "Automatic mains frequency");
+    // Background repair without its model: the control works, capturing explains what is missing.
+    auto* background = lookup<juce::TextButton>(*editor, "Full Background repair");
+    require(background && !voice.denoiseReady() && button("Model folder").isVisible(), "Background repair without a model");
+    background->setToggleState(true, juce::sendNotificationSync);
+    require(voice.fullSettings().denoise, "Background repair setting");
+    press("Capture");
+    require(voice.studioStatus().state == State::empty, "Capture must not start without the model");
+    background->setToggleState(false, juce::sendNotificationSync);
     auto* tail = lookup<juce::Slider>(*editor, "Full speech tail");
     require(tail && !tail->isEnabled() && !voice.fullSettings().speech, "Speech margins without keep speech only");
     lookup<juce::TextButton>(*editor, "Full speech High")->onClick();
@@ -1001,6 +1010,12 @@ int wmain(int argc, wchar_t** argv)
 int main(int argc, char** argv)
 #endif
 {
+    // A crash in CI should say where it happened.
+    juce::SystemStats::setApplicationCrashHandler([](void*)
+    {
+        std::cerr << "CRASH\n" << juce::SystemStats::getStackBacktrace() << std::endl;
+        std::_Exit(3);
+    });
     try
     {
         juce::ScopedJuceInitialiser_GUI initialise;

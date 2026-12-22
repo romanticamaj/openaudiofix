@@ -260,8 +260,8 @@ public:
         initButton(modeFull, violet);
         modeLive.onClick = [this] { setPlain(id::full, 0); notice.clear(); refresh(); };
         modeFull.onClick = [this] { setPlain(id::full, 1); notice.clear(); refresh(); };
-        const char* switches[] { id::fullDeclip, id::fullGlitch };
-        for (int i = 0; i < 2; ++i)
+        const char* switches[] { id::fullDeclip, id::fullGlitch, id::fullDenoise };
+        for (int i = 0; i < 3; ++i)
         {
             initButton(repairs[i], mint);
             repairs[i].setClickingTogglesState(true);
@@ -302,6 +302,13 @@ public:
             times[i].textFromValueFunction = [this, i](double v) { return timeLabel(i) + " " + String(roundToInt(v)) + " ms"; };
             times[i].valueFromTextFunction = [](const String& t) { return t.retainCharacters("0123456789").getDoubleValue(); };
         }
+        initButton(modelFolder, amber);
+        modelFolder.onClick = [this]
+        {
+            const auto folder = processor.denoiseModel().getParentDirectory();
+            if (folder.createDirectory().wasOk())
+                folder.revealToUser();
+        };
         initButton(capture, mint);
         initButton(again, violet);
         initButton(discard, amber);
@@ -343,19 +350,21 @@ public:
 
         modeLive.setBounds(229, 17, 42, 33);
         modeFull.setBounds(273, 17, 42, 33);
-        const auto row = [](int i) { return 75 + i * 28; };
-        repairs[0].setBounds(230, row(0) + 2, 84, 24);
-        repairs[1].setBounds(230, row(1) + 2, 84, 24);
+        const auto row = [](int i) { return 73 + i * 25; };
+        repairs[0].setBounds(230, row(0) + 2, 84, 22);
+        repairs[1].setBounds(230, row(1) + 2, 84, 22);
+        repairs[2].setBounds(230, row(6) + 2, 84, 22);
+        modelFolder.setBounds(414, row(6) + 2, 112, 22);
         for (int j = 0; j < 4; ++j)
         {
-            mains[j].setBounds(230 + j * 58, row(2) + 2, 54, 24);
-            speech[j].setBounds(230 + j * 58, row(7) + 2, 54, 24);
+            mains[j].setBounds(230 + j * 58, row(2) + 2, 54, 22);
+            speech[j].setBounds(230 + j * 58, row(8) + 2, 54, 22);
         }
-        fullHarmonics.setBounds(466, row(2) + 2, 60, 24);
+        fullHarmonics.setBounds(466, row(2) + 2, 60, 22);
         for (int i = 0; i < 4; ++i)
-            levels[i].setBounds(230, row(3 + i) + 2, 240, 24);
+            levels[i].setBounds(230, row(levelRow[i]) + 2, 240, 22);
         for (int i = 0; i < 3; ++i)
-            times[i].setBounds(230 + i * 100, row(8) + 2, 96, 24);
+            times[i].setBounds(230 + i * 100, row(9) + 2, 96, 22);
         capture.setBounds(570, 226, 220, 40);
         again.setBounds(570, 276, 106, 34);
         discard.setBounds(684, 276, 106, 34);
@@ -431,12 +440,15 @@ private:
     int lastRate = 0;
 
     // Full repair.
-    TextButton modeLive, modeFull, repairs[2], mains[4], speech[4], capture, again, discard;
+    // Rows of the four strength sliders: hum reduction, mouth clicks, plosives, sibilance.
+    static constexpr int levelRow[4] { 3, 4, 5, 7 };
+    TextButton modeLive, modeFull, repairs[3], mains[4], speech[4], modelFolder, capture, again, discard;
     Slider levels[4], times[3];
     std::unique_ptr<Tree::SliderAttachment> timeLinks[3];
     ComboBox fullHarmonics;
     std::unique_ptr<Tree::SliderAttachment> levelLinks[4];
-    std::unique_ptr<Tree::ButtonAttachment> repairLinks[2];
+    std::unique_ptr<Tree::ButtonAttachment> repairLinks[3];
+    bool modelReady = false;
     std::unique_ptr<Tree::ComboBoxAttachment> fullHarmonicsLink;
     bool full = false, outdated = false;
     Studio::Status take;
@@ -458,8 +470,10 @@ private:
         const auto now = processor.studioStatus();
         const bool busy = now.state == Studio::State::armed || now.state == Studio::State::capturing;
         const auto c = processor.fullSettings();
-        if (!busy && !(c.declip || c.glitch || c.hum || c.mouth || c.plosive || c.sibilance || c.speech))
+        if (!busy && !(c.declip || c.glitch || c.hum || c.mouth || c.plosive || c.denoise || c.sibilance || c.speech))
             return flash(tr("Turn on at least one repair first.", u8"請先啟用至少一項修復。"), true);
+        if (!busy && c.denoise && !processor.denoiseReady())
+            return flash(modelHelp(), true);
         setPlain(id::capture, busy ? 0.0f : 1.0f);
         notice.clear();
         refresh();
@@ -469,9 +483,16 @@ private:
     {
         const String names[] { tr("Declip", u8"削波修復"), tr("Glitch repair", u8"Glitch 修復"),
                                tr("Mains hum", u8"電流嗡聲"), tr("Mouth clicks", u8"嘴音"),
-                               tr("Plosives", u8"噴麥"), tr("Sibilance", u8"齒音"),
-                               tr("Keep speech only", u8"只保留人聲") };
+                               tr("Plosives", u8"噴麥"), tr("Background repair", u8"背景修復"),
+                               tr("Sibilance", u8"齒音"), tr("Keep speech only", u8"只保留人聲") };
         return names[index];
+    }
+
+    String modelHelp() const
+    {
+        return tr("Background repair needs its model file. INSTALL.txt says where to get it. Put it in: ",
+                  u8"背景修復需要模型檔，取得方式請見 INSTALL.txt。請放到：")
+            + processor.denoiseModel().getParentDirectory().getFullPathName();
     }
 
     String timeLabel(int index) const
@@ -486,6 +507,7 @@ private:
         return problem == Problem::tooShort ? tr("The capture was shorter than a quarter of a second.", u8"擷取長度不足四分之一秒。")
             : problem == Problem::overflow ? tr("The computer could not keep up while capturing. Capture again.", u8"擷取時電腦來不及處理，請重新擷取。")
             : problem == Problem::noTimeline ? tr("This host reports no timeline position, which full repair needs.", u8"此宿主未提供時間軸位置，無法使用完整修復。")
+            : problem == Problem::model ? modelHelp()
             : problem == Problem::missingTake ? tr("The repaired take of this session is not on this computer. Capture again.", u8"這台電腦上找不到此工作階段的修復結果，請重新擷取。")
             : tr("The repair failed on this audio.", u8"這段音訊修復失敗。");
     }
@@ -565,19 +587,23 @@ private:
         using State = Studio::State;
         panel(g, { 22, 68, 518, 265 }, surface, edge, 12);
         const String labels[] { moduleName(0), moduleName(1), moduleName(2), tr("Hum reduction", u8"嗡聲衰減量"),
-                                moduleName(3), moduleName(4), moduleName(5), moduleName(6),
+                                moduleName(3), moduleName(4), moduleName(5), moduleName(6), moduleName(7),
                                 tr("Speech margins", u8"人聲前後保留") };
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 10; ++i)
         {
-            const int y = 75 + i * 28;
-            const bool detail = i == 3 || i == 8;
-            text(g, labels[i], { 38, y, 186, 28 }, 14, detail ? quiet : ink, !detail);
-            if (i >= 3 && i <= 6)
+            const int y = 73 + i * 25;
+            const bool detail = i == 3 || i == 9;
+            text(g, labels[i], { 38, y, 186, 25 }, 13.5f, detail ? quiet : ink, !detail);
+            for (int n = 0; n < 4; ++n)
             {
-                const bool on = levels[i - 3].isEnabled() && levels[i - 3].getValue() > 0;
-                const auto value = on || i == 3 ? String(roundToInt(levels[i - 3].getValue() * 100.0)) + "%" : tr("Off", u8"關閉");
-                text(g, value, { 474, y, 52, 28 }, 14, on ? violet : quiet, true, Justification::centredRight);
+                if (levelRow[n] != i)
+                    continue;
+                const bool on = levels[n].isEnabled() && levels[n].getValue() > 0;
+                const auto value = on || n == 0 ? String(roundToInt(levels[n].getValue() * 100.0)) + "%" : tr("Off", u8"關閉");
+                text(g, value, { 474, y, 52, 25 }, 13.5f, on ? violet : quiet, true, Justification::centredRight);
             }
+            if (i == 6 && modelReady)
+                text(g, tr("Model installed", u8"模型已安裝"), { 326, y, 200, 25 }, 12.5f, quiet, false, Justification::centredRight);
             if (i > 0)
             {
                 g.setColour(edge.withAlpha(0.6f));
@@ -674,12 +700,17 @@ private:
         modeFull.setTitle(tr("Full repair mode", u8"完整修復模式"));
         modeFull.setTooltip(tr("Every repair of the offline app, with the same result. Needs one capture pass.",
                                u8"離線版的所有修復項目，結果相同。需先擷取一次。"));
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
         {
-            repairs[i].setTitle(tr("Full ", u8"完整 ") + moduleName(i));
+            repairs[i].setTitle(tr("Full ", u8"完整 ") + moduleName(i == 2 ? 5 : i));
             repairs[i].setTooltip(i == 0 ? tr("Rebuild peaks flattened by too much input gain.", u8"重建因輸入增益過大而被削平的波峰。")
-                                         : tr("Fix ticks and skips from lost samples.", u8"修復掉樣本造成的爆音和跳音。"));
+                                  : i == 1 ? tr("Fix ticks and skips from lost samples.", u8"修復掉樣本造成的爆音和跳音。")
+                                  : tr("Remove steady background noise with a speech model. It runs on the processor and takes a while.",
+                                       u8"用語音模型去除持續的背景噪音。以處理器運算，需要一些時間。"));
         }
+        modelFolder.setButtonText(tr("Model folder", u8"模型資料夾"));
+        modelFolder.setTitle("Model folder");
+        modelFolder.setTooltip(tr("The model file is missing. Open the folder it belongs in.", u8"找不到模型檔。開啟它應該放置的資料夾。"));
         const String mainsText[] { tr("Off", u8"關閉"), tr("Auto", u8"自動"), "50 Hz", "60 Hz" };
         const char* mainsTitle[] { "Off", "Auto", "50 Hz", "60 Hz" };
         for (int j = 0; j < 4; ++j)
@@ -756,8 +787,11 @@ private:
                 option.setVisible(!full);
         for (auto* control : std::initializer_list<Component*> { &repairs[0], &repairs[1], &mains[0], &mains[1], &mains[2],
                  &mains[3], &fullHarmonics, &levels[0], &levels[1], &levels[2], &levels[3], &speech[0], &speech[1],
-                 &speech[2], &speech[3], &times[0], &times[1], &times[2], &capture, &again, &discard })
+                 &speech[2], &speech[3], &times[0], &times[1], &times[2], &repairs[2], &capture, &again,
+                 &discard })
             control->setVisible(full);
+        modelReady = processor.denoiseReady();
+        modelFolder.setVisible(full && !modelReady);
         // A and B hold live settings.
         for (auto* control : std::initializer_list<Component*> { &slotA, &slotB, &copy })
             control->setEnabled(!full);
@@ -776,7 +810,7 @@ private:
         }
         levels[0].setEnabled(chain.hum);
         levels[0].setAlpha(chain.hum ? 1.0f : 0.45f);
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
             repairs[i].setButtonText(repairs[i].getToggleState() ? tr("On", u8"開啟") : tr("Off", u8"關閉"));
         capture.setButtonText(running() ? tr("Stop and repair", u8"停止並修復") : tr("Capture", u8"擷取"));
         capture.setToggleState(running(), dontSendNotification);
@@ -820,7 +854,7 @@ private:
               + 64000 * (static_cast<int>(now.seconds) % 1000);
         h ^= (now.stale ? 1 << 27 : 0) ^ (now.mismatch ? 1 << 28 : 0) ^ (now.hasCapture ? 1 << 29 : 0)
            ^ (processor.fullMode() ? 1 << 30 : 0);
-        const int settingsHash = c.declip + 2 * c.glitch + 4 * c.hum + 8 * c.mouth + 16 * c.plosive + 32 * c.sibilance
+        const int settingsHash = c.declip + (c.denoise ? 524288 : 0) + 2 * c.glitch + 4 * c.hum + 8 * c.mouth + 16 * c.plosive + 32 * c.sibilance
             + 64 * c.humParams.harmonics + 1024 * c.humParams.strength + 131072 * (c.humParams.frequency == "50")
             + 262144 * (c.humParams.frequency == "60");
         const int speechHash = !c.speech ? 0 : 1 + (c.speechParams.sensitivity == "low") + 2 * (c.speechParams.sensitivity == "high")

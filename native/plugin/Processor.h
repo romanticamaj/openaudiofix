@@ -36,6 +36,7 @@ inline constexpr auto fullSpeech = "fullSpeech";
 inline constexpr auto fullPadBefore = "fullPadBefore";
 inline constexpr auto fullPadAfter = "fullPadAfter";
 inline constexpr auto fullMinGap = "fullMinGap";
+inline constexpr auto fullDenoise = "fullDenoise";
 }
 
 class VoicePlugin final : public juce::AudioProcessor, private juce::Timer
@@ -92,6 +93,9 @@ public:
     bool repairOutdated() const;   // the controls changed after the last repair
     void repairAgain();
     void clearStudio();
+    // Background repair needs a model file that is installed separately.
+    bool denoiseReady() const;
+    juce::File denoiseModel() const { return juce::File(juce::String(modelPath)); }
 
     juce::AudioProcessorValueTreeState parameters;
 
@@ -102,7 +106,7 @@ private:
         std::atomic<float> *mains, *harmonics, *hum, *plosive, *sibilance, *mix, *difference, *bypass;
         std::atomic<float> *full, *capture, *fullDeclip, *fullGlitch, *fullHum, *fullHarmonics, *fullHumAmount,
                            *fullMouth, *fullPlosive, *fullSibilance, *fullSpeech, *fullPadBefore,
-                           *fullPadAfter, *fullMinGap;
+                           *fullPadAfter, *fullMinGap, *fullDenoise;
     };
     const Values values;
     std::atomic<float> peakIn { 0 }, peakOut { 0 }, reduction { 0 };
@@ -119,6 +123,7 @@ private:
     Studio studio;
     bool captureRequested = false;       // message thread
     core::ChainSettings repairedWith;    // message thread
+    const std::string libraryPath, modelPath;
 
     void timerCallback() override;
 
