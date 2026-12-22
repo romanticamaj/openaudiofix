@@ -34,6 +34,12 @@ TRACE_FRAMES = 250
 CHECK_FRAMES = (TRACE_FRAMES, 61, 496, 2496)
 # Largest difference of a mask value (they are between 0 and 1) between ONNX Runtime and torch on the CPU.
 MASK_TOLERANCE = 2e-3
+# The official checkpoint, https://huggingface.co/alibabasglab/MossFormer2_SE_48K. torch unpickles it, so it
+# is checked against these SHA-256 values before anything loads it.
+CHECKPOINT = {
+    "last_best_checkpoint": "315744c841441f8831cb2f896e06102b4d864776bf272febaa30c639c903e1c0",
+    "last_best_checkpoint.pt": "03692b9f773bbd6bb43b9c5a41f96b1e28affd66e13796b7bec66ad3d8b227c6",
+}
 
 
 def need(*names):
@@ -58,14 +64,34 @@ def models_dir(given):
     return Path(os.environ.get("MODEL_DIR") or os.environ.get("AFIX_MODELS") or default_models_dir()).resolve()
 
 
+def checkpoint(work):
+    """Fetch the checkpoint as ClearVoice would, and refuse any file that is not the pinned one."""
+    folder = work / "checkpoints" / MODEL
+    if not folder.exists():
+        from huggingface_hub import snapshot_download
+        snapshot_download(repo_id=f"alibabasglab/{MODEL}", local_dir=str(folder))
+    for name, expected in CHECKPOINT.items():
+        digest = hashlib.sha256()
+        try:
+            with open(folder / name, "rb") as source:
+                for block in iter(lambda: source.read(1 << 20), b""):
+                    digest.update(block)
+        except OSError as e:
+            sys.exit(f"export_denoise_model: {folder / name} cannot be read ({e}). Remove {folder} and run again.")
+        if digest.hexdigest() != expected:
+            sys.exit(f"export_denoise_model: {folder / name} is not the official {MODEL} checkpoint "
+                     f"(SHA-256 {digest.hexdigest()}). It was not loaded. Remove {folder} and run again.")
+
+
 def network(models):
     """ClearVoice's torch network on the CPU, in eval mode, returning the mask only."""
     import torch
     from clearvoice import ClearVoice
     work = models / "clearvoice"
     work.mkdir(parents=True, exist_ok=True)
+    checkpoint(work)
     cwd = os.getcwd()
-    os.chdir(work)  # ClearVoice looks for checkpoints/ in the working directory and downloads it there
+    os.chdir(work)  # ClearVoice looks for checkpoints/ in the working directory
     try:
         voice = ClearVoice(task="speech_enhancement", model_names=[MODEL])
     finally:
