@@ -321,8 +321,10 @@ juce::String Studio::takeId() const
     return take != nullptr ? take->id : juce::String();
 }
 
-void Studio::restore(const juce::String& id)
+void Studio::restore(const juce::String& given)
 {
+    // The id becomes a file name. Anything that is not the name of a take is treated as no take.
+    const auto id = given.length() <= 64 && given.containsOnly("0123456789abcdefABCDEF-") ? given : juce::String();
     if (id == takeId())
         return;
     cancel.store(true);
