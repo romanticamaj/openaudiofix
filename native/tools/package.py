@@ -47,7 +47,7 @@ def read_sources(files):
             files[f"Source/{image}"] = (ROOT / image).read_bytes()
 
 
-def add_licences(files, vendor, config):
+def add_licences(files, vendor, config, build):
     version = re.search(r"JUCE/tar.gz/refs/tags/([\d.]+)", config)[1]
     expected = re.search(r"URL_HASH SHA256=([a-f0-9]{64})", config)[1]
     archive = vendor / f"JUCE-{version}.tar.gz"
@@ -62,6 +62,11 @@ def add_licences(files, vendor, config):
     # Code the repair core carries from other projects: PocketFFT, and whatever else is added beside it.
     for notice in sorted((ROOT / "native/core/third_party").glob("*-LICENSE.*")):
         files[f"Licences/{notice.name}"] = notice.read_bytes()
+    # ONNX Runtime travels inside the plug-in, so its own notices travel with the archive.
+    notices = next((build / "_deps").glob("afix_onnxruntime-src/ThirdPartyNotices.txt"), None)
+    if notices is None:
+        raise ValueError("ONNX Runtime notices not found in the build folder")
+    files["Licences/ONNXRUNTIME-ThirdPartyNotices.txt"] = notices.read_bytes()
     files[f"Source/vendor/{archive.name}"] = data
     vst = "modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt"
     with tarfile.open(archive, "r:gz") as source:
@@ -114,7 +119,7 @@ def package(build, output, vendor, presets):
     if MAC:
         read_bundle(base / "AU", AU, files, modes)
     read_sources(files)
-    juce = add_licences(files, vendor, config)
+    juce = add_licences(files, vendor, config, build)
     for path in sorted((ROOT / "native/presets").glob("*.json")):
         files[f"Presets/JSON/{path.name}"] = path.read_bytes()
         if presets:
@@ -157,11 +162,62 @@ def package(build, output, vendor, presets):
     print(f"Verified {destination} ({len(files)} files, {destination.stat().st_size} bytes)\nSHA256 {checksum}")
 
 
+def package_model(model, build, output):
+    """The network of Background repair as its own download, with its licence. The built plug-in must repair with it."""
+    data = model.read_bytes()
+    if len(data) < 100_000_000:
+        raise ValueError(f"{model} is too small to be the MossFormer2_SE_48K network")
+    name = "mossformer2_se_48k.onnx"
+    readme = (
+        "OpenAudioFix Voice: the model of Background repair\r\n\r\n"
+        f"Put {name} in\r\n"
+        "  Windows  %APPDATA%\\OpenAudioFix\\Voice\\models\r\n"
+        "  macOS    ~/Library/Application Support/OpenAudioFix/Voice/models\r\n"
+        "The Model folder button in the plug-in's Full mode opens that folder. Then reopen the plug-in window.\r\n\r\n"
+        f"SHA256 {digest(data)}\r\n"
+        "Licence: Apache-2.0, see MOSSFORMER2-LICENSE.txt.\r\n").encode("utf-8-sig")
+    files = {name: data, "README.txt": readme,
+             "MOSSFORMER2-LICENSE.txt": (ROOT / "native/core/third_party/MOSSFORMER2-LICENSE.txt").read_bytes()}
+    exe = "afix_host_smoke" + ("" if os.name != "nt" else ".exe")
+    host = next(p for p in (build / "native/tests/Release" / exe, build / "native/tests" / exe) if p.is_file())
+    bundle = next((build / "native/plugin/OpenAudioFixPlugin_artefacts").glob("**/VST3/OpenAudioFix Voice.vst3"))
+    output.mkdir(parents=True, exist_ok=True)
+    destination = output / "OpenAudioFix-Voice-background-repair-model.zip"
+    with tempfile.TemporaryDirectory(prefix="check-", dir=output) as tmp:
+        # One second of noise through the built plug-in proves that it accepts this file.
+        import random
+        import struct
+        noise = random.Random(1)
+        (Path(tmp) / "in.f64").write_bytes(struct.pack("<48000d", *(noise.uniform(-0.1, 0.1) for _ in range(48000))))
+        env = dict(os.environ, AFIX_VOICE_DATA=str(Path(tmp) / "takes"), AFIX_VOICE_MODEL=str(model))
+        subprocess.run([str(host), str(bundle), "--repair", "--sr", "48000", "--channels", "1", "--in", str(Path(tmp) / "in.f64"),
+                        "--out", str(Path(tmp) / "out.f32"), "--set", "Full background repair=1"],
+                       timeout=600, check=True, env=env)
+        if (Path(tmp) / "out.f32").stat().st_size != 48000 * 4:
+            raise ValueError("The plug-in did not repair with this model")
+        candidate = Path(tmp) / destination.name
+        with zipfile.ZipFile(candidate, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for key, value in sorted(files.items()):
+                archive.writestr(zipfile.ZipInfo(key, date_time=(2026, 1, 1, 0, 0, 0)), value,
+                                 compress_type=zipfile.ZIP_DEFLATED)
+        with zipfile.ZipFile(candidate) as archive:
+            if set(archive.namelist()) != set(files) or any(archive.read(k) != v for k, v in files.items()):
+                raise ValueError("Archive verification failed")
+        candidate.replace(destination)
+    checksum = digest(destination.read_bytes())
+    destination.with_suffix(".zip.sha256").write_text(f"{checksum}  {destination.name}\n", encoding="ascii", newline="\n")
+    print(f"Verified {destination} ({destination.stat().st_size} bytes)\nSHA256 {checksum}")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--build", type=Path, default=ROOT / "build/native")
     cli.add_argument("--output", type=Path, default=ROOT / "build/dist")
     cli.add_argument("--vendor", type=Path, default=ROOT / "build/vendor")
     cli.add_argument("--presets", type=Path, help="optional output of export_presets.py")
+    cli.add_argument("--model", type=Path, help="package this mossformer2_se_48k.onnx as the model download instead")
     args = cli.parse_args()
+    if args.model:
+        package_model(args.model.resolve(), args.build.resolve(), args.output.resolve())
+        sys.exit(0)
     package(args.build.resolve(), args.output.resolve(), args.vendor.resolve(), args.presets)

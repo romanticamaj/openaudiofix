@@ -9,6 +9,13 @@ add_dependencies(afix_host_smoke OpenAudioFixPlugin_VST3)
 add_executable(afix_editor_snapshot HostSmoke.cpp PresetTests.cpp)
 target_compile_definitions(afix_editor_snapshot PRIVATE AFIX_EDITOR_SNAPSHOT=1)
 target_link_libraries(afix_editor_snapshot PRIVATE OpenAudioFixPlugin afix_dsp afix_core)
+# The snapshot tool holds the plug-in's code itself, so it looks for ONNX Runtime beside its own file.
+if(AFIX_ONNXRUNTIME_LIBRARY)
+    add_custom_command(TARGET afix_editor_snapshot POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${AFIX_ONNXRUNTIME_LIBRARY}"
+            "$<TARGET_FILE_DIR:afix_editor_snapshot>/${AFIX_ONNXRUNTIME_LIBRARY_NAME}"
+        VERBATIM)
+endif()
 
 foreach(target IN ITEMS afix_host_smoke afix_editor_snapshot)
     if(MSVC)

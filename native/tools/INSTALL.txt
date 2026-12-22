@@ -21,6 +21,10 @@ macOS（Apple 晶片與 Intel，macOS 11 以上）
 3. 完整模式：離線版的修復項目，結果與離線版相同。選擇修復項目，按「擷取」，
    把要修的段落從頭到尾播放一次再停止。修復完成後，同一段落播放時會以修復結果取代。
    修復結果存在這台電腦上，DAW 專案會記住它。更動音軌內容或換電腦後請重新擷取。
+   背景修復需要另外下載 OpenAudioFix-Voice-background-repair-model.zip，把裡面的
+   mossformer2_se_48k.onnx 放到 %APPDATA%\OpenAudioFix\Voice\models（Windows）或
+   ~/Library/Application Support/OpenAudioFix/Voice/models（macOS，需 13.3 以上）。
+   完整模式的「模型資料夾」按鈕會開啟這個資料夾。
 4. 用「差異音」聽哪些聲音被移除。正式匯出前請關掉差異音與旁路。
 5. Presets/JSON 可在外掛或網頁匯入。說明見 Source/native/README.zh-TW.md。
 解除安裝時請先關閉 DAW，再移除你複製的外掛。現有專案可能仍引用該外掛。
@@ -40,6 +44,10 @@ Full mode runs the repairs of the offline app with the same result. Choose repai
 the part once from start to end and stop. From then on the repaired take plays in its place. The take is
 kept on this computer and the DAW project remembers it. Capture again after you change the track or move
 the project to another computer.
+Background repair needs mossformer2_se_48k.onnx from OpenAudioFix-Voice-background-repair-model.zip, a
+separate download. Put it in %APPDATA%\OpenAudioFix\Voice\models on Windows or
+~/Library/Application Support/OpenAudioFix/Voice/models on macOS 13.3 or later. The Model folder button
+in Full mode opens that folder.
 Turn off Difference and Bypass before rendering. See Source/native/README.md for details.
 No administrator service, Python or GPU is required.
 

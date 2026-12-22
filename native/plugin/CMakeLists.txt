@@ -35,12 +35,31 @@ if(MSVC)
     target_compile_options(OpenAudioFixPlugin PRIVATE /utf-8 /bigobj)
 endif()
 
-if(APPLE)
-    # JUCE writes moduleinfo.json into the VST3 after it has signed the bundle, which breaks the
-    # seal. Sign again as the last step so a strict verification, and Gatekeeper, accept it.
-    foreach(format IN LISTS voice_formats)
-        get_target_property(afix_artefact OpenAudioFixPlugin_${format} JUCE_PLUGIN_ARTEFACT_FILE)
+# Background repair runs its network through ONNX Runtime, which the plug-in opens by path at run time.
+# The library travels inside each bundle: beside the binary, or in Contents/Frameworks on macOS.
+foreach(format IN LISTS voice_formats)
+    get_target_property(afix_artefact OpenAudioFixPlugin_${format} JUCE_PLUGIN_ARTEFACT_FILE)
+    if(AFIX_ONNXRUNTIME_LIBRARY)
+        if(APPLE)
+            set(afix_runtime_dir "${afix_artefact}/Contents/Frameworks")
+        else()
+            set(afix_runtime_dir "$<TARGET_FILE_DIR:OpenAudioFixPlugin_${format}>")
+        endif()
+        add_custom_command(TARGET OpenAudioFixPlugin_${format} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${afix_runtime_dir}"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${AFIX_ONNXRUNTIME_LIBRARY}"
+                "${afix_runtime_dir}/${AFIX_ONNXRUNTIME_LIBRARY_NAME}"
+            VERBATIM)
+        if(APPLE)
+            add_custom_command(TARGET OpenAudioFixPlugin_${format} POST_BUILD
+                COMMAND codesign --force --sign - "${afix_runtime_dir}/${AFIX_ONNXRUNTIME_LIBRARY_NAME}" VERBATIM)
+        endif()
+    endif()
+    if(APPLE)
+        # JUCE writes moduleinfo.json into the VST3 after it has signed the bundle, and the library above
+        # arrives later still. Sign the bundle as the last step so a strict verification, and Gatekeeper,
+        # accept it.
         add_custom_command(TARGET OpenAudioFixPlugin_${format} POST_BUILD
             COMMAND codesign --force --sign - "${afix_artefact}" VERBATIM)
-    endforeach()
-endif()
+    endif()
+endforeach()

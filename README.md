@@ -196,11 +196,11 @@ When you start a new export, the project keeps only the last successful mix from
 ![OpenAudioFix Voice in Full mode with a repaired take](docs/screenshots/voice-full-en.png)
 
 - **Live mode** reduces mains hum, plosives and sibilance while you play, with no added latency.
-- **Full mode** runs the app's repairs on the track: declip, glitch repair, mains hum, mouth clicks, plosives, sibilance and keep speech only. Capture the part once, and from then on it plays repaired. The result is the same as the app's, and a [parity gate](native/README.md#the-parity-gate) checks that on every change.
+- **Full mode** runs the app's repairs on the track: declip, glitch repair, mains hum, mouth clicks, plosives, background repair, sibilance and keep speech only. Capture the part once, and from then on it plays repaired. The result is the same as the app's, and a [parity gate](native/README.md#the-parity-gate) checks that on every change.
 
 - **[Download Voice 1.0.0](https://github.com/romanticamaj/openaudiofix/releases)**: a VST3 for Windows x64, and a universal VST3 and Audio Unit for macOS 11 or later. Each ZIP includes presets, sources and licences. [Installation and both modes](native/README.md)
 - Compare two live settings in A/B, listen to the difference and automate the controls. The resizable editor supports English and Traditional Chinese.
-- The app, CLI and plug-in exchange [JSON presets](native/presets/). Background repair needs the GPU model and stays in the app.
+- The app, CLI and plug-in exchange [JSON presets](native/presets/). Background repair runs on the processor in the plug-in, with no GPU. It needs a [228 MB model file](native/README.md#the-background-repair-model) that is a separate download.
 - Linux builds from source with CMake for testing. [Build instructions](native/README.md#build-from-the-repository-root)
 
 Web, Python and Docker installations do not compile JUCE. The native build has its own version and tests.

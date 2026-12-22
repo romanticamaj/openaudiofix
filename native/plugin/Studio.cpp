@@ -672,11 +672,14 @@ std::shared_ptr<Studio::Take> Studio::read(const juce::File& file)
             if (name == moduleIds[m])
                 t->fixes[static_cast<size_t>(m)] = juce::jmax(0, fixes);
     }
+    // A take in which no repair changed a sample has no ranges and ends right after their count.
+    if (in.getNumBytesRemaining() < 4)
+        return nullptr;
     const int count = in.readInt();
     // Every number below comes from a file: nothing may overflow or point outside the take.
     constexpr juce::int64 farthest = std::numeric_limits<juce::int64>::max() / 4;
     if (t->length <= 0 || t->length > farthest || t->start < -farthest || t->start > farthest || t->sampleRate <= 0
-        || t->channels < 1 || t->channels > 2 || count < 0 || in.isExhausted())
+        || t->channels < 1 || t->channels > 2 || count < 0)
         return nullptr;
     juce::int64 previousEnd = t->start;
     for (int i = 0; i < count; ++i)

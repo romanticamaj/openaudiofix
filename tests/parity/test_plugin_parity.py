@@ -50,6 +50,8 @@ def settings(modules, params):
         given = params.get(mid, {})
         if mid == "declip":
             out["Full declip"] = 1
+        elif mid == "denoise":
+            out["Full background repair"] = 1
         elif mid == "glitch":
             out["Full glitch repair"] = 1
         elif mid == "speech":

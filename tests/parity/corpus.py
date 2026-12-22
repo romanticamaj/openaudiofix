@@ -17,7 +17,11 @@ from tests.test_voice_repairs import scene
 # Largest absolute sample difference allowed between the engines, per module, at full scale 1.0.
 # Tighten a value when a port gets closer. Never loosen one to make a failure pass.
 TOLERANCE = {"hum": 1e-10, "mouth": 1e-12, "plosive": 1e-10, "sibilance": 1e-10, "declip": 1e-9, "glitch": 1e-9,
-             "speech": 1e-15}
+             "speech": 1e-15,
+             # Dither off on both sides and the reference on the CPU (tests/parity/test_denoise_parity.py). What
+             # is left is float32 rounding in the network, ONNX Runtime here and torch there: 9.5e-5 at worst
+             # on x64 Windows.
+             "denoise": 3e-4}
 
 
 def core_tool():

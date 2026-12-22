@@ -44,6 +44,9 @@ The repair core in [native/core](native/core/) carries code from other projects.
 | [NumPy](https://github.com/numpy/numpy) 1.26.4 (ported: seeding, the PCG64 generator, the normal sampler and its tables, sorting and summation order) | Glitch repair gives the same samples as the app | BSD-3-Clause. PCG64 itself: MIT or Apache-2.0 |
 | [SciPy](https://github.com/scipy/scipy) 1.15.3 (ported: filter design and filtering, the Levinson recursion, bounded least squares) | Every repair gives the same samples as the app | BSD-3-Clause |
 | [Silero VAD](https://github.com/snakers4/silero-vad) v5.1.2 (the 16 kHz network's weights, compiled in; the forward pass is our own code) | Keep speech only | MIT |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.20.1 (the official library, unmodified, inside each plug-in) | Runs the Background repair network | MIT |
+| [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) weights, converted to ONNX (a separate download, not inside the plug-in archive) | Background repair | Apache-2.0 |
+| [ClearerVoice-Studio](https://github.com/modelscope/ClearerVoice-Studio) and [torchaudio](https://github.com/pytorch/audio) (ported: the decoding steps around the network, Kaldi filter banks and deltas) | Background repair gives the app's result | Apache-2.0, BSD-2-Clause |
 
 [pluginval](https://github.com/Tracktion/pluginval), [Pedalboard](https://github.com/spotify/pedalboard)
 and [REAPER](https://www.reaper.fm/) were used as external validation tools. Their executables and

@@ -210,11 +210,11 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 ![OpenAudioFix Voice 完整模式，已有一段修復結果](docs/screenshots/voice-full-zh-TW.png)
 
 - **即時模式**：邊播放邊減輕電流嗡聲、噴麥和齒音，不增加延遲。
-- **完整模式**：直接在音軌上執行網頁版的修復，包含削波修復、Glitch 修復、電流嗡聲、嘴音、噴麥、齒音和只保留人聲。把段落擷取一次，之後播放就是修復後的聲音。結果與網頁版相同，每次修改都由[一致性檢查](native/README.zh-TW.md#一致性檢查)把關。
+- **完整模式**：直接在音軌上執行網頁版的修復，包含削波修復、Glitch 修復、電流嗡聲、嘴音、噴麥、背景修復、齒音和只保留人聲。把段落擷取一次，之後播放就是修復後的聲音。結果與網頁版相同，每次修改都由[一致性檢查](native/README.zh-TW.md#一致性檢查)把關。
 
 - **[下載 Voice 1.0.0](https://github.com/romanticamaj/openaudiofix/releases)**：Windows x64 提供 VST3，macOS 11 以上提供通用的 VST3 與 Audio Unit。ZIP 內含預設、原始碼與授權文件。[安裝方式與兩種模式](native/README.zh-TW.md)
 - 即時模式可用 A／B 比較兩組設定、聽差異音，並自動化控制項。介面可縮放，支援繁體中文與英文。
-- 網頁版、命令列和外掛可以交換[共用修復預設](native/presets/)。背景修復需要 GPU 模型，仍只在網頁版和命令列提供。
+- 網頁版、命令列和外掛可以交換[共用修復預設](native/presets/)。外掛的背景修復以處理器運算，不需要顯示卡，但要另外下載 [228 MB 的模型檔](native/README.zh-TW.md#背景修復的模型檔)。
 - Linux 可用 CMake 從原始碼建置供測試。[建置說明](native/README.zh-TW.md#從儲存庫根目錄建置)
 
 使用網頁版、Python 或 Docker 不必編譯 JUCE。外掛有獨立的版本與測試。

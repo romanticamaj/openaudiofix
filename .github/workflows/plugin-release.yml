@@ -1,6 +1,6 @@
 name: plugin-release
 # Builds, tests and packages OpenAudioFix Voice for Windows and macOS.
-# A tag plugin-v<version> also drafts a GitHub release with both archives. Nothing is published
+# A tag plugin-v<version> also drafts a GitHub release with both archives and the Background repair model. Nothing is published
 # until a person reviews the draft. Run it by hand to get the archives as workflow artifacts only.
 on:
   push:
@@ -11,7 +11,63 @@ permissions:
   contents: read
 
 jobs:
+  # Background repair's network as the plug-in reads it: exported once, then used by the jobs below.
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - name: Python engine with Background repair
+        run: |
+          python -m pip install -e ".[server,dev]"
+          # The app's Background repair packages, with torch for the CPU instead of CUDA.
+          sed 's/+cu128//' openaudiofix/gpu-requirements.txt > "$RUNNER_TEMP/background-repair.txt"
+          python -m pip install -r "$RUNNER_TEMP/background-repair.txt" --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-deps clearvoice==0.1.2
+          python -m pip install onnx==1.16.2 protobuf==4.25.5
+      - name: Export MossFormer2_SE_48K to ONNX and check it against torch
+        run: python native/tools/export_denoise_model.py --out "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: background-repair-model
+          path: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+  # Background repair: the repair core against the Python engine, which needs torch.
+  denoise:
+    needs: model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - name: Python engine with Background repair
+        run: |
+          python -m pip install -e ".[server,dev]"
+          # The app's Background repair packages, with torch for the CPU instead of CUDA.
+          sed 's/+cu128//' openaudiofix/gpu-requirements.txt > "$RUNNER_TEMP/background-repair.txt"
+          python -m pip install -r "$RUNNER_TEMP/background-repair.txt" --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-deps clearvoice==0.1.2
+          python -m pip install onnx==1.16.2 protobuf==4.25.5
+      - uses: actions/download-artifact@v4
+        with: { name: background-repair-model, path: "${{ runner.temp }}/model" }
+      - run: cmake --preset dsp
+      - run: cmake --build --preset dsp --parallel 2
+      - name: Parity gate, Background repair against the Python engine
+        env:
+          AFIX_REQUIRE_NATIVE: "1"
+          AFIX_REQUIRE_DENOISE: "1"
+          AFIX_DENOISE_DEVICE: cpu
+          AFIX_DENOISE_MODEL: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
+        run: AFIX_DENOISE_PYTHON="$(python -c 'import sys; print(sys.executable)')" python -m pytest tests/parity/test_denoise_parity.py -q
   build:
+    needs: [model, denoise]
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +103,16 @@ jobs:
       - run: ctest --preset native
       - name: Parity gate, core and plug-in against the Python engine
         run: python -m pytest tests/parity -q
+      - uses: actions/download-artifact@v4
+        with: { name: background-repair-model, path: "${{ runner.temp }}/model" }
+      - name: Parity gate, Background repair in the plug-in against the core
+        shell: bash
+        env:
+          AFIX_REQUIRE_NATIVE: "1"
+          AFIX_REQUIRE_DENOISE: "1"
+          AFIX_DENOISE_MODEL: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
+        run: |
+          python -m pytest tests/parity/test_plugin_denoise.py -q
       - name: Audio Unit validation
         if: runner.os == 'macOS'
         run: |
@@ -78,6 +144,8 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12"
           out=build/native/native/plugin/OpenAudioFixPlugin_artefacts/Release
           for bundle in "$out/VST3/OpenAudioFix Voice.vst3" "$out/AU/OpenAudioFix Voice.component"; do
+            # Inside first: the bundle's seal covers the ONNX Runtime library.
+            codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$bundle/Contents/Frameworks/libonnxruntime.dylib"
             codesign --force --timestamp --options runtime --sign "$MACOS_SIGNING_IDENTITY" "$bundle"
             codesign --verify --deep --strict "$bundle"
           done
@@ -106,6 +174,10 @@ jobs:
             -o build/vendor/AGPL-3.0.txt https://www.gnu.org/licenses/agpl-3.0.txt
       - name: Package and test the packaged plug-in
         run: python native/tools/package.py
+      - name: Package the Background repair model and test it in the plug-in
+        if: runner.os == 'Windows'
+        shell: bash
+        run: python native/tools/package.py --model "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
       - uses: actions/upload-artifact@v4
         with:
           name: voice-${{ runner.os }}
@@ -122,7 +194,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
+        with: { path: dist, pattern: "voice-*", merge-multiple: true }
       - name: Draft the release for review
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,4 +202,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --draft --latest=false \
             --title "OpenAudioFix Voice ${GITHUB_REF_NAME#plugin-v}" \
-            --notes "Windows x64 VST3 and macOS universal VST3 and Audio Unit. See native/README.md for installation and CHANGELOG.md for what changed."
+            --notes "Windows x64 VST3 and macOS universal VST3 and Audio Unit. Background repair also needs OpenAudioFix-Voice-background-repair-model.zip. See native/README.md for installation and CHANGELOG.md for what changed."

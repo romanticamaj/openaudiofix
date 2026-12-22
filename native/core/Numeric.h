@@ -59,6 +59,8 @@ Vec decimate(const double* x, std::size_t length, int down);
 // Each output sample adds its products in the order SciPy's upfirdn does: oldest input sample first.
 Vec resamplePoly(const double* x, std::size_t length, int up, int down);
 inline Vec resamplePoly(const Vec& x, int up, int down) { return resamplePoly(x.data(), x.size(), up, down); }
+// The same call on a float32 array: SciPy casts the filter to float32 and filters in float32.
+std::vector<float> resamplePoly(const float* x, std::size_t length, int up, int down);
 
 // scipy.ndimage.uniform_filter1d(x, size) with the default mode "reflect" and origin 0.
 Vec uniformFilter1d(const Vec& x, int size);

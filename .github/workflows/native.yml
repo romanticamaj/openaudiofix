@@ -43,7 +43,63 @@ jobs:
       - name: Parity gate, repair core against the Python engine
         env: { AFIX_REQUIRE_NATIVE: "1" }
         run: python -m pytest tests/parity/test_core_parity.py -q
+  # Background repair's network as the plug-in reads it: exported once, then used by the jobs below.
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - name: Python engine with Background repair
+        run: |
+          python -m pip install -e ".[server,dev]"
+          # The app's Background repair packages, with torch for the CPU instead of CUDA.
+          sed 's/+cu128//' openaudiofix/gpu-requirements.txt > "$RUNNER_TEMP/background-repair.txt"
+          python -m pip install -r "$RUNNER_TEMP/background-repair.txt" --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-deps clearvoice==0.1.2
+          python -m pip install onnx==1.16.2 protobuf==4.25.5
+      - name: Export MossFormer2_SE_48K to ONNX and check it against torch
+        run: python native/tools/export_denoise_model.py --out "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: background-repair-model
+          path: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+  # Background repair: the repair core against the Python engine, which needs torch.
+  denoise:
+    needs: model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - name: Python engine with Background repair
+        run: |
+          python -m pip install -e ".[server,dev]"
+          # The app's Background repair packages, with torch for the CPU instead of CUDA.
+          sed 's/+cu128//' openaudiofix/gpu-requirements.txt > "$RUNNER_TEMP/background-repair.txt"
+          python -m pip install -r "$RUNNER_TEMP/background-repair.txt" --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-deps clearvoice==0.1.2
+          python -m pip install onnx==1.16.2 protobuf==4.25.5
+      - uses: actions/download-artifact@v4
+        with: { name: background-repair-model, path: "${{ runner.temp }}/model" }
+      - run: cmake --preset dsp
+      - run: cmake --build --preset dsp --parallel 2
+      - name: Parity gate, Background repair against the Python engine
+        env:
+          AFIX_REQUIRE_NATIVE: "1"
+          AFIX_REQUIRE_DENOISE: "1"
+          AFIX_DENOISE_DEVICE: cpu
+          AFIX_DENOISE_MODEL: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
+        run: AFIX_DENOISE_PYTHON="$(python -c 'import sys; print(sys.executable)')" python -m pytest tests/parity/test_denoise_parity.py -q
   plugin:
+    needs: model
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +145,20 @@ jobs:
           else
             python -m pytest tests/parity -q
           fi
+      - uses: actions/download-artifact@v4
+        with: { name: background-repair-model, path: "${{ runner.temp }}/model" }
+      - name: Parity gate, Background repair in the plug-in against the core
+        shell: bash
+        env:
+          AFIX_REQUIRE_NATIVE: "1"
+          AFIX_REQUIRE_DENOISE: "1"
+          AFIX_DENOISE_MODEL: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a python -m pytest tests/parity/test_plugin_denoise.py -q
+          else
+            python -m pytest tests/parity/test_plugin_denoise.py -q
+          fi
       - name: Both architectures and the Audio Unit
         if: runner.os == 'macOS'
         run: |
@@ -127,6 +197,10 @@ jobs:
       - name: Package and test the packaged plug-in
         if: runner.os != 'Linux'
         run: python native/tools/package.py
+      - name: Package the Background repair model and test it in the plug-in
+        if: runner.os == 'Windows'
+        shell: bash
+        run: python native/tools/package.py --output "$RUNNER_TEMP/model-dist" --model "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
       - if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:

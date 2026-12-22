@@ -490,8 +490,8 @@ private:
 
     String modelHelp() const
     {
-        return tr("Background repair needs its model file. INSTALL.txt says where to get it. Put it in: ",
-                  u8"背景修復需要模型檔，取得方式請見 INSTALL.txt。請放到：")
+        return tr("Background repair needs its model file. START-HERE.txt says where to get it. Put it in: ",
+                  u8"背景修復需要模型檔，取得方式請見 START-HERE.txt。請放到：")
             + processor.denoiseModel().getParentDirectory().getFullPathName();
     }
 
@@ -964,7 +964,7 @@ private:
         const auto message = result == Error::autoFrequency
             ? tr("Pick 50 or 60 Hz in the web preset. Auto needs offline analysis.", u8"自動偵測需離線分析，請先在網頁預設選 50 或 60 Hz。")
             : result == Error::unsupportedModule && full
-            ? tr("Background repair runs only in the offline app.", u8"背景修復僅能在離線版使用。")
+            ? tr("This preset names a repair the plug-in does not have.", u8"這份預設包含外掛沒有的修復項目。")
             : result == Error::unsupportedModule
             ? tr("Live mode takes mains hum, plosives and sibilance. Switch to Full for the rest.", u8"即時模式只接受電流嗡聲、噴麥和齒音，其餘請切換到完整模式。")
             : result == Error::noRepair

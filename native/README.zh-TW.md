@@ -5,7 +5,7 @@
 給單聲道或立體聲人聲軌用的外掛，支援 Windows 與 macOS，有兩種模式。
 
 - **即時**：邊播放邊減輕電流嗡聲、噴麥和齒音，不增加延遲。
-- **完整**：在 DAW 裡執行離線版的修復項目，結果與離線版相同。包含削波修復、Glitch 修復、電流嗡聲（可自動偵測頻率）、嘴音、噴麥、齒音，以及只保留人聲。
+- **完整**：在 DAW 裡執行離線版的修復項目，結果與離線版相同。包含削波修復、Glitch 修復、電流嗡聲（可自動偵測頻率）、嘴音、噴麥、背景修復、齒音，以及只保留人聲。
 
 不需要 Python、伺服器、網路、顯示卡或 Docker。**[到發行頁面下載](https://github.com/romanticamaj/openaudiofix/releases)**：Windows x64 提供 VST3，macOS 11 以上（Apple 晶片與 Intel）提供 VST3 與 Audio Unit。
 
@@ -58,16 +58,28 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"OpenAudioFix
 | Glitch 修復 | 開或關 | 修復掉樣本造成的小爆音和跳音。 |
 | 電流嗡聲 | 關閉、自動、50 Hz、60 Hz。諧波 1 到 8。衰減量 0 到 100%。 | 「自動」從擷取的聲音找出頻率。找不到穩定嗡聲時不會處理。 |
 | 嘴音、噴麥、齒音 | 0 到 100%，0% 為關閉。 | 與網頁版相同的偵測方式，會同時參考前後的聲音。 |
+| 背景修復 | 開或關 | 用 MossFormer2 語音模型去除持續的背景噪音。以處理器運算，不需要顯示卡，但需要另外安裝[模型檔](#背景修復的模型檔)。 |
 | 只保留人聲 | 關閉、低、中、高靈敏度。前後保留時間、最短間隔。 | 把人聲之間的聲音淡出。用差異音可以聽到被移除的部分。 |
 
 使用時請留意：
 
 - **結果與離線版一致。** DAW 以 32 位元樣本運作，所以比對以此為準。每次修改都會由[一致性檢查](#一致性檢查)把關。
+- **背景修復的一致程度，等同離線版與它自己的一致程度。** 這個模型每次執行都會在輸入加上少量隨機雜訊，所以離線版每次的結果本來就略有不同，以示範錄音來說約比訊號低 58 dB。外掛與離線版的差異不超過這個範圍。外掛使用固定的雜訊，所以同一段擷取重新修復會得到完全相同的樣本。
 - **修復結果只對應擷取當時的聲音。** 音軌內容改了，或排在 Voice 前面的外掛改了，狀態列會提示音軌與擷取時不同，這時請重新擷取。取樣率或聲道數改變時也一樣。
 - **修復結果存在這台電腦上。** DAW 專案只記住用的是哪一份。外掛只儲存被修復改動的樣本，Windows 放在 `%APPDATA%\OpenAudioFix\Voice\takes`，macOS 放在 `~/Library/Application Support/OpenAudioFix/Voice/takes`。專案搬到另一台電腦後請重新擷取。已儲存的專案用過的修復結果，外掛不會自行刪除。確定相關專案都不再需要後，可以自己清空這個資料夾。
 - **必須一次連續播完。** 循環、跳轉或停止都會結束擷取。48 kHz 下單聲道最多擷取 30 分鐘，立體聲 15 分鐘。超過的部分不會修復，維持原音。
 - **混合、差異音和旁路同樣作用在修復結果上。** 混合 100% 時直接播放儲存的樣本。
-- **背景修復（GPU 降噪）只在離線版提供。** 它的模型需要 PyTorch 和數百 MB 的權重，不適合放進外掛。
+- **背景修復需要時間和空間。** 在桌上型電腦的處理器上，所需時間大約等於段落長度。它會改動每一個樣本，所以修復結果包含整段擷取，48 kHz 單聲道每分鐘約 11 MB。
+
+### 背景修復的模型檔
+
+背景修復的模型是 228 MB 的檔案，放進每一份外掛太大。沒有它，其他功能都能正常使用，背景修復那一列會出現「模型資料夾」按鈕。
+
+1. 從[發行頁面](https://github.com/romanticamaj/openaudiofix/releases)下載 `OpenAudioFix-Voice-background-repair-model.zip` 並解壓縮。
+2. 把 `mossformer2_se_48k.onnx` 放到 Windows 的 `%APPDATA%\OpenAudioFix\Voice\models`，或 macOS 的 `~/Library/Application Support/OpenAudioFix/Voice/models`。按「模型資料夾」可以直接開啟該資料夾。
+3. 重新開啟外掛視窗，該列會顯示「模型已安裝」。
+
+這個檔案是官方 [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) 權重（Apache-2.0）轉成的 ONNX 格式。想自己產生的話，用已安裝網頁版背景修復模組和 `onnx` 套件的 Python 執行 [`export_denoise_model.py`](tools/export_denoise_model.py)。外掛以內建的 [ONNX Runtime](https://onnxruntime.ai) 1.20.1 執行模型，在 Mac 上需要 macOS 13.3 以上。
 
 宿主可以自動化 **Full repair**（模式）與 **Capture**。**Repair status** 與 **Repair progress** 為唯讀。各修復項目也是參數，會隨專案儲存，但不開放自動化：播放途中改動它們並不會改變已經產生的修復結果。
 
@@ -77,7 +89,7 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"OpenAudioFix
 |---|---|
 | DAW 專案或完整 VST3 預設 | 兩種模式的所有參數、介面語言、A／B 目前選擇、另一組的修復與混合比例，以及完整模式使用的修復結果。0.1.0 儲存的專案會以即時模式開啟，設定不變。 |
 | 外掛「預設 → 匯出 JSON」 | 目前模式的修復設定。檔名會成為預設名稱。副檔名必須是 `.json`。請先開啟至少一項修復。 |
-| 外掛「預設 → 匯入 JSON」 | UTF-8、v1 格式，上限 64 KiB。即時模式接受 `hum`（須明選 `"50"` 或 `"60"`）、`plosive`、`sibilance`。完整模式接受網頁版除 `denoise` 以外的所有模組。匯入失敗時現有設定不變。 |
+| 外掛「預設 → 匯入 JSON」 | UTF-8、v1 格式，上限 64 KiB。即時模式接受 `hum`（須明選 `"50"` 或 `"60"`）、`plosive`、`sibilance`。完整模式接受網頁版的所有模組。匯入失敗時現有設定不變。 |
 | 選用的 `.RfxChain` | 在 REAPER 的 FX 視窗載入效果鏈，請先確認已安裝 Windows x64 版外掛。效果鏈本身不含外掛程式。 |
 
 [四組範例](presets/)在兩種模式、網頁版和 CLI 都能載入。
@@ -116,6 +128,7 @@ python tests/check_all.py --native                                    # 全部�
 
 - **核心。** [`test_core_parity.py`](../tests/parity/test_core_parity.py) 讓每段錄音分別通過兩個引擎，涵蓋每個模組、共用預設，以及所有模組串在一起。修復清單必須完全相同，每個樣本的誤差必須在 [`corpus.py`](../tests/parity/corpus.py) 為該模組訂的容許值以內，基準沒有改動的樣本必須逐位元相同。
 - **外掛。** [`test_plugin_parity.py`](../tests/parity/test_plugin_parity.py) 用測試宿主載入建好的 VST3，擷取錄音、等待修復，再以不同的緩衝大小、時間軸位置和重新載入專案的方式播放。輸出必須等於 Python 結果轉成 32 位元樣本後的值。
+- **背景修復。** [`test_denoise_parity.py`](../tests/parity/test_denoise_parity.py) 需要模型檔，以及裝有網頁版背景修復模組的 Python，分別由 `AFIX_DENOISE_MODEL` 和 `AFIX_DENOISE_PYTHON` 指定。基準本身無法重現，所以有兩項檢查：兩邊都關閉模型的隨機雜訊時，結果必須在固定容許值內；開啟時，移植結果與一次基準執行的差異，不得超過兩次基準執行彼此差異的兩倍。設定 `AFIX_REQUIRE_DENOISE=1` 後，略過會算失敗。
 - **音檔。** 公開案例包含示範錄音、合成的瑕疵，以及 16、44.1、48、96 kHz 的長段錄音。你自己的錄音透過 `AFIX_PRIVATE_AUDIO` 加入檢查，只在原地讀取，不會被複製或提交。
 - **CI。** [native 工作流程](../.github/workflows/native.yml)在 Windows、macOS 和 Linux 執行這個 gate。設定 `AFIX_REQUIRE_NATIVE=1` 後，缺少建置成品會算失敗，不會略過。macOS 另外檢查兩種架構、以 Apple 的 `auval` 驗證 Audio Unit，並在 Rosetta 下執行 Intel 版本。
 

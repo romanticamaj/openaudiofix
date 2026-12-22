@@ -6,12 +6,24 @@
 //
 // Audio is interleaved little-endian float64 with no header, so no decoder can change a sample.
 //
+// The denoise module runs a network through ONNX Runtime:
+//
+//   --denoise-runtime PATH      the ONNX Runtime library; default: the copy beside this program
+//   --denoise-model PATH        mossformer2_se_48k.onnx; default: the environment variable AFIX_DENOISE_MODEL
+//   --denoise-dither X          dither of the network input, 0 turns it off (default 1)
+//   --denoise-seed N            seed of the dither noise (default 0)
+//   --denoise-threads N         threads for the network, 0 for half the cores (default 0)
+//   --denoise-chunk SECONDS     for tests: part length instead of 300 s
+//
 //   --speech-notes notes.json   what the speech module decided: floor, gate, islands and a label per fix
 //   --vad probs.f32             run no module: write the speech detector's probability (little-endian
 //                               float32) for every 512-sample frame of a 16 kHz mono input
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -21,6 +33,20 @@
 
 #include "Core.h"
 #include "Speech.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#else
+#include <unistd.h>
+#endif
 
 using namespace afix::core;
 
@@ -49,6 +75,44 @@ int number(const std::map<std::string, std::string>& values, const char* key, in
     return it == values.end() ? fallback : std::atoi(it->second.c_str());
 }
 
+// Folder of this program with a trailing separator, or "" when the system does not tell.
+std::string programFolder() {
+    std::string path;
+#ifdef _WIN32
+    std::wstring wide(32768, L'\0');
+    const DWORD size = GetModuleFileNameW(nullptr, wide.data(), static_cast<DWORD>(wide.size()));
+    if (size > 0 && size < wide.size()) {
+        const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(size), nullptr, 0, nullptr, nullptr);
+        path.resize(static_cast<std::size_t>(std::max(bytes, 0)));
+        WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(size), path.data(), bytes, nullptr, nullptr);
+    }
+#elif defined(__APPLE__)
+    std::uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    path.resize(size);
+    if (_NSGetExecutablePath(path.data(), &size) != 0)
+        path.clear();
+    path.resize(std::strlen(path.c_str())); // drop the terminator the system counted
+#else
+    path.resize(4096);
+    const auto size = readlink("/proc/self/exe", path.data(), path.size());
+    path.resize(size > 0 ? static_cast<std::size_t>(size) : 0);
+#endif
+    const auto slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? std::string() : path.substr(0, slash + 1);
+}
+
+// Name the build gives the ONNX Runtime library it copies beside this program.
+const char* runtimeName() {
+#ifdef _WIN32
+    return "onnxruntime.dll";
+#elif defined(__APPLE__)
+    return "libonnxruntime.dylib";
+#else
+    return "libonnxruntime.so";
+#endif
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -65,6 +129,12 @@ int main(int argc, char** argv) {
         else if (flag == "--fixes") fixes = value;
         else if (flag == "--speech-notes") notes = value;
         else if (flag == "--vad") vad = value;
+        else if (flag == "--denoise-runtime") settings.denoiseRuntime.library = value;
+        else if (flag == "--denoise-model") settings.denoiseRuntime.model = value;
+        else if (flag == "--denoise-dither") settings.denoiseRuntime.dither = std::atof(value.c_str());
+        else if (flag == "--denoise-seed") settings.denoiseRuntime.seed = std::strtoull(value.c_str(), nullptr, 10);
+        else if (flag == "--denoise-threads") settings.denoiseRuntime.threads = std::atoi(value.c_str());
+        else if (flag == "--denoise-chunk") settings.denoiseRuntime.chunkSeconds = std::atof(value.c_str());
         else if (flag == "--sr") sr = std::atoi(value.c_str());
         else if (flag == "--channels") channels = std::atoi(value.c_str());
         else if (flag == "--module") {
@@ -73,6 +143,7 @@ int main(int argc, char** argv) {
             const auto given = options(at == std::string::npos ? "" : value.substr(at + 1));
             if (id == "declip") settings.declip = true;
             else if (id == "glitch") settings.glitch = true;
+            else if (id == "denoise") settings.denoise = true;
             else if (id == "hum") {
                 settings.hum = true;
                 if (given.count("frequency")) settings.humParams.frequency = given.at("frequency");
@@ -100,6 +171,15 @@ int main(int argc, char** argv) {
         fail("--in, --out, --sr and --channels are required");
     if (!vad.empty() && (sr != 16000 || channels != 1))
         fail("--vad needs a 16 kHz mono input");
+    if (settings.denoise) {
+        if (settings.denoiseRuntime.library.empty())
+            settings.denoiseRuntime.library = programFolder() + runtimeName();
+        const char* model = std::getenv("AFIX_DENOISE_MODEL");
+        if (settings.denoiseRuntime.model.empty() && model != nullptr)
+            settings.denoiseRuntime.model = model;
+        if (settings.denoiseRuntime.model.empty())
+            fail("the denoise module needs its model: --denoise-model PATH or the environment variable AFIX_DENOISE_MODEL");
+    }
 
     std::ifstream file(in, std::ios::binary | std::ios::ate);
     if (!file)

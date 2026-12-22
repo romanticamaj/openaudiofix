@@ -5,7 +5,7 @@
 A mono or stereo plug-in for speech tracks, for Windows and macOS. It has two modes.
 
 - **Live** reduces mains hum, plosives and sibilance while you play, with no added latency.
-- **Full** runs the repairs of the offline app inside the DAW and gives the same result as the app: declip, glitch repair, mains hum with automatic frequency, mouth clicks, plosives, sibilance and keep speech only.
+- **Full** runs the repairs of the offline app inside the DAW and gives the same result as the app: declip, glitch repair, mains hum with automatic frequency, mouth clicks, plosives, background repair, sibilance and keep speech only.
 
 Voice needs no Python, server, network, GPU or Docker. **[Download it from the release page](https://github.com/romanticamaj/openaudiofix/releases)**: a VST3 for Windows x64, and a VST3 and Audio Unit for macOS 11 or later on Apple silicon and Intel.
 
@@ -57,16 +57,28 @@ The offline repairs look at the whole recording, forwards and backwards. A plug-
 | Glitch repair | on or off | Fixes ticks and skips where samples were lost. |
 | Mains hum | Off, Auto, 50 Hz, 60 Hz. Harmonics 1 to 8. Reduction 0 to 100%. | Auto finds the frequency in the capture. It reports no fix when it finds no steady hum. |
 | Mouth clicks, Plosives, Sibilance | 0 to 100%. 0% is off. | The same detectors as the app, which look ahead as well as back. |
+| Background repair | on or off | Removes steady background noise with the MossFormer2 speech model. It runs on the processor, with no GPU, and needs [its model file](#the-background-repair-model). |
 | Keep speech only | Off, Low, Mid, High sensitivity. Padding before and after, shortest gap. | Fades out everything between speech. Difference plays what was removed. |
 
 Things to know:
 
 - **The result matches the offline app.** A host works with 32-bit samples, so the comparison is made on those. The [parity gate](#the-parity-gate) checks it on every change.
+- **Background repair matches as closely as the app matches itself.** The model adds a little random noise to its input on every run, so the app gives a slightly different result each time: about 58 dB below the signal on the demo recording. The plug-in differs from the app by no more than that. It uses fixed noise, so repairing the same capture again gives the same samples.
 - **The take belongs to the audio it was captured from.** If the track changes, or a plug-in before Voice changes, the status line says that the track no longer matches. Capture again. The same goes for a new sample rate or channel count.
 - **Takes are stored on this computer.** The DAW project remembers which take it uses. Only the samples a repair changed are stored, in `%APPDATA%\OpenAudioFix\Voice\takes` on Windows and `~/Library/Application Support/OpenAudioFix/Voice/takes` on macOS. After moving a project to another computer, capture again. A take that a saved project has used is never deleted by the plug-in. Empty the folder yourself when the projects that used it are gone.
 - **One continuous pass.** A loop, a jump or a stop ends the capture. A capture can hold 30 minutes of mono or 15 minutes of stereo at 48 kHz. A longer pass is repaired up to that point and the rest plays unrepaired.
 - **Mix, Difference and Bypass work on the take.** At 100% Mix the stored samples are played as they are.
-- **Background repair** (the GPU denoiser) stays in the offline app. Its model needs PyTorch and several hundred megabytes of weights, which do not fit a plug-in.
+- **Background repair takes time and space.** On a desktop processor it needs about as long as the part lasts. It changes every sample, so its take holds the whole capture: about 11 MB a minute for mono at 48 kHz.
+
+### The background repair model
+
+The network of Background repair is a 228 MB file, too large to put inside every copy of the plug-in. Without it everything else works, and the Background repair row shows a **Model folder** button.
+
+1. Download `OpenAudioFix-Voice-background-repair-model.zip` from the [release page](https://github.com/romanticamaj/openaudiofix/releases) and extract it.
+2. Put `mossformer2_se_48k.onnx` in `%APPDATA%\OpenAudioFix\Voice\models` on Windows or `~/Library/Application Support/OpenAudioFix/Voice/models` on macOS. **Model folder** opens that folder.
+3. Reopen the plug-in window. The row now says **Model installed**.
+
+The file is the official [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) weights (Apache-2.0) in ONNX form. To create it yourself, run [`export_denoise_model.py`](tools/export_denoise_model.py) with a Python that has the app's Background repair module and the `onnx` package. The plug-in runs it with [ONNX Runtime](https://onnxruntime.ai) 1.20.1, which ships inside the plug-in and needs macOS 13.3 or later on a Mac.
 
 Hosts can automate **Full repair** (the mode) and **Capture**. **Repair status** and **Repair progress** are read-only. The repair choices are parameters too, saved with the session, but they cannot be automated: changing them mid-song would not change a take that already exists.
 
@@ -74,7 +86,7 @@ Hosts can automate **Full repair** (the mode) and **Capture**. **Repair status**
 
 - **DAW session** saves every parameter of both modes, the language, the selected A/B slot, the other slot's repairs and mix, and which take Full mode plays. Sessions saved by 0.1.0 open in Live mode with their settings intact.
 - **Presets → Export JSON** saves the repair controls of the mode you are in. Choose a `.json` filename to set the preset name. Enable at least one repair first.
-- **Presets → Import JSON** accepts UTF-8 v1 files up to 64 KiB. Live mode takes `hum` with a fixed `"50"` or `"60"`, `plosive` and `sibilance`. Full mode takes every module of the app except `denoise`. A rejected import leaves the current settings intact.
+- **Presets → Import JSON** accepts UTF-8 v1 files up to 64 KiB. Live mode takes `hum` with a fixed `"50"` or `"60"`, `plosive` and `sibilance`. Full mode takes every module of the app. A rejected import leaves the current settings intact.
 - The [four examples](presets/) work in both modes, in the web app and in the CLI.
 - Optional `.vstpreset` files restore the plug-in state. Load `.RfxChain` examples in REAPER's FX window after installing Voice. These chain files refer to the Windows VST3 by its registered ID.
 
@@ -112,6 +124,7 @@ python tests/check_all.py --native                                    # everythi
 
 - **Core.** [`test_core_parity.py`](../tests/parity/test_core_parity.py) runs each recording through both engines for every module, the shared presets and a chain of all modules. The fix lists must be identical, every sample must be within the module's tolerance in [`corpus.py`](../tests/parity/corpus.py), and samples the reference left alone must be bit-identical.
 - **Plug-in.** [`test_plugin_parity.py`](../tests/parity/test_plugin_parity.py) loads the built VST3 in a test host, captures the recording, waits for the repair and plays it back with varying block sizes, timeline positions and a session reload. The output must equal the Python result rounded to 32-bit samples.
+- **Background repair.** [`test_denoise_parity.py`](../tests/parity/test_denoise_parity.py) needs the model file and a Python with the app's Background repair module, named by `AFIX_DENOISE_MODEL` and `AFIX_DENOISE_PYTHON`. The reference is not repeatable, so there are two checks. With the model's random noise turned off on both sides, the results must agree within a fixed tolerance. With it on, the port must differ from one reference run by no more than twice the difference between two reference runs. `AFIX_REQUIRE_DENOISE=1` turns a skip into a failure.
 - **Audio.** The public cases are the demo recording, synthetic defects and long sessions at 16, 44.1, 48 and 96 kHz. Your own recordings join the gate through `AFIX_PRIVATE_AUDIO`. They are read in place and never copied or committed.
 - **CI.** The [native workflow](../.github/workflows/native.yml) runs the gate on Windows, macOS and Linux. With `AFIX_REQUIRE_NATIVE=1` a missing build is a failure instead of a skip. On macOS it also checks both architectures, runs Apple's `auval` on the Audio Unit and runs the Intel half under Rosetta.
 

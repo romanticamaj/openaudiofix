@@ -334,38 +334,56 @@ Vec decimate(const double* x, std::size_t length, int down) {
     return out;
 }
 
-Vec resamplePoly(const double* x, std::size_t length, int up, int down) {
+namespace {
+
+// SciPy designs the filter in double precision and casts it to the type of x before scaling it by `up`.
+// upfirdn then runs entirely in that type, so the float32 path rounds differently from the float64 one.
+template <typename T>
+std::vector<T> resamplePolyAs(const T* x, std::size_t length, int up, int down) {
     if (up < 1 || down < 1)
         throw std::invalid_argument("resamplePoly needs positive rates");
     const int common = std::gcd(up, down);
     up /= common;
     down /= common;
     if (up == 1 && down == 1)
-        return Vec(x, x + length);
+        return std::vector<T>(x, x + length);
     const long long nIn = static_cast<long long>(length);
     const long long nOut = nIn * up / down + (nIn * up % down != 0);
     const long long rate = std::max(up, down);
     const long long half = 10 * rate;
     const long long taps = 2 * half + 1;
-    Vec h = kaiserLowpass(half, 1.0 / static_cast<double>(rate));
-    for (auto& v : h)
-        v *= static_cast<double>(up);
+    const Vec design = kaiserLowpass(half, 1.0 / static_cast<double>(rate));
+    std::vector<T> h(design.size());
+    for (std::size_t i = 0; i < h.size(); ++i) {
+        h[i] = static_cast<T>(design[i]);
+        h[i] *= static_cast<T>(up);
+    }
 
     const long long prePad = down - half % down;
     const long long preRemove = (half + prePad) / down;
     // upfirdn output k is the sum over i of x[i] * hp[k * down - i * up], hp being h delayed by prePad.
-    Vec out(static_cast<std::size_t>(nOut));
+    std::vector<T> out(static_cast<std::size_t>(nOut));
     for (long long k = 0; k < nOut; ++k) {
         const long long centre = (k + preRemove) * down - prePad; // x[i] meets h[centre - i * up]
         long long first = centre - (taps - 1);
         first = first <= 0 ? 0 : (first + up - 1) / up;
         const long long last = std::min(nIn - 1, centre >= 0 ? centre / up : -1);
-        double acc = 0.0;
+        T acc = 0;
         for (long long i = first; i <= last; ++i)
             acc += x[i] * h[static_cast<std::size_t>(centre - i * up)];
         out[static_cast<std::size_t>(k)] = acc;
     }
     return out;
+}
+
+} // namespace
+
+Vec resamplePoly(const double* x, std::size_t length, int up, int down) {
+    return resamplePolyAs<double>(x, length, up, down);
+}
+
+std::vector<float> resamplePoly(const float* x, std::size_t length, int up, int down) {
+    return resamplePolyAs<float>(x, length, up, down);
 }
 
 Vec sosfilt(const Sos& sos, const double* x, std::size_t length) {

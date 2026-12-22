@@ -51,15 +51,6 @@ struct SpeechParams {
     int minGapMs = 300;              // 0 to 2000, pauses shorter than this are kept
 };
 
-// Where the "background repair" module (id denoise) finds its network.
-struct DenoiseRuntime {
-    std::string library;   // absolute path of the ONNX Runtime shared library
-    std::string model;     // absolute path of mossformer2_se_48k.onnx
-    double dither = 1.0;   // Kaldi dither of the reference; 0 turns it off
-    std::uint64_t seed = 0;
-    int threads = 0;
-};
-
 // One island of sound the speech module's level gate found.
 struct SpeechIsland {
     double start = 0, end = 0; // seconds
@@ -78,6 +69,22 @@ struct SpeechAnalysis {
     std::vector<std::string> labels;              // per fix: the main class of what was removed, or "removed"
 };
 
+// What the Background repair module (id denoise) needs at run time. Its network, MossFormer2_SE_48K, is not
+// compiled in: ONNX Runtime 1.20 or newer runs it on the CPU from a model file that
+// native/tools/export_denoise_model.py creates. The library is loaded from `library` when a repair starts,
+// never from the system's search path. Paths are UTF-8.
+// The reference draws new dither noise on every run. Here the noise comes from numpy.random.default_rng(seed),
+// so a repair can be repeated exactly. `threads` is how many threads the network may use; 0 means half the
+// logical cores, one at least.
+struct DenoiseRuntime {
+    std::string library;   // absolute path of the ONNX Runtime shared library
+    std::string model;     // absolute path of mossformer2_se_48k.onnx
+    double dither = 1.0;   // Kaldi dither of the reference; 0 turns it off
+    std::uint64_t seed = 0;
+    int threads = 0;
+    double chunkSeconds = 0.0; // for tests: the part length in seconds; 0 means the reference's 300 s
+};
+
 // Python's round(): halves go to the even neighbour.
 long long pyround(double value);
 
@@ -93,6 +100,11 @@ Result repairSibilance(const Audio& audio, int sr, int strength = 65, const Prog
 Result repairSpeech(const Audio& audio, int sr, const SpeechParams& params, const Progress& progress = {});
 Result repairSpeech(const Audio& audio, int sr, const SpeechParams& params, SpeechAnalysis& analysis,
                     const Progress& progress = {});
+
+// Background repair: the whole recording through the speech-enhancement network, in parts of 300 s with a
+// crossfade between them. One fix covers everything. Throws std::runtime_error when ONNX Runtime or the model
+// cannot be loaded.
+Result repairDenoise(const Audio& audio, int sr, const DenoiseRuntime& runtime, const Progress& progress = {});
 
 // Hum lines the detector finds per channel, as HumModule.scan reports them.
 std::vector<Vec> detectHum(const Audio& audio, int sr, const std::string& frequency, int harmonics);

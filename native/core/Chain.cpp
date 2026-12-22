@@ -18,14 +18,15 @@ ChainResult runChain(const Audio& source, int sr, const ChainSettings& settings,
             if (!std::isfinite(v))
                 throw std::invalid_argument("the audio contains a sample that is not a finite number");
     ChainResult out;
-    // default_order in the Python modules: declip 10, glitch 20, hum 23, mouth 25, plosive 26, sibilance 40,
-    // speech 90.
+    // default_order in the Python modules: declip 10, glitch 20, hum 23, mouth 25, plosive 26, denoise 30,
+    // sibilance 40, speech 90.
     const Step steps[] = {
         {"declip", settings.declip, [&](const Audio& a, const Progress& p) { return repairDeclip(a, sr, p); }},
         {"glitch", settings.glitch, [&](const Audio& a, const Progress& p) { return repairGlitch(a, sr, source, p); }},
         {"hum", settings.hum, [&](const Audio& a, const Progress& p) { return repairHum(a, sr, settings.humParams, p); }},
         {"mouth", settings.mouth, [&](const Audio& a, const Progress& p) { return repairMouth(a, sr, settings.mouthStrength, p); }},
         {"plosive", settings.plosive, [&](const Audio& a, const Progress& p) { return repairPlosive(a, sr, settings.plosiveStrength, p); }},
+        {"denoise", settings.denoise, [&](const Audio& a, const Progress& p) { return repairDenoise(a, sr, settings.denoiseRuntime, p); }},
         {"sibilance", settings.sibilance, [&](const Audio& a, const Progress& p) { return repairSibilance(a, sr, settings.sibilanceStrength, p); }},
         {"speech", settings.speech, [&](const Audio& a, const Progress& p) { return repairSpeech(a, sr, settings.speechParams, out.speech, p); }},
     };

@@ -73,6 +73,15 @@ python -m pytest tests/parity -q
 AFIX_PRIVATE_AUDIO=<folder of WAV files> python -m pytest tests/parity -m private -q
 ```
 
+Background repair has its own part of the gate, because its reference needs torch and the plug-in needs the
+exported model. Name both and add `-m denoise`; without them these tests are skipped:
+
+```sh
+python native/tools/export_denoise_model.py --out <folder>/mossformer2_se_48k.onnx   # once, with the GPU environment's Python
+AFIX_DENOISE_PYTHON=<python with torch and clearvoice> AFIX_DENOISE_MODEL=<folder>/mossformer2_se_48k.onnx \
+  python -m pytest tests/parity -m denoise -q
+```
+
 Change both engines in the same pull request. Never loosen a tolerance in
 `tests/parity/corpus.py` to make a failure pass. See [the parity gate](native/README.md#the-parity-gate).
 
