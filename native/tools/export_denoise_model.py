@@ -18,6 +18,12 @@ random features of several lengths, one of them the length the export was traced
 needed because torch.onnx.export leaves the torch module in the exporting process giving other answers.
 The file's size and SHA-256 are printed at the end. Files are written to --out only, and by ClearVoice to
 <models>/clearvoice when the checkpoint is not there yet.
+
+The plug-in loads a model from its own folders only when it is the published file, PUBLISHED below: the
+export of the release workflow, on Linux with the CPU build of torch. --published fails when this export
+is another file, which is how a release notices that its tools have drifted. An export made elsewhere
+computes the same network to within rounding but is rarely the same bytes. The plug-in still takes such a
+file when AFIX_VOICE_MODEL names it.
 """
 import argparse
 import hashlib
@@ -36,6 +42,8 @@ CHECK_FRAMES = (TRACE_FRAMES, 61, 496, 2496)
 MASK_TOLERANCE = 2e-3
 # The official checkpoint, https://huggingface.co/alibabasglab/MossFormer2_SE_48K. torch unpickles it, so it
 # is checked against these SHA-256 values before anything loads it.
+# The model the plug-in downloads and its installers carry: native/plugin/Model.cpp holds the same value.
+PUBLISHED = "9687034cef336f12192a65e4ac8e37ac8820e2f683728e7107326a9680c7b080"
 CHECKPOINT = {
     "last_best_checkpoint": "315744c841441f8831cb2f896e06102b4d864776bf272febaa30c639c903e1c0",
     "last_best_checkpoint.pt": "03692b9f773bbd6bb43b9c5a41f96b1e28affd66e13796b7bec66ad3d8b227c6",
@@ -158,6 +166,7 @@ def main():
     parser.add_argument("--out", required=True, help="the ONNX file to write")
     parser.add_argument("--models", help="where ClearVoice keeps its checkpoints (<models>/clearvoice)")
     parser.add_argument("--verify-only", action="store_true", help="check an existing --out and write nothing")
+    parser.add_argument("--published", action="store_true", help="fail unless the export is the published model")
     args = parser.parse_args()
     out = Path(args.out).resolve()
     os.environ["CUDA_VISIBLE_DEVICES"] = ""  # both sides of the check run on the CPU
@@ -182,7 +191,11 @@ def main():
     with open(out, "rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
             digest.update(block)
-    print(f"{out}\n  size    {out.stat().st_size} bytes\n  sha256  {digest.hexdigest()}")
+    same = digest.hexdigest() == PUBLISHED
+    print(f"{out}\n  size    {out.stat().st_size} bytes\n  sha256  {digest.hexdigest()}\n"
+          f"  {'the published model' if same else 'not the published model: use it through AFIX_VOICE_MODEL'}")
+    if args.published and not same:
+        sys.exit(f"export_denoise_model: expected the published model, SHA-256 {PUBLISHED}")
 
 
 if __name__ == "__main__":

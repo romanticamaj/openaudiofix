@@ -61,7 +61,7 @@ jobs:
           python -m pip install --no-deps clearvoice==0.1.2
           python -m pip install onnx==1.16.2 protobuf==4.25.5
       - name: Export MossFormer2_SE_48K to ONNX and check it against torch
-        run: python native/tools/export_denoise_model.py --out "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
+        run: python native/tools/export_denoise_model.py --published --out "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
       - uses: actions/upload-artifact@v4
         with:
           name: background-repair-model
@@ -147,7 +147,7 @@ jobs:
           fi
       - uses: actions/download-artifact@v4
         with: { name: background-repair-model, path: "${{ runner.temp }}/model" }
-      - name: Parity gate, Background repair in the plug-in against the core
+      - name: Parity gate, Background repair in the plug-in against the core, and how the model gets installed
         shell: bash
         env:
           AFIX_REQUIRE_NATIVE: "1"
@@ -155,9 +155,9 @@ jobs:
           AFIX_DENOISE_MODEL: ${{ runner.temp }}/model/mossformer2_se_48k.onnx
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a python -m pytest tests/parity/test_plugin_denoise.py -q
+            xvfb-run -a python -m pytest tests/parity/test_plugin_denoise.py tests/parity/test_plugin_model.py -q
           else
-            python -m pytest tests/parity/test_plugin_denoise.py -q
+            python -m pytest tests/parity/test_plugin_denoise.py tests/parity/test_plugin_model.py -q
           fi
       - name: Both architectures and the Audio Unit
         if: runner.os == 'macOS'
@@ -201,12 +201,33 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: python native/tools/package.py --output "$RUNNER_TEMP/model-dist" --model "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
+      # The installers: one description in native/tools/installer.py, Inno Setup on Windows, pkgbuild on macOS.
+      - name: Inno Setup 7.1.1, checked against its SHA-256
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          curl.exe --fail --silent --show-error --location --retry 3 -o $exe https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') { throw 'Inno Setup does not match its pinned SHA-256' }
+          $run = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/PORTABLE=1',"/DIR=$env:RUNNER_TEMP\inno" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Inno Setup's installer returned $($run.ExitCode)" }
+          "AFIX_ISCC=$env:RUNNER_TEMP\inno\ISCC.exe" >> $env:GITHUB_ENV
+      - name: Build the installer and test what it installs
+        if: runner.os != 'Linux'
+        shell: bash
+        run: python native/tools/installer.py --model "$RUNNER_TEMP/model/mossformer2_se_48k.onnx"
+      - name: Install it as a user would, repair with the installed model
+        if: runner.os != 'Linux'
+        shell: bash
+        run: python native/tools/check_install.py --install-on-this-computer
       - if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: voice-${{ runner.os }}
           path: |
             build/dist/*.zip
+            build/dist/*.exe
+            build/dist/*.pkg
             build/dist/*.sha256
           if-no-files-found: error
           retention-days: 14

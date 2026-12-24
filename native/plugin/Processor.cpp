@@ -118,8 +118,7 @@ VoicePlugin::VoicePlugin()
                parameters.getRawParameterValue(id::fullPadAfter), parameters.getRawParameterValue(id::fullMinGap),
                parameters.getRawParameterValue(id::fullDenoise) },
       studio([] {}),
-      libraryPath(Studio::runtimeLibrary().getFullPathName().toStdString()),
-      modelPath(Studio::modelFile().getFullPathName().toStdString())
+      libraryPath(Studio::runtimeLibrary().getFullPathName().toStdString())
 {
     repairedWith = fullSettings();
     startTimerHz(15);
@@ -242,7 +241,7 @@ core::ChainSettings VoicePlugin::fullSettings() const noexcept
     c.sibilance = c.sibilanceStrength > 0;
     c.denoise = read(values.fullDenoise) >= 0.5f;
     c.denoiseRuntime.library = libraryPath;
-    c.denoiseRuntime.model = modelPath;
+    c.denoiseRuntime.model = models->status().file.getFullPathName().toStdString();
     const int speech = juce::roundToInt(read(values.fullSpeech));
     c.speech = speech > 0;
     c.speechParams.sensitivity = speech == 1 ? "low" : speech == 3 ? "high" : "mid";
@@ -304,7 +303,7 @@ void VoicePlugin::applyFullSettings(const core::ChainSettings& c)
 
 bool VoicePlugin::denoiseReady() const
 {
-    return juce::File(juce::String(modelPath)).existsAsFile() && juce::File(juce::String(libraryPath)).existsAsFile();
+    return models->status().state == ModelStore::State::ready && juce::File(juce::String(libraryPath)).existsAsFile();
 }
 
 bool VoicePlugin::repairOutdated() const

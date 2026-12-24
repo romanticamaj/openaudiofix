@@ -1,4 +1,4 @@
-# OpenAudioFix Voice 1.0.0
+# OpenAudioFix Voice 1.0.1
 
 [繁體中文](README.zh-TW.md) · [Shared presets](presets/) · [Live signal path](dsp/VoiceProcessor.cpp) · [Repair core](core/)
 
@@ -13,9 +13,20 @@ Voice needs no Python, server, network, GPU or Docker. **[Download it from the r
 
 ## Install
 
-**Windows x64.** Download `OpenAudioFix-Voice-1.0.0-Windows-x64.zip` and check it against the `.sha256` file beside it. Extract it and close the DAW. Copy the **whole** `OpenAudioFix Voice.vst3` directory to `C:\Program Files\Common Files\VST3`, or to `%LOCALAPPDATA%\Programs\Common\VST3` and add that folder to the host's scan paths. Keep one copy. If `MSVCP140` or `VCRUNTIME140` is missing, install Microsoft's [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+**With the installer.** Close the DAW, then run `OpenAudioFix-Voice-1.0.1-Windows-x64-Setup.exe` on Windows or open `OpenAudioFix-Voice-1.0.1-macOS-universal.pkg` on a Mac. It installs the plug-in for every user of the computer, and the [model of Background repair](#the-background-repair-model) unless you untick it. On Windows, remove it again under **Installed apps**. A `.sha256` file beside each download lets you check it. An installer that is not signed makes Windows SmartScreen or macOS ask before it runs: the release notes say whether a build is signed.
 
-**macOS.** Download `OpenAudioFix-Voice-1.0.0-macOS-universal.zip`. Copy `OpenAudioFix Voice.vst3` to `~/Library/Audio/Plug-Ins/VST3` and `OpenAudioFix Voice.component` to `~/Library/Audio/Plug-Ins/Components`. An archive that Apple has not notarised is blocked after a download from the web. The release notes say whether a build is notarised. If it is not, remove the quarantine mark in Terminal and rescan:
+| Installed | Windows | macOS |
+|---|---|---|
+| VST3 | `C:\Program Files\Common Files\VST3` | `/Library/Audio/Plug-Ins/VST3` |
+| Audio Unit | | `/Library/Audio/Plug-Ins/Components` |
+| Model | `%ProgramData%\OpenAudioFix\Voice\models` | `/Library/Application Support/OpenAudioFix/Voice/models` |
+| Notes, licences, presets | `C:\Program Files\OpenAudioFix Voice` | `/Library/Application Support/OpenAudioFix/Voice` |
+
+The ZIP archives below hold the plug-in alone, with its sources, for installing by hand.
+
+**Windows x64 by hand.** Download `OpenAudioFix-Voice-1.0.1-Windows-x64.zip` and check it against the `.sha256` file beside it. Extract it and close the DAW. Copy the **whole** `OpenAudioFix Voice.vst3` directory to `C:\Program Files\Common Files\VST3`, or to `%LOCALAPPDATA%\Programs\Common\VST3` and add that folder to the host's scan paths. Keep one copy. If `MSVCP140` or `VCRUNTIME140` is missing, install Microsoft's [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+
+**macOS by hand.** Download `OpenAudioFix-Voice-1.0.1-macOS-universal.zip`. Copy `OpenAudioFix Voice.vst3` to `~/Library/Audio/Plug-Ins/VST3` and `OpenAudioFix Voice.component` to `~/Library/Audio/Plug-Ins/Components`. An archive that Apple has not notarised is blocked after a download from the web. The release notes say whether a build is notarised. If it is not, remove the quarantine mark in Terminal and rescan:
 
 ```sh
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"OpenAudioFix Voice.vst3"
@@ -72,11 +83,21 @@ Things to know:
 
 ### The background repair model
 
-The network of Background repair is a 228 MB file, too large to put inside every copy of the plug-in. Without it everything else works, and the Background repair row shows a **Model folder** button.
+The network of Background repair is a 228 MB file, too large to put inside every copy of the plug-in. Without it everything else works. There are three ways to get it:
 
-1. Download `OpenAudioFix-Voice-background-repair-model.zip` from the [release page](https://github.com/romanticamaj/openaudiofix/releases) and extract it.
-2. Put `mossformer2_se_48k.onnx` in `%APPDATA%\OpenAudioFix\Voice\models` on Windows or `~/Library/Application Support/OpenAudioFix/Voice/models` on macOS. **Model folder** opens that folder.
-3. Reopen the plug-in window. The row now says **Model installed**.
+- **The installer** puts it in place for every user of the computer.
+- **Download model**, in the Background repair row of Full mode, fetches it (206 MB) from this project's release page into your own folder. This is the only time the plug-in goes online, and only when you press the button. The row shows the progress, and the same button cancels. A host that keeps its plug-ins offline makes the download fail: use one of the other two ways there.
+- **By hand**, for a computer that is not online: extract `OpenAudioFix-Voice-background-repair-model.zip` from the [release page](https://github.com/romanticamaj/openaudiofix/releases) and put `mossformer2_se_48k.onnx` in the folder that **Model folder** opens.
+
+The plug-in looks in this order and uses the first model it finds. It notices a new file within a second, and the row then says **Model installed**.
+
+| | Windows | macOS |
+|---|---|---|
+| 1. The file `AFIX_VOICE_MODEL` names | | |
+| 2. Your own folder | `%APPDATA%\OpenAudioFix\Voice\models` | `~/Library/Application Support/OpenAudioFix/Voice/models` |
+| 3. Every user's folder | `%ProgramData%\OpenAudioFix\Voice\models` | `/Library/Application Support/OpenAudioFix/Voice/models` |
+
+In folders 2 and 3 the plug-in loads only the published model: the right size, and the SHA-256 it was built with. A download that was cut short or a file that was altered shows **Download again** and is never loaded. A file you name with the environment variable `AFIX_VOICE_MODEL` is used as it is, which is how you run your own export.
 
 The file is the official [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) weights (Apache-2.0) in ONNX form. To create it yourself, run [`export_denoise_model.py`](tools/export_denoise_model.py) with a Python that has the app's Background repair module and the `onnx` package. The plug-in runs it with [ONNX Runtime](https://onnxruntime.ai) 1.20.1, which ships inside the plug-in and needs macOS 13.3 or later on a Mac.
 

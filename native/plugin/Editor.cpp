@@ -305,9 +305,19 @@ public:
         initButton(modelFolder, amber);
         modelFolder.onClick = [this]
         {
-            const auto folder = processor.denoiseModel().getParentDirectory();
+            const auto folder = ModelStore::userFolder();
             if (folder.createDirectory().wasOk())
                 folder.revealToUser();
+        };
+        initButton(modelGet, mint);
+        modelGet.onClick = [this]
+        {
+            if (model.state == ModelStore::State::downloading)
+                processor.cancelModelDownload();
+            else
+                processor.downloadModel();
+            notice.clear();
+            refresh();
         };
         initButton(capture, mint);
         initButton(again, violet);
@@ -354,7 +364,8 @@ public:
         repairs[0].setBounds(230, row(0) + 2, 84, 22);
         repairs[1].setBounds(230, row(1) + 2, 84, 22);
         repairs[2].setBounds(230, row(6) + 2, 84, 22);
-        modelFolder.setBounds(414, row(6) + 2, 112, 22);
+        modelGet.setBounds(320, row(6) + 2, 104, 22);
+        modelFolder.setBounds(428, row(6) + 2, 98, 22);
         for (int j = 0; j < 4; ++j)
         {
             mains[j].setBounds(230 + j * 58, row(2) + 2, 54, 22);
@@ -442,13 +453,14 @@ private:
     // Full repair.
     // Rows of the four strength sliders: hum reduction, mouth clicks, plosives, sibilance.
     static constexpr int levelRow[4] { 3, 4, 5, 7 };
-    TextButton modeLive, modeFull, repairs[3], mains[4], speech[4], modelFolder, capture, again, discard;
+    TextButton modeLive, modeFull, repairs[3], mains[4], speech[4], modelFolder, modelGet, capture, again, discard;
     Slider levels[4], times[3];
     std::unique_ptr<Tree::SliderAttachment> timeLinks[3];
     ComboBox fullHarmonics;
     std::unique_ptr<Tree::SliderAttachment> levelLinks[4];
     std::unique_ptr<Tree::ButtonAttachment> repairLinks[3];
     bool modelReady = false;
+    ModelStore::Status model;
     std::unique_ptr<Tree::ComboBoxAttachment> fullHarmonicsLink;
     bool full = false, outdated = false;
     Studio::Status take;
@@ -490,9 +502,14 @@ private:
 
     String modelHelp() const
     {
-        return tr("Background repair needs its model file. START-HERE.txt says where to get it. Put it in: ",
-                  u8"背景修復需要模型檔，取得方式請見 START-HERE.txt。請放到：")
-            + processor.denoiseModel().getParentDirectory().getFullPathName();
+        const auto now = processor.modelStatus();
+        if (now.state == ModelStore::State::downloading)
+            return tr("The model for background repair is still downloading.", u8"背景修復的模型檔還在下載中。");
+        if (now.state == ModelStore::State::damaged)
+            return tr("The model file is damaged. Press Download again.", u8"模型檔已損壞，請按「重新下載」。");
+        return tr("Background repair needs its model file. Press Download model, or put the file in: ",
+                  u8"背景修復需要模型檔。請按「下載模型」，或把檔案放到：")
+            + ModelStore::userFolder().getFullPathName();
     }
 
     String timeLabel(int index) const
@@ -508,6 +525,7 @@ private:
             : problem == Problem::overflow ? tr("The computer could not keep up while capturing. Capture again.", u8"擷取時電腦來不及處理，請重新擷取。")
             : problem == Problem::noTimeline ? tr("This host reports no timeline position, which full repair needs.", u8"此宿主未提供時間軸位置，無法使用完整修復。")
             : problem == Problem::model ? modelHelp()
+            : problem == Problem::modelDamaged ? tr("The model file is damaged. Press Download again.", u8"模型檔已損壞，請按「重新下載」。")
             : problem == Problem::missingTake ? tr("The repaired take of this session is not on this computer. Capture again.", u8"這台電腦上找不到此工作階段的修復結果，請重新擷取。")
             : tr("The repair failed on this audio.", u8"這段音訊修復失敗。");
     }
@@ -604,6 +622,13 @@ private:
             }
             if (i == 6 && modelReady)
                 text(g, tr("Model installed", u8"模型已安裝"), { 326, y, 200, 25 }, 12.5f, quiet, false, Justification::centredRight);
+            if (i == 6 && model.state == ModelStore::State::downloading)
+            {
+                g.setColour(Colour(0xff3b3e49));
+                g.fillRoundedRectangle(432, static_cast<float>(y) + 10, 94, 6, 3);
+                g.setColour(mint);
+                g.fillRoundedRectangle(432, static_cast<float>(y) + 10, 94 * jlimit(0.0f, 1.0f, model.progress), 6, 3);
+            }
             if (i > 0)
             {
                 g.setColour(edge.withAlpha(0.6f));
@@ -710,7 +735,10 @@ private:
         }
         modelFolder.setButtonText(tr("Model folder", u8"模型資料夾"));
         modelFolder.setTitle("Model folder");
-        modelFolder.setTooltip(tr("The model file is missing. Open the folder it belongs in.", u8"找不到模型檔。開啟它應該放置的資料夾。"));
+        modelFolder.setTooltip(tr("Open the folder the model file belongs in.", u8"開啟模型檔應該放置的資料夾。"));
+        modelGet.setTitle("Download model");
+        modelGet.setTooltip(tr("Download the model for background repair (206 MB) from the OpenAudioFix release page.",
+                               u8"從 OpenAudioFix 的 release 頁面下載背景修復的模型檔（206 MB）。"));
         const String mainsText[] { tr("Off", u8"關閉"), tr("Auto", u8"自動"), "50 Hz", "60 Hz" };
         const char* mainsTitle[] { "Off", "Auto", "50 Hz", "60 Hz" };
         for (int j = 0; j < 4; ++j)
@@ -790,8 +818,28 @@ private:
                  &speech[2], &speech[3], &times[0], &times[1], &times[2], &repairs[2], &capture, &again,
                  &discard })
             control->setVisible(full);
+        const auto before = model;
+        model = processor.modelStatus();
         modelReady = processor.denoiseReady();
-        modelFolder.setVisible(full && !modelReady);
+        const bool fetching = model.state == ModelStore::State::downloading;
+        modelGet.setVisible(full && !modelReady && !model.named);
+        modelFolder.setVisible(full && !modelReady && !fetching);
+        modelGet.setButtonText(fetching ? tr("Cancel ", u8"取消 ") + String(roundToInt(model.progress * 100.0f)) + "%"
+                               : model.state == ModelStore::State::damaged ? tr("Download again", u8"重新下載")
+                               : tr("Download model", u8"下載模型"));
+        modelGet.setToggleState(fetching, dontSendNotification);
+        if (before.state == ModelStore::State::downloading && !fetching)
+        {
+            using Failure = ModelStore::Failure;
+            const bool installed = model.state == ModelStore::State::ready;
+            notice = installed ? tr("The model is installed. Background repair is ready.", u8"模型已安裝，可以使用背景修復。")
+                   : model.failure == Failure::network ? tr("The download failed. Check the connection and try again.", u8"下載失敗，請確認網路連線後再試一次。")
+                   : model.failure == Failure::damaged ? tr("The downloaded file is not the published model. Nothing was installed.", u8"下載到的檔案與發布的模型不符，沒有安裝任何檔案。")
+                   : model.failure == Failure::storage ? tr("Could not save the model. It needs 500 MB of free space.", u8"無法儲存模型檔，需要 500 MB 的可用空間。")
+                   : tr("Download cancelled.", u8"已取消下載。");
+            noticeError = !installed && model.failure != Failure::none;
+            countdown = 200;
+        }
         // A and B hold live settings.
         for (auto* control : std::initializer_list<Component*> { &slotA, &slotB, &copy })
             control->setEnabled(!full);
@@ -862,7 +910,14 @@ private:
             + 13 * c.speechParams.minGapMs;
         return h ^ (settingsHash * 31) ^ (c.mouthStrength * 7919) ^ (c.plosiveStrength * 104729) ^ (c.sibilanceStrength * 1299709)
              ^ (speechHash * 15485863)
-             ^ (now.state == Studio::State::ready && processor.repairOutdated() ? 0x5a5a5a : 0);
+             ^ (now.state == Studio::State::ready && processor.repairOutdated() ? 0x5a5a5a : 0)
+             ^ modelTick();
+    }
+
+    int modelTick() const
+    {
+        const auto now = processor.modelStatus();
+        return 977 * (static_cast<int>(now.state) + 5 * static_cast<int>(now.failure) + 32 * roundToInt(now.progress * 100.0f));
     }
 
     void timerCallback() override

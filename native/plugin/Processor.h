@@ -95,7 +95,9 @@ public:
     void clearStudio();
     // Background repair needs a model file that is installed separately.
     bool denoiseReady() const;
-    juce::File denoiseModel() const { return juce::File(juce::String(modelPath)); }
+    ModelStore::Status modelStatus() const { return models->status(); }
+    void downloadModel() { models->download(); }
+    void cancelModelDownload() { models->cancel(); }
 
     juce::AudioProcessorValueTreeState parameters;
 
@@ -123,7 +125,8 @@ private:
     Studio studio;
     bool captureRequested = false;       // message thread
     core::ChainSettings repairedWith;    // message thread
-    const std::string libraryPath, modelPath;
+    const std::string libraryPath;
+    mutable juce::SharedResourcePointer<ModelStore> models;
 
     void timerCallback() override;
 

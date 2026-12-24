@@ -1,6 +1,8 @@
 OpenAudioFix Voice @VOICE@ | Windows x64 VST3 | macOS 11+ universal VST3 與 Audio Unit
 
 安裝
+同一個發行頁面也有安裝程式（Windows 的 Setup.exe、macOS 的 .pkg），會替所有使用者裝好外掛與背景修復的模型。
+以下是用這份 ZIP 手動安裝的方式。若這份說明是安裝程式裝進來的，外掛已經就位，原始碼在同一頁的 ZIP 裡。
 Windows
 1. 先解壓縮並關閉 DAW。將整個「OpenAudioFix Voice.vst3」資料夾複製到
    C:\Program Files\Common Files\VST3
@@ -21,15 +23,19 @@ macOS（Apple 晶片與 Intel，macOS 11 以上）
 3. 完整模式：離線版的修復項目，結果與離線版相同。選擇修復項目，按「擷取」，
    把要修的段落從頭到尾播放一次再停止。修復完成後，同一段落播放時會以修復結果取代。
    修復結果存在這台電腦上，DAW 專案會記住它。更動音軌內容或換電腦後請重新擷取。
-   背景修復需要另外下載 OpenAudioFix-Voice-background-repair-model.zip，把裡面的
-   mossformer2_se_48k.onnx 放到 %APPDATA%\OpenAudioFix\Voice\models（Windows）或
-   ~/Library/Application Support/OpenAudioFix/Voice/models（macOS，需 13.3 以上）。
-   完整模式的「模型資料夾」按鈕會開啟這個資料夾。
+   背景修復需要模型檔（macOS 需 13.3 以上）。安裝程式會一併安裝；沒有的話，按完整模式裡的
+   「下載模型」，外掛會從發行頁面下載並檢查。不上網的電腦請另外下載
+   OpenAudioFix-Voice-background-repair-model.zip，把裡面的 mossformer2_se_48k.onnx 放進
+   「模型資料夾」按鈕開啟的資料夾。
 4. 用「差異音」聽哪些聲音被移除。正式匯出前請關掉差異音與旁路。
 5. Presets/JSON 可在外掛或網頁匯入。說明見 Source/native/README.zh-TW.md。
 解除安裝時請先關閉 DAW，再移除你複製的外掛。現有專案可能仍引用該外掛。
 
 Install
+The release page also has installers (Setup.exe for Windows, a .pkg for macOS) that put the plug-in and
+the model of Background repair in place for every user. What follows installs by hand from this ZIP. If an
+installer put this file on your computer, the plug-in is already in place and its sources are in the ZIP
+on the same page.
 Windows: extract first and close your DAW. Copy the WHOLE "OpenAudioFix Voice.vst3" directory to
 C:\Program Files\Common Files\VST3 or %LOCALAPPDATA%\Programs\Common\VST3. Keep one copy.
 macOS 11 or later, Apple silicon and Intel: copy "OpenAudioFix Voice.vst3" to
@@ -44,12 +50,12 @@ Full mode runs the repairs of the offline app with the same result. Choose repai
 the part once from start to end and stop. From then on the repaired take plays in its place. The take is
 kept on this computer and the DAW project remembers it. Capture again after you change the track or move
 the project to another computer.
-Background repair needs mossformer2_se_48k.onnx from OpenAudioFix-Voice-background-repair-model.zip, a
-separate download. Put it in %APPDATA%\OpenAudioFix\Voice\models on Windows or
-~/Library/Application Support/OpenAudioFix/Voice/models on macOS 13.3 or later. The Model folder button
-in Full mode opens that folder.
+Background repair needs its model file (macOS 13.3 or later). The installers bring it along. Without it,
+press Download model in Full mode: the plug-in fetches it from the release page and checks it. For a
+computer that is not online, take mossformer2_se_48k.onnx from
+OpenAudioFix-Voice-background-repair-model.zip and put it in the folder the Model folder button opens.
 Turn off Difference and Bypass before rendering. See Source/native/README.md for details.
-No administrator service, Python or GPU is required.
+No service, Python or GPU is required. The plug-in goes online only when you press Download model.
 
 Licence
 The project's own source is MIT. This combined JUCE build uses the GNU AGPLv3 option. See Licences/ for

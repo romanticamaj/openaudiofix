@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Core.h"
+#include "Model.h"
 
 namespace afix {
 
@@ -19,7 +20,8 @@ class Studio final : private juce::Thread
 {
 public:
     enum class State { empty, armed, capturing, repairing, ready, failed };
-    enum class Problem { none, tooShort, tooLong, overflow, noTimeline, engine, missingTake, storage, model };
+    enum class Problem { none, tooShort, tooLong, overflow, noTimeline, engine, missingTake, storage, model,
+                         modelDamaged };
     // Order of the fix counts: declip, glitch, hum, mouth, plosive, denoise, sibilance, speech.
     static constexpr int moduleCount = 8;
     // 30 minutes of mono or 15 minutes of stereo at 48 kHz. The chain holds three
@@ -63,8 +65,6 @@ public:
     juce::String takeId() const;
     void restore(const juce::String& id);
     static juce::File folder();
-    // The network of background repair. It is too large to ship inside the plug-in.
-    static juce::File modelFile();
     // The ONNX Runtime library that ships inside the plug-in.
     static juce::File runtimeLibrary();
 
@@ -99,6 +99,7 @@ private:
     static std::shared_ptr<Take> read(const juce::File&);
 
     const std::function<void()> changed;
+    juce::SharedResourcePointer<ModelStore> models;
 
     // Audio thread to worker.
     juce::AbstractFifo fifo;

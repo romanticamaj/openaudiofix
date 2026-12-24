@@ -1,4 +1,4 @@
-# OpenAudioFix Voice 1.0.0
+# OpenAudioFix Voice 1.0.1
 
 [English](README.md) · [四組共用預設](presets/) · [即時訊號處理](dsp/VoiceProcessor.cpp) · [修復核心](core/)
 
@@ -13,9 +13,20 @@
 
 ## 安裝
 
-**Windows x64。** 下載 `OpenAudioFix-Voice-1.0.0-Windows-x64.zip`，可用旁邊的 `.sha256` 檔核對。解壓縮後關閉 DAW，將**整個** `OpenAudioFix Voice.vst3` 資料夾放到 `C:\Program Files\Common Files\VST3`，或放到 `%LOCALAPPDATA%\Programs\Common\VST3` 並把該處加入 DAW 的掃描路徑。只保留一份。若顯示缺少 `MSVCP140` 或 `VCRUNTIME140`，請安裝 [Microsoft Visual C++ x64 執行階段](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)。
+**使用安裝程式。** 先關閉 DAW，Windows 執行 `OpenAudioFix-Voice-1.0.1-Windows-x64-Setup.exe`，Mac 開啟 `OpenAudioFix-Voice-1.0.1-macOS-universal.pkg`。它會為這台電腦的所有使用者安裝外掛，並一併安裝[背景修復的模型檔](#背景修復的模型檔)（可取消勾選）。Windows 可從「已安裝的應用程式」解除安裝。每個下載檔旁邊都有 `.sha256` 檔可以核對。未簽章的安裝程式會讓 Windows SmartScreen 或 macOS 先詢問才執行，發行說明會標示該版是否已簽章。
 
-**macOS。** 下載 `OpenAudioFix-Voice-1.0.0-macOS-universal.zip`。將 `OpenAudioFix Voice.vst3` 複製到 `~/Library/Audio/Plug-Ins/VST3`，將 `OpenAudioFix Voice.component` 複製到 `~/Library/Audio/Plug-Ins/Components`。未經 Apple 公證的封裝從網路下載後會被 macOS 擋下。發行說明會標示該版是否已公證。若未公證，請在「終端機」移除隔離標記後重新掃描：
+| 安裝內容 | Windows | macOS |
+|---|---|---|
+| VST3 | `C:\Program Files\Common Files\VST3` | `/Library/Audio/Plug-Ins/VST3` |
+| Audio Unit | | `/Library/Audio/Plug-Ins/Components` |
+| 模型 | `%ProgramData%\OpenAudioFix\Voice\models` | `/Library/Application Support/OpenAudioFix/Voice/models` |
+| 說明、授權文件、預設 | `C:\Program Files\OpenAudioFix Voice` | `/Library/Application Support/OpenAudioFix/Voice` |
+
+下面的 ZIP 只有外掛本身和原始碼，供手動安裝。
+
+**Windows x64 手動安裝。** 下載 `OpenAudioFix-Voice-1.0.1-Windows-x64.zip`，可用旁邊的 `.sha256` 檔核對。解壓縮後關閉 DAW，將**整個** `OpenAudioFix Voice.vst3` 資料夾放到 `C:\Program Files\Common Files\VST3`，或放到 `%LOCALAPPDATA%\Programs\Common\VST3` 並把該處加入 DAW 的掃描路徑。只保留一份。若顯示缺少 `MSVCP140` 或 `VCRUNTIME140`，請安裝 [Microsoft Visual C++ x64 執行階段](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)。
+
+**macOS 手動安裝。** 下載 `OpenAudioFix-Voice-1.0.1-macOS-universal.zip`。將 `OpenAudioFix Voice.vst3` 複製到 `~/Library/Audio/Plug-Ins/VST3`，將 `OpenAudioFix Voice.component` 複製到 `~/Library/Audio/Plug-Ins/Components`。未經 Apple 公證的封裝從網路下載後會被 macOS 擋下。發行說明會標示該版是否已公證。若未公證，請在「終端機」移除隔離標記後重新掃描：
 
 ```sh
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"OpenAudioFix Voice.vst3"
@@ -73,11 +84,21 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"OpenAudioFix
 
 ### 背景修復的模型檔
 
-背景修復的模型是 228 MB 的檔案，放進每一份外掛太大。沒有它，其他功能都能正常使用，背景修復那一列會出現「模型資料夾」按鈕。
+背景修復的模型是 228 MB 的檔案，放進每一份外掛太大。沒有它，其他功能都能正常使用。取得方式有三種：
 
-1. 從[發行頁面](https://github.com/romanticamaj/openaudiofix/releases)下載 `OpenAudioFix-Voice-background-repair-model.zip` 並解壓縮。
-2. 把 `mossformer2_se_48k.onnx` 放到 Windows 的 `%APPDATA%\OpenAudioFix\Voice\models`，或 macOS 的 `~/Library/Application Support/OpenAudioFix/Voice/models`。按「模型資料夾」可以直接開啟該資料夾。
-3. 重新開啟外掛視窗，該列會顯示「模型已安裝」。
+- **安裝程式**會替這台電腦的所有使用者把它放好。
+- 完整模式「背景修復」那一列的**「下載模型」**按鈕，會從本專案的發行頁面下載（206 MB）到你自己的資料夾。外掛只有在你按下這個按鈕時才會連上網路。該列會顯示進度，同一個按鈕可以取消。若 DAW 不允許外掛連線，下載會失敗，請改用另外兩種方式。
+- **手動放置**，適合不上網的電腦：從[發行頁面](https://github.com/romanticamaj/openaudiofix/releases)下載 `OpenAudioFix-Voice-background-repair-model.zip` 並解壓縮，把 `mossformer2_se_48k.onnx` 放進「模型資料夾」按鈕開啟的資料夾。
+
+外掛依下列順序尋找，使用最先找到的模型。新放進去的檔案一秒內就會被偵測到，該列會顯示「模型已安裝」。
+
+| | Windows | macOS |
+|---|---|---|
+| 1. 環境變數 `AFIX_VOICE_MODEL` 指定的檔案 | | |
+| 2. 你自己的資料夾 | `%APPDATA%\OpenAudioFix\Voice\models` | `~/Library/Application Support/OpenAudioFix/Voice/models` |
+| 3. 所有使用者共用的資料夾 | `%ProgramData%\OpenAudioFix\Voice\models` | `/Library/Application Support/OpenAudioFix/Voice/models` |
+
+第 2、3 個資料夾裡的檔案必須是發布的那一份模型才會被載入：大小正確，SHA-256 也與外掛建置時記錄的相同。下載不完整或內容被改動的檔案會顯示「重新下載」，不會被載入。用環境變數 `AFIX_VOICE_MODEL` 指定的檔案則照原樣使用，自己匯出的模型就是這樣使用的。
 
 這個檔案是官方 [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) 權重（Apache-2.0）轉成的 ONNX 格式。想自己產生的話，用已安裝網頁版背景修復模組和 `onnx` 套件的 Python 執行 [`export_denoise_model.py`](tools/export_denoise_model.py)。外掛以內建的 [ONNX Runtime](https://onnxruntime.ai) 1.20.1 執行模型，在 Mac 上需要 macOS 13.3 以上。
 

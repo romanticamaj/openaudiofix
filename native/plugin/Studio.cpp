@@ -85,14 +85,6 @@ juce::File Studio::folder()
     return data.getChildFile("OpenAudioFix").getChildFile("Voice").getChildFile("takes");
 }
 
-juce::File Studio::modelFile()
-{
-    const auto given = juce::SystemStats::getEnvironmentVariable("AFIX_VOICE_MODEL", {});
-    if (given.isNotEmpty())
-        return juce::File(given);
-    return folder().getSiblingFile("models").getChildFile("mossformer2_se_48k.onnx");
-}
-
 juce::File Studio::runtimeLibrary()
 {
    #if JUCE_WINDOWS
@@ -463,10 +455,12 @@ void Studio::runRepair()
     stage.store(static_cast<int>(State::repairing));
     changed();
 
-    if (chain.denoise && !(juce::File(juce::String(chain.denoiseRuntime.model)).existsAsFile()
-                           && juce::File(juce::String(chain.denoiseRuntime.library)).existsAsFile()))
+    // Only the published model is loaded: a file that was cut short or altered is refused here.
+    const juce::File model(juce::String(chain.denoiseRuntime.model));
+    const bool present = model.existsAsFile() && juce::File(juce::String(chain.denoiseRuntime.library)).existsAsFile();
+    if (chain.denoise && !(present && models->verified(model)))
     {
-        problem.store(static_cast<int>(Problem::model));
+        problem.store(static_cast<int>(present ? Problem::modelDamaged : Problem::model));
         stage.store(static_cast<int>(State::failed));
         changed();
         return;

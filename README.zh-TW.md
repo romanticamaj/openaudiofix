@@ -16,7 +16,7 @@
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/native.yml"><img alt="外掛建置" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/native.yml/badge.svg"></a>
     <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="已發布的應用程式版本" src="https://img.shields.io/github/v/release/romanticamaj/openaudiofix?color=8b7cf6&label=app"></a>
-    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Voice 外掛 1.0.0" src="https://img.shields.io/badge/Voice%20%E5%A4%96%E6%8E%9B-1.0.0-8b7cf6"></a>
+    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Voice 外掛 1.0.1" src="https://img.shields.io/badge/Voice%20%E5%A4%96%E6%8E%9B-1.0.1-8b7cf6"></a>
     <img alt="Python 3.10 至 3.12" src="https://img.shields.io/badge/python-3.10%E2%80%933.12-8b7cf6">
     <a href="LICENSE"><img alt="MIT 授權" src="https://img.shields.io/badge/license-MIT-8b7cf6"></a>
   </p>
@@ -212,9 +212,9 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 - **即時模式**：邊播放邊減輕電流嗡聲、噴麥和齒音，不增加延遲。
 - **完整模式**：直接在音軌上執行網頁版的修復，包含削波修復、Glitch 修復、電流嗡聲、嘴音、噴麥、背景修復、齒音和只保留人聲。把段落擷取一次，之後播放就是修復後的聲音。結果與網頁版相同，每次修改都由[一致性檢查](native/README.zh-TW.md#一致性檢查)把關。
 
-- **[下載 Voice 1.0.0](https://github.com/romanticamaj/openaudiofix/releases)**：Windows x64 提供 VST3，macOS 11 以上提供通用的 VST3 與 Audio Unit。ZIP 內含預設、原始碼與授權文件。[安裝方式與兩種模式](native/README.zh-TW.md)
+- **[下載 Voice 1.0.1](https://github.com/romanticamaj/openaudiofix/releases)**：Windows x64 提供 VST3，macOS 11 以上提供通用的 VST3 與 Audio Unit。可用安裝程式（`Setup.exe` 或 `.pkg`），或下載 ZIP，裡面是外掛與預設、原始碼、授權文件。[安裝方式與兩種模式](native/README.zh-TW.md)
 - 即時模式可用 A／B 比較兩組設定、聽差異音，並自動化控制項。介面可縮放，支援繁體中文與英文。
-- 網頁版、命令列和外掛可以交換[共用修復預設](native/presets/)。外掛的背景修復以處理器運算，不需要顯示卡，但要另外下載 [228 MB 的模型檔](native/README.zh-TW.md#背景修復的模型檔)。
+- 網頁版、命令列和外掛可以交換[共用修復預設](native/presets/)。外掛的背景修復以處理器運算，不需要顯示卡，需要 [228 MB 的模型檔](native/README.zh-TW.md#背景修復的模型檔)，安裝程式會一併安裝，外掛也能自行下載。
 - Linux 可用 CMake 從原始碼建置供測試。[建置說明](native/README.zh-TW.md#從儲存庫根目錄建置)
 
 使用網頁版、Python 或 Docker 不必編譯 JUCE。外掛有獨立的版本與測試。
@@ -261,7 +261,7 @@ $env:HF_HOME = (Resolve-Path .venv/hf-cache).Path
 |---|---|---|
 | 網頁版與命令列 | 0.5.0 加上[尚未發布的變更](CHANGELOG.zh-TW.md#尚未發布) | 從 `main` 原始碼建置 |
 | 已發布的應用程式版本 | 0.2.0 | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases/tag/v0.2.0) 與 Docker 映像 |
-| Voice 外掛 | 1.0.0，Windows x64 VST3，macOS 通用 VST3 與 Audio Unit | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases) |
+| Voice 外掛 | 1.0.1，Windows x64 VST3，macOS 通用 VST3 與 Audio Unit | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases) |
 
 | 版本 | 主要變更 | 公開測試項目 |
 |---|---|---:|

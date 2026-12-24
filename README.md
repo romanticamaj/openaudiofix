@@ -16,7 +16,7 @@
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/romanticamaj/openaudiofix/actions/workflows/native.yml"><img alt="Native plug-in build" src="https://github.com/romanticamaj/openaudiofix/actions/workflows/native.yml/badge.svg"></a>
     <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Latest published app release" src="https://img.shields.io/github/v/release/romanticamaj/openaudiofix?color=8b7cf6&label=app"></a>
-    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Voice plug-in 1.0.0" src="https://img.shields.io/badge/Voice%20plug--in-1.0.0-8b7cf6"></a>
+    <a href="https://github.com/romanticamaj/openaudiofix/releases"><img alt="Voice plug-in 1.0.1" src="https://img.shields.io/badge/Voice%20plug--in-1.0.1-8b7cf6"></a>
     <img alt="Python 3.10 to 3.12" src="https://img.shields.io/badge/python-3.10%E2%80%933.12-8b7cf6">
     <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-8b7cf6"></a>
   </p>
@@ -198,9 +198,9 @@ When you start a new export, the project keeps only the last successful mix from
 - **Live mode** reduces mains hum, plosives and sibilance while you play, with no added latency.
 - **Full mode** runs the app's repairs on the track: declip, glitch repair, mains hum, mouth clicks, plosives, background repair, sibilance and keep speech only. Capture the part once, and from then on it plays repaired. The result is the same as the app's, and a [parity gate](native/README.md#the-parity-gate) checks that on every change.
 
-- **[Download Voice 1.0.0](https://github.com/romanticamaj/openaudiofix/releases)**: a VST3 for Windows x64, and a universal VST3 and Audio Unit for macOS 11 or later. Each ZIP includes presets, sources and licences. [Installation and both modes](native/README.md)
+- **[Download Voice 1.0.1](https://github.com/romanticamaj/openaudiofix/releases)**: a VST3 for Windows x64, and a universal VST3 and Audio Unit for macOS 11 or later. Use the installer (`Setup.exe` or `.pkg`), or the ZIP, which holds the plug-in with presets, sources and licences. [Installation and both modes](native/README.md)
 - Compare two live settings in A/B, listen to the difference and automate the controls. The resizable editor supports English and Traditional Chinese.
-- The app, CLI and plug-in exchange [JSON presets](native/presets/). Background repair runs on the processor in the plug-in, with no GPU. It needs a [228 MB model file](native/README.md#the-background-repair-model) that is a separate download.
+- The app, CLI and plug-in exchange [JSON presets](native/presets/). Background repair runs on the processor in the plug-in, with no GPU. It needs a [228 MB model file](native/README.md#the-background-repair-model), which the installer brings along and the plug-in can download itself.
 - Linux builds from source with CMake for testing. [Build instructions](native/README.md#build-from-the-repository-root)
 
 Web, Python and Docker installations do not compile JUCE. The native build has its own version and tests.
@@ -247,7 +247,7 @@ Float WAV keeps peaks above 0 dBFS and may round higher-precision samples. The d
 |---|---|---|
 | Web app and CLI | 0.5.0 plus [unreleased changes](CHANGELOG.md#unreleased) | Build `main` from source |
 | Published app release | 0.2.0 | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases/tag/v0.2.0) and Docker images |
-| Voice plug-in | 1.0.0, Windows x64 VST3 and macOS universal VST3 and Audio Unit | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases) |
+| Voice plug-in | 1.0.1, Windows x64 VST3 and macOS universal VST3 and Audio Unit | [GitHub Releases](https://github.com/romanticamaj/openaudiofix/releases) |
 
 | Version | Main changes | Public test cases |
 |---|---|---:|

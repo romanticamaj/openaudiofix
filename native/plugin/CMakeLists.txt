@@ -24,11 +24,14 @@ target_sources(OpenAudioFixPlugin PRIVATE
     Processor.cpp Processor.h
     Editor.cpp Editor.h
     Preset.cpp Preset.h
-    Studio.cpp Studio.h)
+    Studio.cpp Studio.h
+    Model.cpp Model.h)
 target_compile_features(OpenAudioFixPlugin PRIVATE cxx_std_17)
 target_compile_definitions(OpenAudioFixPlugin PUBLIC
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
+    AFIX_VOICE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(OpenAudioFixPlugin PRIVATE afix_dsp afix_core juce::juce_audio_processors
+    juce::juce_cryptography
     PUBLIC juce::juce_recommended_config_flags)
 
 if(MSVC)

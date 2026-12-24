@@ -45,7 +45,8 @@ The repair core in [native/core](native/core/) carries code from other projects.
 | [SciPy](https://github.com/scipy/scipy) 1.15.3 (ported: filter design and filtering, the Levinson recursion, bounded least squares) | Every repair gives the same samples as the app | BSD-3-Clause |
 | [Silero VAD](https://github.com/snakers4/silero-vad) v5.1.2 (the 16 kHz network's weights, compiled in; the forward pass is our own code) | Keep speech only | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.20.1 (the official library, unmodified, inside each plug-in) | Runs the Background repair network | MIT |
-| [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) weights, converted to ONNX (a separate download, not inside the plug-in archive) | Background repair | Apache-2.0 |
+| [MossFormer2_SE_48K](https://huggingface.co/alibabasglab/MossFormer2_SE_48K) weights, converted to ONNX (inside the installers and a separate download, not inside the plug-in archive) | Background repair | Apache-2.0 |
+| [Inno Setup](https://jrsoftware.org/isinfo.php) 7.1.1 (its setup and uninstall programs are part of the Windows installer) | Installs and removes the plug-in on Windows | [Inno Setup License](https://jrsoftware.org/files/is/license.txt) |
 | [ClearerVoice-Studio](https://github.com/modelscope/ClearerVoice-Studio) and [torchaudio](https://github.com/pytorch/audio) (ported: the decoding steps around the network, Kaldi filter banks and deltas) | Background repair gives the app's result | Apache-2.0, BSD-2-Clause |
 
 [pluginval](https://github.com/Tracktion/pluginval), [Pedalboard](https://github.com/spotify/pedalboard)

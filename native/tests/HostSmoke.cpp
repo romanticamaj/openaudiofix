@@ -276,7 +276,9 @@ int exerciseControls()
     require(voice.fullSettings().humParams.frequency == "auto" && fullOrder->isEnabled(), "Automatic mains frequency");
     // Background repair without its model: the control works, capturing explains what is missing.
     auto* background = lookup<juce::TextButton>(*editor, "Full Background repair");
-    require(background && !voice.denoiseReady() && button("Model folder").isVisible(), "Background repair without a model");
+    require(background && !voice.denoiseReady() && button("Model folder").isVisible()
+            && button("Download model").isVisible() && button("Download model").getButtonText() == "Download model",
+            "Background repair without a model");
     background->setToggleState(true, juce::sendNotificationSync);
     require(voice.fullSettings().denoise, "Background repair setting");
     press("Capture");
@@ -319,10 +321,100 @@ int exerciseControls()
     return 0;
 }
 
+// Reports where the plug-in finds the model of background repair, and drives its download.
+//   --model status              one line: state, failure, file
+//   --model download [--cancel] download through the processor, cancelling once data arrives
+//   --model editor              press Download model in the editor and wait for the end
+int modelCommand(const juce::StringArray& args)
+{
+    using Store = afix::ModelStore;
+    require(args.size() >= 2, "Usage: afix_editor_snapshot --model status|download|editor [--cancel]");
+    afix::VoicePlugin voice;
+    const auto report = [&](const juce::String& extra = {})
+    {
+        const char* states[] { "missing", "damaged", "ready", "downloading" };
+        const char* failures[] { "none", "network", "damaged", "storage" };
+        const auto now = voice.modelStatus();
+        std::cout << "state=" << states[static_cast<int>(now.state)] << " failure=" << failures[static_cast<int>(now.failure)]
+                  << extra << " file=" << now.file.getFullPathName() << std::endl;
+        return 0;
+    };
+    const auto settled = [&]
+    {
+        // A file of the right size counts as ready until its hash has been checked.
+        juce::SharedResourcePointer<Store> store;
+        const auto now = voice.modelStatus();
+        if (now.state == Store::State::ready)
+            store->verified(now.file);
+        return voice.modelStatus();
+    };
+    if (args[1] == "status")
+    {
+        if (settled().state == Store::State::ready)
+            settled(); // the first file was refused and the next one took its place
+        return report();
+    }
+    if (args[1] == "download")
+    {
+        settled();
+        voice.downloadModel();
+        float top = 0;
+        bool cancelled = false;
+        for (int i = 0; i < 90000 && voice.modelStatus().state == Store::State::downloading; ++i)
+        {
+            top = std::max(top, voice.modelStatus().progress);
+            if (args.contains("--cancel") && top > 0 && !cancelled)
+            {
+                voice.cancelModelDownload();
+                cancelled = true;
+            }
+            juce::Thread::sleep(10);
+        }
+        require(voice.modelStatus().state != Store::State::downloading, "The download did not end");
+        settled();
+        return report(juce::String(" progress=") + juce::String(top, 3));
+    }
+    require(args[1] == "editor", "Unknown model command");
+    settled();
+    voice.setRateAndBufferSizeDetails(48000, 256);
+    voice.prepareToPlay(48000, 256);
+    auto editor = openEditor(voice);
+    const auto find = [&](const char* title)
+    {
+        auto* control = lookup<juce::TextButton>(*editor, title);
+        require(control != nullptr, std::string("Missing button ") + title);
+        return control;
+    };
+    find("Full")->onClick();
+    juce::Timer::callPendingTimersSynchronously();
+    auto* get = find("Download model");
+    require(get->isVisible() && find("Model folder")->isVisible(), "The download button is hidden without a model");
+    get->onClick();
+    bool sawCancel = false;
+    for (int i = 0; i < 90000; ++i)
+    {
+        juce::Timer::callPendingTimersSynchronously();
+        if (voice.modelStatus().state != Store::State::downloading)
+            break;
+        sawCancel = sawCancel || (get->getButtonText().startsWith("Cancel") && !find("Model folder")->isVisible());
+        juce::Thread::sleep(10);
+    }
+    for (int i = 0; i < 20; ++i)
+    {
+        juce::Timer::callPendingTimersSynchronously();
+        juce::Thread::sleep(10);
+    }
+    require(voice.modelStatus().state != Store::State::downloading, "The download did not end");
+    return report(juce::String(" button=") + (get->isVisible() ? "shown" : "hidden") + " label=\""
+                  + get->getButtonText() + "\" cancel=" + (sawCancel ? "seen" : "unseen"));
+}
+
 int run(const juce::StringArray& argv)
 {
     if (argv.size() == 1 && argv[0] == "--controls")
         return exerciseControls();
+    if (!argv.isEmpty() && argv[0] == "--model")
+        return modelCommand(argv);
     if (!argv.isEmpty() && argv[0] == "--preset-tests")
         return runPresetTests(argv);
 

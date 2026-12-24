@@ -167,13 +167,22 @@ def package_model(model, build, output):
     data = model.read_bytes()
     if len(data) < 100_000_000:
         raise ValueError(f"{model} is too small to be the MossFormer2_SE_48K network")
+    # The plug-in downloads this archive and installs only the model it was built to expect.
+    published = re.search(r'modelHash = "([a-f0-9]{64})"', (ROOT / "native/plugin/Model.cpp").read_text(encoding="utf-8"))[1]
+    if digest(data) != published:
+        raise ValueError(f"{model} is not the published model (SHA-256 {published})")
     name = "mossformer2_se_48k.onnx"
     readme = (
         "OpenAudioFix Voice: the model of Background repair\r\n\r\n"
-        f"Put {name} in\r\n"
+        "The plug-in's Download model button and the installer both put this file in place for you. To do\r\n"
+        f"it by hand, for a computer that is not online, put {name} in\r\n"
         "  Windows  %APPDATA%\\OpenAudioFix\\Voice\\models\r\n"
         "  macOS    ~/Library/Application Support/OpenAudioFix/Voice/models\r\n"
-        "The Model folder button in the plug-in's Full mode opens that folder. Then reopen the plug-in window.\r\n\r\n"
+        "for yourself, or for every user of the computer in\r\n"
+        "  Windows  %ProgramData%\\OpenAudioFix\\Voice\\models\r\n"
+        "  macOS    /Library/Application Support/OpenAudioFix/Voice/models\r\n"
+        "The Model folder button in the plug-in's Full mode opens the first folder. The plug-in notices the\r\n"
+        "file within a second and checks that it is this exact file before it uses it.\r\n\r\n"
         f"SHA256 {digest(data)}\r\n"
         "Licence: Apache-2.0, see MOSSFORMER2-LICENSE.txt.\r\n").encode("utf-8-sig")
     files = {name: data, "README.txt": readme,
