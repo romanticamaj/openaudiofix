@@ -185,15 +185,13 @@ jobs:
           out=build/native/native/plugin/OpenAudioFixPlugin_artefacts/Release
           arch -x86_64 build/native/native/tests/afix_host_smoke "$out/VST3/OpenAudioFix Voice.vst3"
       # The same archive the release workflow publishes, so packaging cannot break unnoticed.
-      - name: Sources and licence texts for the archive
+      - name: JUCE sources for the archive
         if: runner.os != 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/vendor
           cp "$(find build/native/_deps -name 'JUCE-*.tar.gz' | head -n 1)" build/vendor/
-          curl --fail --silent --show-error --location --retry 3 \
-            -o build/vendor/AGPL-3.0.txt https://www.gnu.org/licenses/agpl-3.0.txt
       - name: Package and test the packaged plug-in
         if: runner.os != 'Linux'
         run: python native/tools/package.py

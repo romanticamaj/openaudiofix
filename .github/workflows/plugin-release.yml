@@ -165,14 +165,12 @@ jobs:
               --apple-id "$MACOS_NOTARY_APPLE_ID" --team-id "$MACOS_NOTARY_TEAM_ID" --password "$MACOS_NOTARY_PASSWORD"
             xcrun stapler staple "$bundle"
           done
-      - name: Sources and licence texts for the archive
+      - name: JUCE sources for the archive
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/vendor
           cp "$(find build/native/_deps -name 'JUCE-*.tar.gz' | head -n 1)" build/vendor/
-          curl --fail --silent --show-error --location --retry 3 \
-            -o build/vendor/AGPL-3.0.txt https://www.gnu.org/licenses/agpl-3.0.txt
       - name: Package and test the packaged plug-in
         run: python native/tools/package.py
       - name: Package the Background repair model and test it in the plug-in

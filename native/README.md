@@ -181,12 +181,11 @@ python native/tests/reaper_batch.py build/reaper-qa --presets build/preset-forma
 
 ## Release
 
-`python native/tools/package.py` builds the archive for the system it runs on, from a full Release build with host tests: `OpenAudioFix-Voice-<version>-Windows-x64.zip` or `OpenAudioFix-Voice-<version>-macOS-universal.zip`. It needs the two verified upstream files in `build/vendor`. The script checks the archive, extracts it and loads the extracted plug-in in the test host before it writes anything to `build/dist`. It neither installs nor publishes.
+`python native/tools/package.py` builds the archive for the system it runs on, from a full Release build with host tests: `OpenAudioFix-Voice-<version>-Windows-x64.zip` or `OpenAudioFix-Voice-<version>-macOS-universal.zip`. It needs the verified JUCE source archive in `build/vendor`. The script checks the archive, extracts it and loads the extracted plug-in in the test host before it writes anything to `build/dist`. It neither installs nor publishes.
 
 ```powershell
 New-Item -ItemType Directory -Force build/vendor
 Invoke-WebRequest 'https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7' -OutFile build/vendor/JUCE-9.0.7.tar.gz
-Invoke-WebRequest 'https://www.gnu.org/licenses/agpl-3.0.txt' -OutFile build/vendor/AGPL-3.0.txt
 python native/tools/package.py --presets build/preset-formats
 ```
 

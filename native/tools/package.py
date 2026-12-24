@@ -38,7 +38,7 @@ def read_sources(files):
     for name in ("README.md", "README.zh-TW.md"):
         files[f"Source/native/{name}"] = (ROOT / "native" / name).read_bytes()
     kinds = (".cpp", ".h", ".hpp", ".py", ".html", ".json", ".cjs", ".md", ".txt", ".cmake", ".bin")
-    for section in ("dsp", "core", "core/third_party", "plugin", "tests", "tools", "presets"):
+    for section in ("dsp", "core", "core/third_party", "plugin", "tests", "tools", "presets", "licences"):
         for src in sorted((ROOT / "native" / section).iterdir()):
             if src.is_file() and not src.is_symlink() and src.suffix in kinds:
                 files[f"Source/native/{section}/{src.name}"] = src.read_bytes()
@@ -54,9 +54,11 @@ def add_licences(files, vendor, config, build):
     data = archive.read_bytes()
     if digest(data) != expected:
         raise ValueError("JUCE source does not match CMake's pinned SHA256")
-    agpl = (vendor / "AGPL-3.0.txt").read_bytes()
+    # The text travels with the repository, so packaging does not depend on reaching gnu.org. A checkout
+    # may have changed its line ends: the hash is of the text as the FSF publishes it.
+    agpl = (ROOT / "native/licences/AGPL-3.0.txt").read_bytes().replace(b"\r\n", b"\n")
     if digest(agpl) != AGPL_SHA:
-        raise ValueError("Expected the verified GNU AGPLv3 text. Check for an HTML response or changed source.")
+        raise ValueError("native/licences/AGPL-3.0.txt is not the GNU AGPLv3 text as published")
     files["Licences/AGPL-3.0.txt"] = agpl
     files["Licences/OpenAudioFix-MIT.txt"] = (ROOT / "LICENSE").read_bytes()
     # Code the repair core carries from other projects: PocketFFT, and whatever else is added beside it.
