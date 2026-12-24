@@ -151,6 +151,7 @@ python tests/check_all.py --native                                    # 全部�
 - **外掛。** [`test_plugin_parity.py`](../tests/parity/test_plugin_parity.py) 用測試宿主載入建好的 VST3，擷取錄音、等待修復，再以不同的緩衝大小、時間軸位置和重新載入專案的方式播放。輸出必須等於 Python 結果轉成 32 位元樣本後的值。
 - **背景修復。** [`test_denoise_parity.py`](../tests/parity/test_denoise_parity.py) 需要模型檔，以及裝有網頁版背景修復模組的 Python，分別由 `AFIX_DENOISE_MODEL` 和 `AFIX_DENOISE_PYTHON` 指定。基準本身無法重現，所以有兩項檢查：兩邊都關閉模型的隨機雜訊時，結果必須在固定容許值內；開啟時，移植結果與一次基準執行的差異，不得超過兩次基準執行彼此差異的兩倍。設定 `AFIX_REQUIRE_DENOISE=1` 後，略過會算失敗。
 - **音檔。** 公開案例包含示範錄音、合成的瑕疵，以及 16、44.1、48、96 kHz 的長段錄音。你自己的錄音透過 `AFIX_PRIVATE_AUDIO` 加入檢查，只在原地讀取，不會被複製或提交。
+- **真實宿主。** 完整模式需要有走帶控制的宿主。JUCE 的 AudioPluginHost 沒有播放鍵，外掛在裡面可以載入、也找得到已安裝的模型，但按下擷取後會停在「等待播放」。[`reaper_full.py`](tests/reaper_full.py) 產生一支 REAPER 腳本：播放公開測試音檔一次、等待修復、再輸出，接著用核心引擎處理同一段擷取範圍並逐樣本比對。Windows 11、REAPER 7.74 搭配 1.0.1 安裝檔的結果完全相同。這項檢查要手動啟動 REAPER，不在 CI 內。
 - **CI。** [native 工作流程](../.github/workflows/native.yml)在 Windows、macOS 和 Linux 執行這個 gate。設定 `AFIX_REQUIRE_NATIVE=1` 後，缺少建置成品會算失敗，不會略過。macOS 另外檢查兩種架構、以 Apple 的 `auval` 驗證 Audio Unit，並在 Rosetta 下執行 Intel 版本。
 
 移植結果更接近時，請調小容許值。不可為了讓失敗的檢查通過而放寬。新增模組時，要在音檔集中加入會讓它實際動作的案例，並通過兩項測試，才算完成。

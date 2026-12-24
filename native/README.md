@@ -179,6 +179,20 @@ python native/tests/reaper_batch.py build/reaper-qa --presets build/preset-forma
 python native/tests/reaper_batch.py build/reaper-qa --presets build/preset-formats --verify "$voice"
 ```
 
+Full repair needs a host with a transport. JUCE's AudioPluginHost has none: the plug-in loads there and
+finds the installed model, but Capture stays at "Waiting for playback". To check the whole flow in REAPER,
+install the plug-in with its model, then start REAPER with the generated script (`reaper.exe -new <flow.lua>`)
+in a test profile. The script plays a public input once with the fader down, waits for the repair and renders.
+The second command runs the core engine on the captured range and compares it with the render.
+
+```powershell
+python native/tests/reaper_full.py build/reaper-full --prepare
+# Start REAPER with build/reaper-full/flow.lua and wait for RESULT in flow.log.
+python native/tests/reaper_full.py build/reaper-full --verify "$env:ProgramData\OpenAudioFix\Voice\models\mossformer2_se_48k.onnx"
+```
+
+On Windows 11 with REAPER 7.74 and the 1.0.1 installer the render matched the core engine exactly.
+
 ## Release
 
 `python native/tools/package.py` builds the archive for the system it runs on, from a full Release build with host tests: `OpenAudioFix-Voice-<version>-Windows-x64.zip` or `OpenAudioFix-Voice-<version>-macOS-universal.zip`. It needs the verified JUCE source archive in `build/vendor`. The script checks the archive, extracts it and loads the extracted plug-in in the test host before it writes anything to `build/dist`. It neither installs nor publishes.
