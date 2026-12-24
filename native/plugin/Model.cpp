@@ -324,6 +324,9 @@ ModelStore::Failure ModelStore::fetch()
             const auto whole = total > 0 ? total : static_cast<juce::int64>(206102084);
             fetched.store(0.9f * juce::jmin(1.0f, static_cast<float>(received) / static_cast<float>(whole)));
         }
+        // Some systems end a cancelled transfer like a finished one.
+        if (stopped())
+            return Failure::none;
         out.flush();
         if (out.getStatus().failed())
             return Failure::storage;
