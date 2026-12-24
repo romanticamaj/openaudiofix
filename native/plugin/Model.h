@@ -4,6 +4,7 @@
 #include <atomic>
 #include <map>
 #include <memory>
+#include <vector>
 
 namespace afix {
 
@@ -45,9 +46,16 @@ public:
     // Message thread. `download` does nothing while one is running, a model is ready or a file is named.
     void download();
     void cancel();
-    // A repair thread calls this before it loads the file. It hashes a file it has not seen
-    // before, which takes about a second, and remembers the answer.
+    // Whether a file is the published model. It hashes a file it has not seen before, which takes
+    // about a second, and remembers the answer by size and time. This is for showing a state: a
+    // repair must use `load`.
     bool verified(const juce::File&);
+    // What a repair loads. The file is read into memory, those bytes are hashed, and the same bytes
+    // go to the network, so swapping the file after the check changes nothing. Null when the file
+    // is not the published model. `named` is set when AFIX_VOICE_MODEL names the file: such a
+    // file is the user's own, is not checked and is opened by its path.
+    using Bytes = std::shared_ptr<const std::vector<unsigned char>>;
+    Bytes load(const juce::File&, bool& named);
 
     static juce::File userFolder();
     static juce::File sharedFolder();

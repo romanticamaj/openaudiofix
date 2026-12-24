@@ -455,10 +455,14 @@ void Studio::runRepair()
     stage.store(static_cast<int>(State::repairing));
     changed();
 
-    // Only the published model is loaded: a file that was cut short or altered is refused here.
+    // Only the published model is loaded: a file that was cut short or altered is refused here, and the
+    // network gets the very bytes that were checked.
     const juce::File model(juce::String(chain.denoiseRuntime.model));
     const bool present = model.existsAsFile() && juce::File(juce::String(chain.denoiseRuntime.library)).existsAsFile();
-    if (chain.denoise && !(present && models->verified(model)))
+    bool named = false;
+    if (chain.denoise && present)
+        chain.denoiseRuntime.modelData = models->load(model, named);
+    if (chain.denoise && !(present && (named || chain.denoiseRuntime.modelData)))
     {
         problem.store(static_cast<int>(present ? Problem::modelDamaged : Problem::model));
         stage.store(static_cast<int>(State::failed));

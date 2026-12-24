@@ -135,6 +135,7 @@ struct Network::State {
     OrtSession* session = nullptr;
     OrtMemoryInfo* memory = nullptr;
     std::string inputName, outputName, modelPath;
+    std::shared_ptr<const std::vector<unsigned char>> modelData; // kept for as long as the session lives
 
     ~State() {
         if (api == nullptr)
@@ -197,9 +198,10 @@ Network::Network(const DenoiseRuntime& runtime) : state(std::make_unique<State>(
     State& s = *state;
     if (runtime.model.empty())
         throw std::runtime_error("no denoise model was given: the path of mossformer2_se_48k.onnx is needed");
-    if (!readable(runtime.model))
+    if (!runtime.modelData && !readable(runtime.model))
         throw std::runtime_error("the denoise model file cannot be read: " + runtime.model);
     s.modelPath = runtime.model;
+    s.modelData = runtime.modelData;
     s.api = library(runtime.library);
     const OrtApi* api = s.api;
     s.check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "openaudiofix", &s.env), "ONNX Runtime could not start");
@@ -211,12 +213,17 @@ Network::Network(const DenoiseRuntime& runtime) : state(std::make_unique<State>(
     s.check(api->SetSessionGraphOptimizationLevel(s.options, ORT_ENABLE_ALL), "ONNX Runtime refused its options");
     // No execution provider is added, so the session runs on the CPU provider.
     const std::string failed = "ONNX Runtime could not load the denoise model " + runtime.model;
+    if (runtime.modelData)
+        s.check(api->CreateSessionFromArray(s.env, runtime.modelData->data(), runtime.modelData->size(), s.options,
+                                            &s.session), failed);
+    else {
 #ifdef _WIN32
     const std::wstring wide = widen(runtime.model);
     s.check(api->CreateSession(s.env, wide.c_str(), s.options, &s.session), failed);
 #else
     s.check(api->CreateSession(s.env, runtime.model.c_str(), s.options, &s.session), failed);
 #endif
+    }
 
     const std::string wrong = "the denoise model " + runtime.model + " is not mossformer2_se_48k.onnx: ";
     std::size_t inputs = 0, outputs = 0;

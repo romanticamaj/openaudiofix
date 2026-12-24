@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -79,6 +80,9 @@ struct SpeechAnalysis {
 struct DenoiseRuntime {
     std::string library;   // absolute path of the ONNX Runtime shared library
     std::string model;     // absolute path of mossformer2_se_48k.onnx
+    // When set, the network is read from these bytes and `model` only names it in messages. A caller that
+    // has checked a file's hash passes the bytes it checked, so the file cannot be swapped before loading.
+    std::shared_ptr<const std::vector<unsigned char>> modelData;
     double dither = 1.0;   // Kaldi dither of the reference; 0 turns it off
     std::uint64_t seed = 0;
     int threads = 0;

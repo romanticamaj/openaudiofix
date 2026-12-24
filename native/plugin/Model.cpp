@@ -19,6 +19,7 @@ const char* const licenceName = "MOSSFORMER2-LICENSE.txt";
 constexpr juce::int64 archiveLimit = 400LL * 1024 * 1024;
 // The archive and the extracted model sit side by side for a moment.
 constexpr juce::int64 spaceNeeded = 500LL * 1024 * 1024;
+constexpr juce::int64 licenceLimit = 1024 * 1024;
 
 juce::String given(const char* name)
 {
@@ -178,6 +179,23 @@ bool ModelStore::verified(const juce::File& file)
     return verdict == Verdict::good;
 }
 
+ModelStore::Bytes ModelStore::load(const juce::File& file, bool& named)
+{
+    const auto own = given("AFIX_VOICE_MODEL");
+    named = own.isNotEmpty() && file == juce::File(own);
+    if (named)
+        return {};
+    juce::FileInputStream in(file);
+    if (!in.openedOk() || in.getTotalLength() != modelBytes)
+        return {};
+    auto bytes = std::make_shared<std::vector<unsigned char>>(static_cast<size_t>(modelBytes));
+    const bool whole = in.read(bytes->data(), static_cast<int>(modelBytes)) == static_cast<int>(modelBytes);
+    const bool good = whole && juce::SHA256(bytes->data(), bytes->size()).toHexString() == modelHash;
+    if (whole)
+        remember(file, good ? Verdict::good : Verdict::bad);
+    return good ? Bytes(std::move(bytes)) : Bytes();
+}
+
 void ModelStore::download()
 {
     {
@@ -313,6 +331,7 @@ ModelStore::Failure ModelStore::fetch()
             return Failure::network;
     }
 
+    juce::MemoryBlock licenceText;
     {
         juce::ZipFile zip(archive);
         const auto* entry = zip.getEntry(modelName);
@@ -341,19 +360,18 @@ ModelStore::Failure ModelStore::fetch()
         out.flush();
         if (out.getStatus().failed())
             return Failure::storage;
+        // Read at most a megabyte, whatever the entry claims, and write it only beside a model that passed.
         if (const auto* licence = zip.getEntry(licenceName))
-            if (licence->uncompressedSize < 1024 * 1024)
+            if (licence->uncompressedSize > 0 && licence->uncompressedSize < licenceLimit)
                 if (std::unique_ptr<juce::InputStream> text { zip.createStreamForEntry(*licence) })
-                {
-                    juce::MemoryBlock data;
-                    text->readIntoMemoryBlock(data);
-                    folder.getChildFile(licenceName).replaceWithData(data.getData(), data.getSize());
-                }
+                    text->readIntoMemoryBlock(licenceText, licenceLimit);
     }
     if (stopped())
         return Failure::none;
     if (hashOf(extracted) != modelHash)
         return Failure::damaged;
+    if (licenceText.getSize() > 0 && static_cast<juce::int64>(licenceText.getSize()) < licenceLimit)
+        folder.getChildFile(licenceName).replaceWithData(licenceText.getData(), licenceText.getSize());
     const auto target = folder.getChildFile(modelName);
     target.deleteFile();
     if (!extracted.moveFileTo(target))
