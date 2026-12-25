@@ -14,6 +14,8 @@
 - **只載入發布的那一份模型。** 上述資料夾裡的檔案必須大小正確、SHA-256 相符。下載不完整或內容被改動的檔案會顯示為損壞，可以重新下載。以前這種情況只會顯示「修復失敗」。
 - gate 新增 [`test_plugin_model.py`](tests/parity/test_plugin_model.py)：尋找順序、損壞或被改動的檔案、失敗／中斷／取消的下載，以及下載後修復結果必須與核心一致。CI 也會像使用者一樣執行每個安裝程式，再用安裝好的檔案做一次修復。
 - 發行流程匯出的模型若不是發布的那一份，流程會失敗。
+- **使用 App 的圖示。** macOS 的外掛、Windows 的 VST3 資料夾、`Setup.exe`、它在 Windows 應用程式清單中的項目，以及 `.pkg`，現在都帶 OpenAudioFix 圖示。
+- macOS 版以 Developer ID 簽章並經 Apple 公證，`.pkg` 也是。
 
 ### OpenAudioFix Voice 1.0.0
 

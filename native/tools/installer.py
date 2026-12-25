@@ -51,6 +51,7 @@ LAYOUT = {
     "notes": ("notes", r"{autopf64}\OpenAudioFix Voice", SHARED["mac"]),
 }
 NOTES = ("START-HERE.txt", "Licences/", "Presets/")
+ICON = ROOT / "native/assets/icon-1024.png"
 
 
 def digest(path):
@@ -123,6 +124,9 @@ WizardStyle=modern
 OutputDir=@OUTPUT@
 OutputBaseFilename=@BASENAME@
 CloseApplications=no
+SetupIconFile=@ICON@
+WizardSmallImageFile=@IMAGE@
+UninstallDisplayIcon={app}\uninstall\OpenAudioFix Voice.ico
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -150,10 +154,16 @@ Name: "model"; Description: "{cm:Model}"; Types: whole
 ; An older copy must not leave files behind inside the bundle.
 Type: filesandordirs; Name: "{param:vst3dir|@VST3DIR@}\OpenAudioFix Voice.vst3"
 
+[Dirs]
+; Explorer shows the icon of a folder only when the folder is marked as a system folder.
+Name: "{param:vst3dir|@VST3DIR@}\OpenAudioFix Voice.vst3"; Attribs: system; Components: plugin
+
 [Files]
 Source: "@PARTS@\vst3\*"; DestDir: "{param:vst3dir|@VST3DIR@}"; Components: plugin; Flags: recursesubdirs ignoreversion
 Source: "@PARTS@\model\*"; DestDir: "{param:datadir|@SHARED@}"; Components: model; Flags: recursesubdirs ignoreversion
 Source: "@PARTS@\notes\notes\*"; DestDir: "{app}"; Components: plugin; Flags: recursesubdirs ignoreversion
+Source: "@PARTS@\vst3\OpenAudioFix Voice.vst3\desktop.ini"; DestDir: "{param:vst3dir|@VST3DIR@}\OpenAudioFix Voice.vst3"; Components: plugin; Attribs: hidden system; Flags: ignoreversion
+Source: "@ICON@"; DestDir: "{app}\uninstall"; DestName: "OpenAudioFix Voice.ico"; Components: plugin; Flags: ignoreversion
 """
 
 
@@ -189,9 +199,13 @@ def repair_with(host, bundle, shared, scratch):
 def windows(parts, version, build, output, scratch):
     name = f"OpenAudioFix-Voice-{version}-Windows-x64-Setup"
     made = scratch / "made"
+    # The icon JUCE made for the bundle is the icon of the installer and of its entry in Windows' app list.
+    icon = parts / "vst3" / VST3 / "Plugin.ico"
+    if not icon.is_file():
+        raise ValueError("The packaged plug-in has no Plugin.ico")
     script = SCRIPT
     for key, value in {"@VERSION@": version, "@SHARED@": LAYOUT["model"][1], "@APP@": LAYOUT["notes"][1],
-                       "@VST3DIR@": LAYOUT["vst3"][1],
+                       "@VST3DIR@": LAYOUT["vst3"][1], "@ICON@": str(icon), "@IMAGE@": str(ICON),
                        "@PARTS@": str(parts), "@OUTPUT@": str(made), "@BASENAME@": name}.items():
         script = script.replace(key, value)
     (scratch / "voice.iss").write_text(script, encoding="utf-8-sig")
@@ -241,6 +255,8 @@ DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
     <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
     <volume-check><allowed-os-versions><os-version min="11.0"/></allowed-os-versions></volume-check>
     <welcome file="welcome.txt"/>
+    <background file="background.png" alignment="bottomleft" scaling="none" mime-type="image/png"/>
+    <background-darkAqua file="background.png" alignment="bottomleft" scaling="none" mime-type="image/png"/>
     <choices-outline>
         <line choice="plugin"/>
         <line choice="model"/>
@@ -294,6 +310,8 @@ def mac(parts, version, output, scratch):
     resources = scratch / "resources"
     resources.mkdir()
     (resources / "welcome.txt").write_text(WELCOME.replace("@VERSION@", version), encoding="utf-8")
+    subprocess.run(["sips", "-Z", "160", str(ICON), "--out", str(resources / "background.png")], check=True,
+                   stdout=subprocess.DEVNULL)
     (scratch / "distribution.xml").write_text(
         DISTRIBUTION.replace("@VERSION@", version).replace("@REFS@", "\n".join(refs)), encoding="utf-8")
     product = scratch / f"OpenAudioFix-Voice-{version}-macOS-universal.pkg"

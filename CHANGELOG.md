@@ -14,6 +14,8 @@ These notes describe the source tree. Check the published releases for available
 - **Only the published model is loaded.** A file in those folders must have the right size and SHA-256. A download that was cut short, or an altered file, is reported as damaged and can be downloaded again. Before, such a file only gave "the repair failed".
 - The gate gained [`test_plugin_model.py`](tests/parity/test_plugin_model.py): lookup order, a damaged or altered file, a failed, broken-off or cancelled download, and a download followed by a repair that must match the core. CI also installs each installer the way a user does and repairs with what it installed.
 - The release workflow fails if its export of the model is not the published file.
+- **The app's icon.** The macOS bundles, the Windows VST3 folder, `Setup.exe`, its entry in Windows' list of apps and the `.pkg` now carry the OpenAudioFix icon.
+- macOS builds are signed with a Developer ID and notarised by Apple, the `.pkg` included.
 
 ### OpenAudioFix Voice 1.0.0
 

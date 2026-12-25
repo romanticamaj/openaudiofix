@@ -10,6 +10,9 @@ juce_add_plugin(OpenAudioFixPlugin
     PLUGIN_MANUFACTURER_CODE Oafx
     PLUGIN_CODE Ofvx
     PRODUCT_NAME "OpenAudioFix Voice"
+    # The app icon of the web app. JUCE makes the bundle icons from it: .icns on macOS, the folder icon
+    # of the VST3 on Windows.
+    ICON_BIG "${CMAKE_SOURCE_DIR}/native/assets/icon-1024.png"
     DESCRIPTION "Speech repair: live hum, plosive and sibilance control, and the full offline repair chain"
     FORMATS ${voice_formats}
     VST3_CATEGORIES Fx Restoration

@@ -42,6 +42,7 @@ def read_sources(files):
         for src in sorted((ROOT / "native" / section).iterdir()):
             if src.is_file() and not src.is_symlink() and src.suffix in kinds:
                 files[f"Source/native/{section}/{src.name}"] = src.read_bytes()
+    files["Source/native/assets/icon-1024.png"] = (ROOT / "native/assets/icon-1024.png").read_bytes()
     for lang in ("en", "zh-TW"):
         for image in (f"docs/screenshots/voice-{lang}.png", f"docs/screenshots/voice-full-{lang}.png"):
             files[f"Source/{image}"] = (ROOT / image).read_bytes()
